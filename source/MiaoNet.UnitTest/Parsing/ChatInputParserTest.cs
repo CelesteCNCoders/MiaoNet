@@ -423,4 +423,39 @@ public class ChatInputParserTest
             previousEnd = argument.End;
         }
     }
+
+    [TestMethod]
+    public void ArgumentAt_IsNullOutsideCommandArguments()
+    {
+        Assert.IsNull(Parse("hello").ArgumentAt(5));
+        Assert.IsNull(Parse("/help").ArgumentAt(5));
+    }
+
+    [TestMethod]
+    public void ArgumentAt_ReturnsTheArgumentUnderTheCaret()
+    {
+        ParsedChatInput parsed = Parse("/w Alice hi there");
+
+        AssertArgument(parsed.ArgumentAt(5)!.Value, 3, 8, CommandSegmentType.Player);
+        AssertArgument(parsed.ArgumentAt(10)!.Value, 9, 17, CommandSegmentType.Text);
+    }
+
+    [TestMethod]
+    public void ArgumentAt_TrailingSpace_YieldsTheNextEmptySlot()
+    {
+        ParsedChatInput parsed = Parse("/w Alice ");
+
+        AssertArgument(parsed.ArgumentAt(9)!.Value, 9, 9, CommandSegmentType.Text);
+    }
+
+    [TestMethod]
+    public void ArgumentAt_TrailingSpacePastLastSegment_IsOverflow()
+    {
+        ParsedChatInput parsed = Parse("/w Alice hi ");
+
+        ParsedArgument slot = parsed.ArgumentAt(12)!.Value;
+        Assert.IsTrue(slot.IsOverflow);
+        Assert.AreEqual(12, slot.Start);
+        Assert.AreEqual(12, slot.End);
+    }
 }
