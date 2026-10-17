@@ -35,6 +35,7 @@
     <Compile Include="..\MiaoNet.Client\Parsing\CommandParser.cs" LinkBase="0-Shared/Parsing" />
     <Compile Include="..\MiaoNet.Client\Parsing\ParsedArgument.cs" LinkBase="0-Shared/Parsing" />
     <Compile Include="..\MiaoNet.Client\Parsing\ParsedChatInput.cs" LinkBase="0-Shared/Parsing" />
+    <Compile Include="..\MiaoNet.Client\ChatInput\PlayerScopeFilter.cs" LinkBase="0-Shared/ChatInput" />
     <Compile Include="..\MiaoNet.Client\Parsing\TextSpan.cs" LinkBase="0-Shared/Parsing" />
   </ItemGroup>
 
