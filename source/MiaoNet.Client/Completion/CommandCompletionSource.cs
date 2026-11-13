@@ -4,8 +4,6 @@ namespace Celeste.Mod.MiaoNet;
 
 internal sealed class CommandCompletionSource
 {
-    private const StringComparison sc = StringComparison.OrdinalIgnoreCase;
-
     private readonly MiaoNetContext context;
     private readonly CommandParser parser;
 
@@ -25,8 +23,8 @@ internal sealed class CommandCompletionSource
             return null;
 
         if (parsed.CommandNameEnd == input.Length)
-            return CompleteCommandName(
-                parser, input[ChatInputParser.CommandPrefix.Length..parsed.CommandNameEnd]);
+            return CommandNameCompletion.Complete(
+                parser.Commands, input[ChatInputParser.CommandPrefix.Length..parsed.CommandNameEnd]);
 
         if (parsed.ArgumentAt(input.Length) is not { } argument)
             return null;
@@ -38,10 +36,4 @@ internal sealed class CommandCompletionSource
         return CommandSegmentCompletionResolver.GetCompletions(
             state, parser, argument.SegmentType.Value, part, argument.Length);
     }
-
-    internal static IEnumerable<Completion>? CompleteCommandName(
-        CommandParser parser, string fragment)
-        => from cmd in parser.Commands
-           where cmd.Name.Contains(fragment, sc)
-           select new Completion(cmd.Name, cmd.Name, fragment.Length);
 }
