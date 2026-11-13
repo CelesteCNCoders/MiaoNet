@@ -23,7 +23,7 @@ internal static class CommandSegmentCompletionResolver
                    where name.Contains(part, sc)
                    select new Completion(name, name, remove);
         case CommandSegmentType.CommandName:
-            return CommandCompletionSource.CompleteCommandName(parser, part);
+            return CommandNameCompletion.Complete(parser.Commands, part);
         case CommandSegmentType.ChatChannelType:
             return from c in state.ChatChannels
                    where c.CanSend
