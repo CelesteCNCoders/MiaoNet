@@ -1,12 +1,10 @@
-using System.Diagnostics.CodeAnalysis;
 using MiaoNet.Shared;
 
 namespace Celeste.Mod.MiaoNet;
 
+// TODO: this is a thin wrapper of ChatInputParser, remove it when ready.
 public sealed class CommandParser
 {
-    public const string CommandPrefix = "/";
-
     public enum ParseResult
     {
         Success,
@@ -35,44 +33,30 @@ public sealed class CommandParser
         out IReadOnlyList<string>? segments
     )
     {
-        SafeGuard.Assert(commandText.StartsWith(CommandPrefix, StringComparison.Ordinal));
-        matchedCommand = null;
+        ParsedChatInput parsed = ChatInputParser.Parse(commandText, commandsToMatch);
+        SafeGuard.Assert(parsed.Kind == ChatInputKind.Command);
+        commandName = parsed.CommandName;
+        matchedCommand = parsed.Command;
         segments = null;
 
-        int firstSpaceIndex = commandText.IndexOf(' ', StringComparison.Ordinal);
-        if (firstSpaceIndex == -1) firstSpaceIndex = commandText.Length;
-
-        string parsedCmdName = commandText[CommandPrefix.Length..firstSpaceIndex];
-        commandName = parsedCmdName;
-
-        var nameMatchedCmd = commandsToMatch.FirstOrDefault(
-            c => c.Name.Equals(parsedCmdName, StringComparison.OrdinalIgnoreCase) ||
-                (c.Aliases is not null && c.Aliases.Any(a => a.Equals(parsedCmdName, StringComparison.OrdinalIgnoreCase)))
-        );
-
-        if (nameMatchedCmd is null)
+        if (matchedCommand is null)
             return ParseResult.NoSuchCommand;
-        matchedCommand = nameMatchedCmd;
 
-        StringSplitOptions sso = StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries;
-        if (nameMatchedCmd.CaptureRestSegments)
+        string[] splitedArgs = new string[parsed.Arguments.Count];
+        for (int i = 0; i < parsed.Arguments.Count; i++)
+            splitedArgs[i] = commandText[parsed.Arguments[i].Start..parsed.Arguments[i].End];
+        segments = splitedArgs;
+
+        foreach (ChatInputDiagnostic diagnostic in parsed.Diagnostics)
         {
-            string[] splitedArgs = commandText[firstSpaceIndex..]
-                .Split(' ', nameMatchedCmd.Segments.Count, sso);
-            segments = splitedArgs;
-            if (splitedArgs.Length < nameMatchedCmd.Segments.Count)
+            switch (diagnostic.Kind)
+            {
+            case ChatInputDiagnosticKind.MissingArguments:
                 return ParseResult.MissingArguments;
-            return ParseResult.Success;
-        }
-        else
-        {
-            string[] splitedArgs = commandText[firstSpaceIndex..].Split(' ', sso);
-            segments = splitedArgs;
-            if (splitedArgs.Length < nameMatchedCmd.Segments.Count)
-                return ParseResult.MissingArguments;
-            if (splitedArgs.Length > nameMatchedCmd.Segments.Count)
+            case ChatInputDiagnosticKind.TooManyArguments:
                 return ParseResult.TooManyArguments;
-            return ParseResult.Success;
+            }
         }
+        return ParseResult.Success;
     }
 }
