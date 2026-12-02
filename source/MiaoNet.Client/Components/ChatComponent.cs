@@ -49,7 +49,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
     private string lastInput = string.Empty;
     private readonly List<string> inputHistory;
     private int historyIndex;
-    private int? selectedSendChannelID;
+    private readonly ChatSendTarget sendTarget = new();
 
     public bool Active => active;
 
@@ -153,30 +153,6 @@ public sealed partial class ChatComponent : MiaoNetComponent
             Audio.Play(MiaoNetSFX.ChatMention);
     }
 
-    private void SyncChatChannelWithTab()
-    {
-        var state = context.ClientState;
-        if (state is null)
-            return;
-
-        if (chatMessageBox.ActiveChannelId is int id && state.TryGetChatChannel(id, out var channel) && channel.CanSend)
-        {
-            selectedSendChannelID = id;
-            return;
-        }
-        selectedSendChannelID = GetFirstSendableChatChannelID(state);
-    }
-
-    private static int? GetFirstSendableChatChannelID(ClientState state)
-    {
-        foreach (var channel in state.ChatChannels)
-        {
-            if (channel.CanSend)
-                return channel.ID;
-        }
-        return null;
-    }
-
     public override void Update()
     {
         var settings = MiaoNetModule.Settings;
@@ -257,12 +233,12 @@ public sealed partial class ChatComponent : MiaoNetComponent
                 if (MInput.Keyboard.Pressed(Keys.Left))
                 {
                     chatMessageBox.CycleTabForward();
-                    SyncChatChannelWithTab();
+                    sendTarget.FollowTab(chatMessageBox.ActiveChannelId);
                 }
                 else if (MInput.Keyboard.Pressed(Keys.Right))
                 {
                     chatMessageBox.CycleTabBackward();
-                    SyncChatChannelWithTab();
+                    sendTarget.FollowTab(chatMessageBox.ActiveChannelId);
                 }
             }
 
@@ -311,20 +287,12 @@ public sealed partial class ChatComponent : MiaoNetComponent
         chatMessageBox.Update();
     }
 
-    public void SetSendChannel(int channelID)
-    {
-        if (context.ClientState is not null
-            && context.ClientState.TryGetChatChannel(channelID, out var channel)
-            && channel.CanSend)
-        {
-            selectedSendChannelID = channelID;
-        }
-    }
+    public void SetSendChannel(int channelID) => sendTarget.SelectChannel(channelID);
 
     public void SendChat(string text)
     {
-        if (selectedSendChannelID is int id)
-            context.QueuePacket(new PacketSendChatMessage(id, text));
+        if (sendTarget.Current is { } channel)
+            context.QueuePacket(new PacketSendChatMessage(channel.ID, text));
     }
 
     public void AddLocalChat(ChatText message)
@@ -400,7 +368,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
             if (index == -1)
             {
                 chatMessageBox.SelectGlobalTab();
-                SyncChatChannelWithTab();
+                sendTarget.FollowTab(chatMessageBox.ActiveChannelId);
                 Audio.Play(SFX.ui_main_button_select);
                 return;
             }
@@ -431,7 +399,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
             bool enabled = filters.GetValueOrDefault(channel.Key, true);
             chatMessageBox.AddChannel(channel.ID, channel.DisplayName, enabled);
         }
-        selectedSendChannelID = GetFirstSendableChatChannelID(state);
+        sendTarget.SetChannels(state.ChatChannels);
     }
 
     // TODO TODO TODO we need a clean up method
@@ -442,7 +410,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
         ChatMessageBoxSetup();
         inputHistory.Clear();
         historyIndex = 0;
-        selectedSendChannelID = null;
+        sendTarget.SetChannels([]);
     }
 
     private void ChatMessageBoxSetup()
@@ -475,6 +443,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
     private void Deactivate()
     {
         active = false;
+        sendTarget.ClearTemporaryTarget();
         inputBox.Deactivate();
         SetTabFocus(null);
         lastInput = string.Empty;
