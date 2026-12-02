@@ -63,6 +63,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
         cmdParser = new(MiaoNetCommand.Commands);
         chatMessageFactory = new(context);
         inputBox = new InputBox(textRenderer, new ChatCompletionProvider(context, cmdParser));
+        inputBox.EmptyTabPressed += sendTarget.Cycle;
         chatMessageBox = new(textRenderer);
         ChatMessageBoxSetup();
 
@@ -463,6 +464,9 @@ public sealed partial class ChatComponent : MiaoNetComponent
     {
         chatMessageBox.Render();
         if (active)
-            inputBox.Render();
+        {
+            var indicator = sendTarget.GetIndicator(chatMessageBox.ActiveChannelId);
+            inputBox.Render(indicator?.DisplayName, indicator?.Color ?? Color.White);
+        }
     }
 }

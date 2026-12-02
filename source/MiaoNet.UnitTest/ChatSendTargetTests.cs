@@ -49,4 +49,21 @@ public sealed class ChatSendTargetTests
         target.SetChannels([Map, Public]);
         Assert.AreEqual(Map.ID, target.Current?.ID);
     }
+
+    [TestMethod]
+    public void IndicatorTracksTheDestinationEvenWhenViewingAnotherTab()
+    {
+        ChatSendTarget target = new();
+        target.SetChannels([Public, News, Map]);
+        Assert.IsNull(target.GetIndicator(null));
+        target.Cycle();
+        Assert.AreEqual(Map.ID, target.GetIndicator(null)?.ID);
+        target.FollowTab(Map.ID);
+        target.Cycle();
+        Assert.AreEqual(Public.ID, target.GetIndicator(Map.ID)?.ID);
+        target.FollowTab(News.ID);
+        Assert.AreEqual(Public.ID, target.GetIndicator(News.ID)?.ID);
+        target.SetChannels([]);
+        Assert.IsNull(target.GetIndicator(null));
+    }
 }
