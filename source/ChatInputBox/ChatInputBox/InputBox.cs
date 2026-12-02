@@ -29,8 +29,12 @@ public sealed class InputBox
     private int selectedCompletionIndex = -1;
 
     private bool suppressCompletions;
+    private bool active;
+    private bool inputPaused;
 
     public string Text => buffer.Text;
+
+    public event Action? EmptyTabPressed;
 
     [MemberNotNullWhen(true, nameof(completions))]
     public bool HasCompletions => completions is { Count: > 0 };
@@ -76,16 +80,46 @@ public sealed class InputBox
 
     public void Activate()
     {
+        if (active)
+            return;
+        active = true;
+        inputPaused = false;
         TextInput.OnInput += OnCharInput;
         TextInputEXT.TextEditing += TextInputEXT_TextEditing;
     }
 
     public void Deactivate()
     {
-        TextInput.OnInput -= OnCharInput;
-        TextInputEXT.TextEditing -= TextInputEXT_TextEditing;
+        if (active && !inputPaused)
+        {
+            TextInput.OnInput -= OnCharInput;
+            TextInputEXT.TextEditing -= TextInputEXT_TextEditing;
+        }
+        active = false;
+        inputPaused = false;
+        imeEditingText = null;
         buffer.Clear();
         selectedCompletionIndex = -1;
+    }
+
+    public void SetInputPaused(bool paused)
+    {
+        if (!active || inputPaused == paused)
+            return;
+
+        inputPaused = paused;
+        if (paused)
+        {
+            TextInput.OnInput -= OnCharInput;
+            TextInputEXT.TextEditing -= TextInputEXT_TextEditing;
+            imeEditingText = null;
+        }
+        else
+        {
+            TextInput.OnInput += OnCharInput;
+            TextInputEXT.TextEditing += TextInputEXT_TextEditing;
+            SetAlwaysShowCaretTimer();
+        }
     }
 
     public void SetText(string text)
@@ -96,6 +130,9 @@ public sealed class InputBox
 
     public void Update()
     {
+        if (inputPaused)
+            return;
+
         if (!MInput.Keyboard.CurrentState.IsKeyDown(Keys.LeftShift) &&
             !MInput.Keyboard.CurrentState.IsKeyDown(Keys.RightShift) &&
             rightButton.Pressed)
@@ -147,7 +184,12 @@ public sealed class InputBox
         }
         else if (MInput.Keyboard.Pressed(Keys.Tab))
         {
-            if (completions is not null && (completions.Count == 1 || selectedCompletionIndex != -1))
+            if (Text.Length == 0 && !HasCompletions && string.IsNullOrEmpty(imeEditingText)
+                && !MInput.Keyboard.Check(Keys.LeftShift) && !MInput.Keyboard.Check(Keys.RightShift))
+            {
+                EmptyTabPressed?.Invoke();
+            }
+            else if (HasCompletions && (completions.Count == 1 || selectedCompletionIndex != -1))
             {
                 Completion selected = completions[selectedCompletionIndex == -1 ? 0 : selectedCompletionIndex];
                 bool keepMenuClosed = selected.ShouldCloseMenu || !buffer.TextAfterCaret.All(char.IsWhiteSpace);
@@ -230,7 +272,9 @@ public sealed class InputBox
         suppressCompletions = true;
     }
 
-    public void Render()
+    public void Render() => Render(null, Color.White);
+
+    public void Render(string? prefix, Color prefixColor)
     {
         const float Margin = 16f;
         const float Padding = 8f;
@@ -245,6 +289,12 @@ public sealed class InputBox
             height: height,
             color: Color.Black * (0x7f / 255f)
         );
+
+        if (!string.IsNullOrEmpty(prefix))
+        {
+            textRenderer.Draw(prefix, textBaseLoc, Vector2.UnitY, prefixColor);
+            textBaseLoc.X += textRenderer.Measure(prefix).X + Padding;
+        }
 
         Vector2 pos = textBaseLoc;
         Vector2 sizeBeforeCaret = textRenderer.Measure(buffer.TextBeforeCaret);
@@ -262,7 +312,7 @@ public sealed class InputBox
         textRenderer.Draw(buffer.TextAfterCaret, pos, justify: new Vector2(0f, 1f), color: Color.White);
         pos.X += sizeAfterCaret.X;
 
-        if (showCaret)
+        if (showCaret && !inputPaused)
         {
             float width = sizeBeforeCaret.X;
             if (imeEditingText is not null)
@@ -295,7 +345,7 @@ public sealed class InputBox
             TextInputEXT.SetInputRectangle(finalRect);
         }
 
-        if (HasCompletions)
+        if (!inputPaused && HasCompletions)
         {
             const float CompletionsPadding = 4f;
             Vector2 cBaseLoc = textBaseLoc + new Vector2(sizeBeforeCaret.X, -textRenderer.LineHeight - Padding);
