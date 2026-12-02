@@ -137,21 +137,14 @@ public sealed partial class ChatComponent : MiaoNetComponent
         ReceivedChatMessage received = chatMessageFactory.CreateReceived(player, packet);
         if (received.Text is not null)
         {
-            string? tabName = null;
-            if (packet.Type == ChatMessageType.Channel
-                && packet.ChatChannelID is int channelID
-                && context.ClientState is not null
-                && context.ClientState.TryGetChatChannel(channelID, out var channel))
-            {
-                tabName = channel.DisplayName;
-            }
+            int? channelID = packet.Type == ChatMessageType.Channel ? packet.ChatChannelID : null;
 
             string? foldKey = null;
             ChatText? foldedText = null;
             if (MiaoNetModule.Settings.MessageFolding)
                 (foldKey, foldedText) = chatMessageFactory.CreateFoldInfo(player, packet, received.Content);
 
-            chatMessageBox.AddChatMessage(packet.DateTime, received.Text, tabName, foldKey, foldedText);
+            chatMessageBox.AddChatMessage(packet.DateTime, received.Text, channelID, foldKey, foldedText);
         }
         else
             Logger.Warn(LT.MiaoNet, $"Received a null chat message for type {packet.Type}, content: {packet.Content}.");
@@ -166,20 +159,10 @@ public sealed partial class ChatComponent : MiaoNetComponent
         if (state is null)
             return;
 
-        // ChatMessageBox currently identifies tabs by their display name.
-        if (chatMessageBox.ActiveTabName is string tabName)
+        if (chatMessageBox.ActiveChannelId is int id && state.TryGetChatChannel(id, out var channel) && channel.CanSend)
         {
-            foreach (var channel in state.ChatChannels)
-            {
-                if (channel.DisplayName != tabName)
-                    continue;
-                if (channel.CanSend)
-                {
-                    selectedSendChannelID = channel.ID;
-                    return;
-                }
-                break;
-            }
+            selectedSendChannelID = id;
+            return;
         }
         selectedSendChannelID = GetFirstSendableChatChannelID(state);
     }
@@ -373,7 +356,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
     {
         ChatMessageBoxSetup();
         foreach (var channel in state.ChatChannels)
-            chatMessageBox.AddTab(channel.DisplayName);
+            chatMessageBox.AddChannel(channel.ID, channel.DisplayName);
         selectedSendChannelID = GetFirstSendableChatChannelID(state);
     }
 

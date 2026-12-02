@@ -23,7 +23,7 @@ public sealed class ChatMessageListView
         : NewMessagesShowing == NewMessageShowingMode.ShowAll
             ? fullChatLog
             : [];
-    private List<ChatItem> fullChatLog => chatMessageManager.ChatLog;
+    private List<ChatItem> fullChatLog => chatMessageManager.AllChatLog;
 
 
     public float BackgroundOpacity { get; set; } = 0.5f;
