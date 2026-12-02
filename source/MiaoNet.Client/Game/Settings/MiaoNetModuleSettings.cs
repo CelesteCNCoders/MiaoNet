@@ -254,6 +254,8 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
 
     public ButtonBinding ChatCommandButton { get; set; }
 
+    public ButtonBinding ChatTabFocusButton { get; set; }
+
     public ButtonBinding PlayerListButton { get; set; }
 
     // emote 配置允许玩家手改 yaml, 所以反序列化后可能出现 null 之类的
@@ -294,6 +296,7 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
     [MemberNotNull(
         nameof(ChatButton),
         nameof(ChatCommandButton),
+        nameof(ChatTabFocusButton),
         nameof(PlayerListButton),
         nameof(EmoteButtons),
         nameof(CreateFireworksButton),
@@ -305,6 +308,7 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
     {
         ChatButton = new(0, Keys.T);
         ChatCommandButton = new(0, 0);
+        ChatTabFocusButton = new(0, Keys.F2);
         PlayerListButton = new(0, Keys.Tab);
         List<ButtonBinding> bindings = new();
         for (int i = 0; i < Emotes.Count; i++)
@@ -334,7 +338,7 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
     public IEnumerable<ButtonBinding> GetButtonBindings()
     {
         return [
-            ChatButton, ChatCommandButton, PlayerListButton,
+            ChatButton, ChatCommandButton, ChatTabFocusButton, PlayerListButton,
             .. EmoteButtons,
             CreateFireworksButton,
             PlayerListScrollUp, PlayerListScrollDown,

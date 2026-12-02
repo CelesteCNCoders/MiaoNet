@@ -8,6 +8,10 @@ public class ChatMessageBox
 
     private bool active;
 
+    public int ActiveTabIndex => chatMessageManager.ActiveTabIndex;
+
+    public IReadOnlyList<ChatChannelTab> Channels => chatMessageManager.Channels;
+
     public int? ActiveChannelId => chatMessageManager.ActiveChannelId;
 
     public string? ActiveTabName => chatMessageManager.ActiveTabName;
@@ -41,6 +45,8 @@ public class ChatMessageBox
     public void CycleTabForward() => chatMessageManager.CycleTabForward();
 
     public void CycleTabBackward() => chatMessageManager.CycleTabBackward();
+
+    public void SelectGlobalTab() => chatMessageManager.SelectGlobalTab();
 
     public void AddChannel(int id, string title, bool enabledInGlobal = true)
         => chatMessageManager.AddChannel(id, title, enabledInGlobal);

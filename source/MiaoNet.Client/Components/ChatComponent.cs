@@ -205,6 +205,21 @@ public sealed partial class ChatComponent : MiaoNetComponent
         {
             Engine.Scene.Paused = true;
 
+            if (chatMessageBox.ChatTabListView.FocusedTabIndex is int focusedIndex)
+            {
+                UpdateTabFocusMode(settings, focusedIndex);
+                chatMessageBox.Update();
+                return;
+            }
+            if (settings.ChatTabFocusButton.Pressed)
+            {
+                settings.ChatTabFocusButton.ConsumePress();
+                int index = chatMessageBox.ActiveTabIndex;
+                SetTabFocus(index < 0 && chatMessageBox.Channels.Count > 0 ? 0 : index);
+                chatMessageBox.Update();
+                return;
+            }
+
             if (MInput.Keyboard.Pressed(Keys.Escape))
             {
                 MInputHack.ConsumeAllInputs();
@@ -352,6 +367,54 @@ public sealed partial class ChatComponent : MiaoNetComponent
         }
     }
 
+    private void SetTabFocus(int? index)
+    {
+        chatMessageBox.ChatTabListView.FocusedTabIndex = index;
+        inputBox.SetInputPaused(index.HasValue);
+    }
+
+    private void UpdateTabFocusMode(MiaoNetModuleSettings settings, int index)
+    {
+        if (MInput.Keyboard.Pressed(Keys.Escape) || settings.ChatTabFocusButton.Pressed)
+        {
+            settings.ChatTabFocusButton.ConsumePress();
+            MInputHack.ConsumeAllInputs();
+            SetTabFocus(null);
+            return;
+        }
+
+        int last = chatMessageBox.Channels.Count - 1;
+        if (MInput.Keyboard.Pressed(Keys.Left) || Input.MenuLeft.Pressed)
+        {
+            Input.MenuLeft.ConsumePress();
+            SetTabFocus(index == -1 ? last : index - 1);
+        }
+        else if (MInput.Keyboard.Pressed(Keys.Right) || Input.MenuRight.Pressed)
+        {
+            Input.MenuRight.ConsumePress();
+            SetTabFocus(index == last ? -1 : index + 1);
+        }
+        else if (Input.MenuConfirm.Pressed)
+        {
+            Input.MenuConfirm.ConsumePress();
+            if (index == -1)
+            {
+                chatMessageBox.SelectGlobalTab();
+                SyncChatChannelWithTab();
+                Audio.Play(SFX.ui_main_button_select);
+                return;
+            }
+
+            var tab = chatMessageBox.Channels[index];
+            if (context.ClientState is { } state && state.TryGetChatChannel(tab.Id, out var channel))
+            {
+                bool enabled = !tab.EnabledInGlobal;
+                SetChannelEnabledInGlobal(channel, enabled);
+                Audio.Play(enabled ? SFX.ui_main_button_toggle_on : SFX.ui_main_button_toggle_off);
+            }
+        }
+    }
+
     private void SetChannelEnabledInGlobal(ChatChannelInfo channel, bool enabled)
     {
         chatMessageBox.SetChannelEnabledInGlobal(channel.ID, enabled);
@@ -384,6 +447,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
 
     private void ChatMessageBoxSetup()
     {
+        SetTabFocus(null);
         chatMessageBox.CleanUp();
         chatMessageBox.ChatTabListView.InitialTabTitle = Dialog.Get("miaonet_initial_chat_tab_name");
     }
@@ -412,6 +476,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
     {
         active = false;
         inputBox.Deactivate();
+        SetTabFocus(null);
         lastInput = string.Empty;
         chatMessageBox.Deactivate();
         Engine.Commands.Enabled = previousCommandsEnabled;

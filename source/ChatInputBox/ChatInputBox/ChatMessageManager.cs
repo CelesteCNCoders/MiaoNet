@@ -102,6 +102,8 @@ public class ChatMessageManager
         activeTabIndex = (((activeTabIndex + 1 + offset) % totalTabs) + totalTabs) % totalTabs - 1;
     }
 
+    public void SelectGlobalTab() => activeTabIndex = -1;
+
     // Add to all tabs when channelId == null (system/announcement/private/local messages).
     // With a foldKey, a repeat within FoldWindowSeconds replaces the old line at the bottom
     // with foldedText and a bumped RepeatCount.
