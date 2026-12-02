@@ -258,7 +258,7 @@ miaonet_rb= ]
 miaonet_chat_whisper_sent= {+ miaonet_lb}whisper to (0){+ miaonet_rb} (1)
 miaonet_chat_whisper_received= {+ miaonet_lb}whisper{+ miaonet_rb} (0)
 
-miaonet_initial_chat_tab_name= All
+miaonet_initial_chat_tab_name= Global
 
 miaonet_oui_conflict_title= MiaoNet Mod Conflict
 miaonet_oui_conflict_description=

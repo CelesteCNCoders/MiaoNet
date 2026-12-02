@@ -6,10 +6,13 @@ public sealed class ChatChannelTab
 
     public string Title { get; }
 
-    public ChatChannelTab(int id, string title)
+    public bool EnabledInGlobal { get; internal set; }
+
+    public ChatChannelTab(int id, string title, bool enabledInGlobal = true)
     {
         Id = id;
         Title = title;
+        EnabledInGlobal = enabledInGlobal;
     }
 }
 
@@ -35,11 +38,14 @@ public class ChatMessageManager
     private int activeTabIndex = -1;
     private readonly List<ChatLogEntry> entries = new();
     private readonly List<ChatChannelTab> channels = new();
+    private readonly Dictionary<int, ChatChannelTab> channelsById = new();
     private readonly Dictionary<string, FoldEntry> foldEntries = new();
 
     private int revision;
     private int allViewRevision = -1;
     private readonly List<ChatItem> allViewCache = new();
+    private int globalViewRevision = -1;
+    private readonly List<ChatItem> globalViewCache = new();
     private int activeViewRevision = -1;
     private int activeViewCachedTabIndex = int.MinValue;
     private readonly List<ChatItem> activeViewCache = new();
@@ -54,16 +60,34 @@ public class ChatMessageManager
 
     public List<ChatItem> AllChatLog => GetAllView();
 
-    public List<ChatItem> ActiveChatLog => activeTabIndex < 0 ? AllChatLog : GetActiveChannelView();
+    public List<ChatItem> GlobalChatLog => GetGlobalView();
+
+    public List<ChatItem> ActiveChatLog => activeTabIndex < 0 ? GetGlobalView() : GetActiveChannelView();
 
     // messages sharing a fold key within this window (compared on message timestamps) fold together
     public double FoldWindowSeconds { get; set; } = 10f;
 
-    public void AddChannel(int id, string title)
+    public void AddChannel(int id, string title, bool enabledInGlobal = true)
     {
-        if (channels.Any(channel => channel.Id == id))
+        if (channelsById.ContainsKey(id))
             return;
-        channels.Add(new ChatChannelTab(id, title));
+
+        var tab = new ChatChannelTab(id, title, enabledInGlobal);
+        channels.Add(tab);
+        channelsById[id] = tab;
+        revision++;
+    }
+
+    public void SetChannelEnabledInGlobal(int channelId, bool enabled)
+    {
+        if (!channelsById.TryGetValue(channelId, out var channel))
+            return;
+
+        if (channel.EnabledInGlobal == enabled)
+            return;
+
+        channel.EnabledInGlobal = enabled;
+        revision++;
     }
 
     public void CycleTabForward()
@@ -145,6 +169,25 @@ public class ChatMessageManager
         return allViewCache;
     }
 
+    private List<ChatItem> GetGlobalView()
+    {
+        if (globalViewRevision != revision)
+        {
+            globalViewCache.Clear();
+            foreach (var entry in entries)
+            {
+                if (entry.ChannelId is null
+                    || !channelsById.TryGetValue(entry.ChannelId.Value, out var channel)
+                    || channel.EnabledInGlobal)
+                {
+                    globalViewCache.Add(entry.Item);
+                }
+            }
+            globalViewRevision = revision;
+        }
+        return globalViewCache;
+    }
+
     private List<ChatItem> GetActiveChannelView()
     {
         if (activeViewRevision != revision || activeViewCachedTabIndex != activeTabIndex)
@@ -185,6 +228,7 @@ public class ChatMessageManager
     {
         entries.Clear();
         channels.Clear();
+        channelsById.Clear();
         foldEntries.Clear();
         activeTabIndex = -1;
         revision++;

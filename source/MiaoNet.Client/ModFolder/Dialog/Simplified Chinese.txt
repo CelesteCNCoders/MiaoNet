@@ -253,7 +253,7 @@ miaonet_rb= ]
 miaonet_chat_whisper_sent= {+ miaonet_lb}私聊 (0){+ miaonet_rb} (1)
 miaonet_chat_whisper_received= {+ miaonet_lb}私聊{+ miaonet_rb} (0)
 
-miaonet_initial_chat_tab_name= 全部
+miaonet_initial_chat_tab_name= 综合
 
 miaonet_oui_conflict_title= MiaoNet Mod 冲突
 miaonet_oui_conflict_description= 

@@ -240,6 +240,12 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
         }
     } = NewMessageShowingMode.ShowAll;
 
+    public Dictionary<string, bool> ChatChannelGlobalFilters
+    {
+        get => field ??= [];
+        set;
+    } = [];
+
     #endregion
 
     #region Button Bindings

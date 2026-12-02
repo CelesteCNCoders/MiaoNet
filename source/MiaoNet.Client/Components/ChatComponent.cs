@@ -352,11 +352,22 @@ public sealed partial class ChatComponent : MiaoNetComponent
         }
     }
 
+    private void SetChannelEnabledInGlobal(ChatChannelInfo channel, bool enabled)
+    {
+        chatMessageBox.SetChannelEnabledInGlobal(channel.ID, enabled);
+        MiaoNetModule.Settings.ChatChannelGlobalFilters[channel.Key] = enabled;
+        MiaoNetModule.Instance.SaveSettings();
+    }
+
     private void Context_ClientInitialized(ClientState state)
     {
         ChatMessageBoxSetup();
+        var filters = MiaoNetModule.Settings.ChatChannelGlobalFilters;
         foreach (var channel in state.ChatChannels)
-            chatMessageBox.AddChannel(channel.ID, channel.DisplayName);
+        {
+            bool enabled = filters.GetValueOrDefault(channel.Key, true);
+            chatMessageBox.AddChannel(channel.ID, channel.DisplayName, enabled);
+        }
         selectedSendChannelID = GetFirstSendableChatChannelID(state);
     }
 

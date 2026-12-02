@@ -42,8 +42,11 @@ public class ChatMessageBox
 
     public void CycleTabBackward() => chatMessageManager.CycleTabBackward();
 
-    public void AddChannel(int id, string title)
-        => chatMessageManager.AddChannel(id, title);
+    public void AddChannel(int id, string title, bool enabledInGlobal = true)
+        => chatMessageManager.AddChannel(id, title, enabledInGlobal);
+
+    public void SetChannelEnabledInGlobal(int channelId, bool enabled)
+        => chatMessageManager.SetChannelEnabledInGlobal(channelId, enabled);
 
     public void CleanUp()
     {

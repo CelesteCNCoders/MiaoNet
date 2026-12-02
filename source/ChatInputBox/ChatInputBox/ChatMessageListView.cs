@@ -21,7 +21,7 @@ public sealed class ChatMessageListView
     private List<ChatItem> chatLog => active || NewMessagesShowing == NewMessageShowingMode.WithTab
         ? chatMessageManager.ActiveChatLog
         : NewMessagesShowing == NewMessageShowingMode.ShowAll
-            ? fullChatLog
+            ? chatMessageManager.GlobalChatLog
             : [];
     private List<ChatItem> fullChatLog => chatMessageManager.AllChatLog;
 
