@@ -10,16 +10,7 @@ internal sealed class ChatSendTarget
 
     private int CurrentIndex => temporaryIndex ?? selectedIndex;
     public ChatChannelInfo? Current => channels.Count == 0 ? null : channels[CurrentIndex];
-
-    public ChatChannelInfo? GetIndicator(int? viewedChannelID)
-    {
-        if (Current is not { } channel)
-            return null;
-        bool viewingDefault = viewedChannelID is null && CurrentIndex == 0;
-        if (string.IsNullOrEmpty(channel.Prefix) && (viewingDefault || viewedChannelID == channel.ID))
-            return null;
-        return channel;
-    }
+    public ChatChannelInfo? Default => channels.Count == 0 ? null : channels[0];
 
     public void SetChannels(IEnumerable<ChatChannelInfo> available)
     {

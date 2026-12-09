@@ -51,19 +51,23 @@ public sealed class ChatSendTargetTests
     }
 
     [TestMethod]
-    public void IndicatorTracksTheDestinationEvenWhenViewingAnotherTab()
+    public void DefaultRemainsTheFirstSendableChannelWhenTheTargetChanges()
     {
         ChatSendTarget target = new();
         target.SetChannels([Public, News, Map]);
-        Assert.IsNull(target.GetIndicator(null));
+        Assert.AreEqual(Public.ID, target.Default?.ID);
         target.Cycle();
-        Assert.AreEqual(Map.ID, target.GetIndicator(null)?.ID);
+        Assert.AreEqual(Map.ID, target.Current?.ID);
+        Assert.AreEqual(Public.ID, target.Default?.ID);
         target.FollowTab(Map.ID);
         target.Cycle();
-        Assert.AreEqual(Public.ID, target.GetIndicator(Map.ID)?.ID);
+        Assert.AreEqual(Public.ID, target.Current?.ID);
         target.FollowTab(News.ID);
-        Assert.AreEqual(Public.ID, target.GetIndicator(News.ID)?.ID);
+        Assert.AreEqual(Public.ID, target.Current?.ID);
+        target.SetChannels([News, Map, Public]);
+        Assert.AreEqual(Map.ID, target.Default?.ID);
         target.SetChannels([]);
-        Assert.IsNull(target.GetIndicator(null));
+        Assert.IsNull(target.Current);
+        Assert.IsNull(target.Default);
     }
 }

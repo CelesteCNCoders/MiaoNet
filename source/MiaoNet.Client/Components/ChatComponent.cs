@@ -460,12 +460,25 @@ public sealed partial class ChatComponent : MiaoNetComponent
         context.HasComponentFocus = false;
     }
 
+    private ChatChannelInfo? GetSendTargetIndicator()
+    {
+        if (sendTarget.Current is not { } channel)
+            return null;
+
+        int? viewedChannelID = chatMessageBox.ActiveChannelId;
+        bool viewingDefault = viewedChannelID is null && channel.ID == sendTarget.Default?.ID;
+        if (string.IsNullOrEmpty(channel.Prefix) && (viewingDefault || viewedChannelID == channel.ID))
+            return null;
+
+        return channel;
+    }
+
     public override void Render()
     {
         chatMessageBox.Render();
         if (active)
         {
-            var indicator = sendTarget.GetIndicator(chatMessageBox.ActiveChannelId);
+            var indicator = GetSendTargetIndicator();
             inputBox.Render(indicator?.DisplayName, indicator?.Color ?? Color.White);
         }
     }
