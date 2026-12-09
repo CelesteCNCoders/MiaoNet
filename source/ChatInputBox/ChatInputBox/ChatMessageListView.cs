@@ -21,9 +21,9 @@ public sealed class ChatMessageListView
     private List<ChatItem> chatLog => active || NewMessagesShowing == NewMessageShowingMode.WithTab
         ? chatMessageManager.ActiveChatLog
         : NewMessagesShowing == NewMessageShowingMode.ShowAll
-            ? fullChatLog
+            ? chatMessageManager.GlobalChatLog
             : [];
-    private List<ChatItem> fullChatLog => chatMessageManager.ChatLog;
+    private List<ChatItem> fullChatLog => chatMessageManager.AllChatLog;
 
 
     public float BackgroundOpacity { get; set; } = 0.5f;
@@ -44,8 +44,6 @@ public sealed class ChatMessageListView
     private float counterAnimClock;
 
     public float MessageYPadding { get; set; } = 8f;
-
-    public string? ActiveTabName => chatMessageManager.ActiveTabName;
 
     private ChatMessageViewState getOrInitViewState(ChatItem key)
     {
