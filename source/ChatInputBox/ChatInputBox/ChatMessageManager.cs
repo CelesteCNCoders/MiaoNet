@@ -54,8 +54,6 @@ public class ChatMessageManager
 
     public int? ActiveChannelId => activeTabIndex < 0 ? null : channels[activeTabIndex].Id;
 
-    public string? ActiveTabName => activeTabIndex < 0 ? null : channels[activeTabIndex].Title;
-
     public IReadOnlyList<ChatChannelTab> Channels => channels;
 
     public List<ChatItem> AllChatLog => GetAllView();

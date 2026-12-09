@@ -45,8 +45,6 @@ public sealed class ChatMessageListView
 
     public float MessageYPadding { get; set; } = 8f;
 
-    public string? ActiveTabName => chatMessageManager.ActiveTabName;
-
     private ChatMessageViewState getOrInitViewState(ChatItem key)
     {
         if (!viewStates.TryGetValue(key, out var viewState))

@@ -14,8 +14,6 @@ public class ChatMessageBox
 
     public int? ActiveChannelId => chatMessageManager.ActiveChannelId;
 
-    public string? ActiveTabName => chatMessageManager.ActiveTabName;
-
     public double FoldWindowSeconds
     {
         get => chatMessageManager.FoldWindowSeconds;
