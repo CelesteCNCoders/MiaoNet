@@ -210,7 +210,8 @@ public sealed partial class ChatComponent : MiaoNetComponent
                 string trimmedText = text.Trim();
                 if (trimmedText != string.Empty)
                 {
-                    inputHistory.Add(trimmedText);
+                    if (inputHistory.Count == 0 || inputHistory[^1] != trimmedText)
+                        inputHistory.Add(trimmedText);
                     if (!trimmedText.StartsWith(CommandParser.CommandPrefix, StringComparison.Ordinal))
                     {
                         if (!MiaoNetModule.Settings.LiveMode)
