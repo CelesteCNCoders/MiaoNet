@@ -10,7 +10,8 @@ public sealed class ChatMessageListView
 
 
     private ChatMessageManager chatMessageManager;
-    private readonly IScalelessTextRenderer textRenderer;
+    private readonly ITextRenderer textRenderer;
+    private readonly ChatUIConfig config;
 
     private bool active;
 
@@ -58,10 +59,11 @@ public sealed class ChatMessageListView
     }
 
 
-    public ChatMessageListView(ChatMessageManager chatMessageManager, IScalelessTextRenderer textRenderer)
+    public ChatMessageListView(ChatMessageManager chatMessageManager, ITextRenderer textRenderer, ChatUIConfig config)
     {
         this.chatMessageManager = chatMessageManager;
         this.textRenderer = textRenderer;
+        this.config = config;
     }
 
     private float ClampScrollValue(float value)
@@ -71,10 +73,10 @@ public sealed class ChatMessageListView
         const float Padding = 8f;
         const float MessageYPadding = 8f;
 
-        float messageLineHeight = (textRenderer.LineHeight + 2 * MessageYPadding);
+        float lineHeight = textRenderer.LineHeight * config.Scale;
+        float messageLineHeight = (lineHeight + 2 * MessageYPadding);
         float totalMessagesHeight = chatLog.Count * messageLineHeight;
 
-        float lineHeight = textRenderer.LineHeight;
         float baseY = Engine.Height - Margin - lineHeight * 1.5f - Padding;
         float maxHeightV = (active ? ActiveHeight : IdleHeight) * baseY;
         maxHeightV = (int)(maxHeightV / messageLineHeight) * messageLineHeight;
@@ -160,10 +162,10 @@ public sealed class ChatMessageListView
         const float Margin = 16f;
         const float Padding = 8f;
 
-        float inputBoxTopY = Engine.Height - Margin - textRenderer.LineHeight - Padding * 2f;
-        float tabViewTopY = inputBoxTopY - textRenderer.LineHeight - Padding * 2f;
-
-        float lineHeight = textRenderer.LineHeight;
+        float scale = config.Scale;
+        float lineHeight = textRenderer.LineHeight * scale;
+        float inputBoxTopY = Engine.Height - Margin - lineHeight - Padding * 2f;
+        float tabViewTopY = inputBoxTopY - lineHeight - Padding * 2f;
         float messageLineHeight = lineHeight + 2 * MessageYPadding;
 
         float baseY = active ? tabViewTopY : inputBoxTopY;
@@ -192,7 +194,7 @@ public sealed class ChatMessageListView
         {
             float pCurY = curY + messageLineHeight;
             float alpha = 1f - (pCurY - baseLoc.Y) / messageLineHeight;
-            DrawSingleMessage(chatLog[firstVisibleMessageIndex + 1], baseLoc.X, pCurY, alpha);
+            DrawSingleMessage(chatLog[firstVisibleMessageIndex + 1], baseLoc.X, pCurY, alpha, scale);
         }
 
         float maxHeightV = (active ? ActiveHeight : IdleHeight) * baseY;
@@ -206,7 +208,7 @@ public sealed class ChatMessageListView
                 break;
             }
 
-            if (!DrawSingleMessage(chatLog[i], baseLoc.X, curY, 1f))
+            if (!DrawSingleMessage(chatLog[i], baseLoc.X, curY, 1f, scale))
                 break;
 
             curY -= messageLineHeight;
@@ -214,11 +216,11 @@ public sealed class ChatMessageListView
         if (nextInvisibleMessageIndex > 0)
         {
             float alpha = 1f - (baseLoc.Y - maxHeightV - curY) / messageLineHeight;
-            DrawSingleMessage(chatLog[nextInvisibleMessageIndex], baseLoc.X, curY, alpha);
+            DrawSingleMessage(chatLog[nextInvisibleMessageIndex], baseLoc.X, curY, alpha, scale);
         }
     }
 
-    private bool DrawSingleMessage(ChatItem chatItem, float x, float curY, float alpha)
+    private bool DrawSingleMessage(ChatItem chatItem, float x, float curY, float alpha, float scale)
     {
         var state = getOrInitViewState(chatItem);
         float fade = state.FadeOut;
@@ -227,7 +229,7 @@ public sealed class ChatMessageListView
         else if (fade == 0f)
             return false;
         fade *= alpha;
-        chatItem.render(x, curY, fade, BackgroundOpacity, TextOpacity, MessageYPadding, textRenderer,
+        chatItem.render(x, curY, fade, BackgroundOpacity, TextOpacity, MessageYPadding, textRenderer, config,
             FancyFoldCounter, counterAnimClock,
             1f - state.CounterPopTimer / FoldCounter.PopDuration);
         return true;

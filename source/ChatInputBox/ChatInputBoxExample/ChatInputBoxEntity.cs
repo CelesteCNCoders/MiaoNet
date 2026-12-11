@@ -7,16 +7,16 @@ namespace Celeste.Mod.ChatInputBoxExample;
 public sealed class ChatInputBoxEntity : Entity
 {
     private bool active;
+    private readonly ChatUIConfig chatUIConfig = new() { Scale = 2f / 3f };
     private readonly ChatMessageBox msgBox;
     private readonly InputBox inputBox;
 
     public ChatInputBoxEntity()
     {
         Tag |= Tags.HUD | Tags.PauseUpdate | Tags.FrozenUpdate | Tags.TransitionUpdate | Tags.Global;
-        float scale = 2f / 3f;
-        ScalelessChatTextRenderer r = new(scale, MiaoNetFont.ENZhsLineHeight * scale);
-        inputBox = new(r, new TestCompletionProvider());
-        msgBox = new(r);
+        var r = new ChatTextRenderer();
+        inputBox = new(r, new TestCompletionProvider(), chatUIConfig);
+        msgBox = new(r, chatUIConfig);
         List<string> randomMsgs = [
             @"\uThis entire sentence is underlined.\r",
             @"\aThis text is red until reset.\r Normal text follows.",

@@ -20,11 +20,11 @@ public class ChatMessageBox
         set => chatMessageManager.FoldWindowSeconds = value;
     }
 
-    public ChatMessageBox(IScalelessTextRenderer textRenderer)
+    public ChatMessageBox(ITextRenderer textRenderer, ChatUIConfig config)
     {
         chatMessageManager = new();
-        ChatMessageListView = new ChatMessageListView(chatMessageManager, textRenderer);
-        ChatTabListView = new ChatTabListView(chatMessageManager, textRenderer);
+        ChatMessageListView = new ChatMessageListView(chatMessageManager, textRenderer, config);
+        ChatTabListView = new ChatTabListView(chatMessageManager, textRenderer, config);
     }
 
     public void AddChatMessage(ChatText message, int? channelId = null)
