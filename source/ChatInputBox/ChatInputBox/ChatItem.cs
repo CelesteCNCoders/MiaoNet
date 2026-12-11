@@ -6,6 +6,9 @@ public class ChatItem
 {
     private string? dateTimeText;
     private ChatText messageText;
+    private ChatTextLayout? messageLayout;
+    private float layoutWidth = float.NaN;
+    private float layoutScale = float.NaN;
 
     private const float MessageXPadding = 8f;
 
@@ -29,6 +32,22 @@ public class ChatItem
     {
         this.messageText = messageText;
     }
+
+    public ChatTextLayout GetLayout(ITextRenderer textRenderer, ChatUIConfig config)
+    {
+        float availableWidth = config.MaxMessageWidth * config.AutoWrapThreshold;
+        if (messageLayout is null || layoutWidth != availableWidth || layoutScale != config.Scale)
+        {
+            messageLayout = messageText.Layout(availableWidth / config.Scale, text => textRenderer.Measure(text).X, textRenderer.GetTextElements, textRenderer.LineHeight);
+            layoutWidth = availableWidth;
+            layoutScale = config.Scale;
+        }
+        return messageLayout;
+    }
+
+    public float GetHeight(ITextRenderer textRenderer, ChatUIConfig config, float messageYPadding)
+        => GetLayout(textRenderer, config).Height * config.Scale + 2 * messageYPadding;
+
     public void render(
         float x, float y, float fade, float backgroundOpacity, float textOpacity,
         float messageYPadding,
@@ -38,9 +57,10 @@ public class ChatItem
     {
         float scale = config.Scale;
         float lineHeight = textRenderer.LineHeight * scale;
-        float messageLineHeight = lineHeight + 2 * messageYPadding;
+        ChatTextLayout layout = GetLayout(textRenderer, config);
+        float messageLineHeight = layout.Height * scale + 2 * messageYPadding;
         float timeTextMaxWidth = TimeTextWidthRatio * lineHeight + 2 * TimeTextXPadding;
-        float messageWidth = MeasureSingleMessage(messageText, textRenderer, scale);
+        float messageWidth = layout.Width * scale;
         float lineWidth = messageWidth;
         if (dateTimeText is not null)
             lineWidth += timeTextMaxWidth;
@@ -78,15 +98,20 @@ public class ChatItem
         float drawAlpha = fade * textOpacity;
 
         float curX = x + MessageXPadding;
-        float curY = y - messageYPadding;
+        float firstLineY = y - messageYPadding - (layout.Lines.Length - 1) * lineHeight;
 
         if (dateTimeText is not null)
         {
-            textRenderer.Draw(dateTimeText, new Vector2(curX + TimeTextXPadding, curY), new Vector2(0f, 1f), scale, Color.CornflowerBlue * drawAlpha);
+            textRenderer.Draw(dateTimeText, new Vector2(curX + TimeTextXPadding, firstLineY), new Vector2(0f, 1f), scale, Color.CornflowerBlue * drawAlpha);
             curX += timeTextMaxWidth;
         }
 
-        textRenderer.Draw(messageText, new Vector2(curX, y - messageYPadding), 1f, scale, drawAlpha);
+        float lineY = y - messageYPadding;
+        for (int i = layout.Lines.Length - 1; i >= 0; i--)
+        {
+            float rowY = lineY - (layout.Lines.Length - 1 - i) * lineHeight;
+            textRenderer.Draw(layout.Lines[i].Text, new Vector2(curX, rowY), 1f, scale, drawAlpha);
+        }
 
         if (counterText is not null)
         {
@@ -118,9 +143,6 @@ public class ChatItem
             Draw.Rect(xi, yi, wi, hi, color);
         }
     }
-
-    private float MeasureSingleMessage(ChatText chatText, ITextRenderer textRenderer, float scale)
-        => chatText.Segments.Aggregate(0f, (v, seg) => v + textRenderer.Measure(seg.Text).X * scale);
 
     private static string FormatDateTime(DateTime dateTime)
         => dateTime.ToLocalTime().ToString("T", CultureInfo.InvariantCulture);
