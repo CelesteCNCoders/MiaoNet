@@ -529,17 +529,40 @@ partial class MiaoNetCommand
 
     private static string? Locate(Context context)
     {
-        string? error = GetSameChannelPlayer(context, context.Segments[0], out OnlinePlayer? player);
+        string? error = GetSameChannelPlayer(context, context.Segments[0], out OnlinePlayer? player, allowSelf: true);
         if (error is not null)
             return error;
 
-        error = EnsurePlayerInExistedMap(player!, out AreaData? othersArea);
-        if (error is not null)
-            return error;
+        PlayerLocation loc = player!.Location;
+        if (!loc.IsInMap)
+            return PFormat.Format(PlayerNotInMap, player.Info.Name);
 
-        string m = PFormat.Format(Dialog.Get("miaonet_commands_locate_message"), player!.Info.Name, Dialog.Get(othersArea!.Name));
+        string side = loc.Map.AreaModeCharacter.ToString();
+        var area = AreaData.Get(loc.Map.Sid);
+        if (area is null)
+        {
+            string sid = MiaoNetModule.Settings.LiveMode ? "*" : loc.Map.Sid;
+            string m = PFormat.Format(Dialog.Get("miaonet_commands_locate_message_map_missing"), player.Info.Name, sid, side);
+            context.TipMessage(m);
+            return null;
+        }
 
-        context.TipMessage(m);
+        string mapName = Dialog.Get(area.Name);
+        string prefix = PFormat.Format(Dialog.Get("miaonet_commands_locate_message"), player.Info.Name);
+        int split = prefix.IndexOf("(1)", StringComparison.Ordinal);
+        string head = prefix[..split];
+        int sideSplit = prefix.IndexOf("(2)", StringComparison.Ordinal);
+        string middle = prefix[(split + 3)..sideSplit];
+        string tail = prefix[(sideSplit + 3)..];
+
+        var defaultColor = Color.LightGray;
+        context.AddLocalChat(new ChatText([
+            new(defaultColor, head),
+            new(Color.Lerp(area.TitleBaseColor, defaultColor, 0.5f), mapName),
+            new(defaultColor, middle),
+            new(Color.Lerp(area.TitleAccentColor, defaultColor, 0.8f), side),
+            new(defaultColor, tail),
+        ]));
 
         return null;
     }
@@ -610,7 +633,7 @@ partial class MiaoNetCommand
 
     #region helpers
 
-    private static string? GetSameChannelPlayer(Context context, string playerName, out OnlinePlayer? player)
+    private static string? GetSameChannelPlayer(Context context, string playerName, out OnlinePlayer? player, bool allowSelf = false)
     {
         player = null;
         var clientState = context.MiaoNetContext.ClientState!;
@@ -618,16 +641,21 @@ partial class MiaoNetCommand
             .FirstOrDefault(p => p.Info.Name == playerName);
         if (foundPlayer is null)
         {
-            return clientState.Self.Info.Name == playerName
-                ? PFormat.Format(PlayerIsSelf, clientState.Self.Info.Name)
-                : PFormat.Format(PlayerNotFound, playerName);
+            if (clientState.Self.Info.Name == playerName)
+            {
+                if (!allowSelf)
+                    return PFormat.Format(PlayerIsSelf, clientState.Self.Info.Name);
+                player = clientState.Self;
+                return null;
+            }
+            return PFormat.Format(PlayerNotFound, playerName);
         }
 
         player = foundPlayer;
         return null;
     }
 
-    private static string? GetGlobalPlayer(Context context, string playerName, out OnlinePlayer? player)
+    private static string? GetGlobalPlayer(Context context, string playerName, out OnlinePlayer? player, bool allowSelf = false)
     {
         player = null;
         var clientState = context.MiaoNetContext.ClientState!;
@@ -636,9 +664,14 @@ partial class MiaoNetCommand
         // foundPair.Value can be null here (default value)
         if (foundPair.Value is null)
         {
-            return clientState.Self.Info.Name == playerName
-                ? PFormat.Format(PlayerIsSelf, clientState.Self.Info.Name)
-                : PFormat.Format(PlayerNotFound, playerName);
+            if (clientState.Self.Info.Name == playerName)
+            {
+                if (!allowSelf)
+                    return PFormat.Format(PlayerIsSelf, clientState.Self.Info.Name);
+                player = clientState.Self;
+                return null;
+            }
+            return PFormat.Format(PlayerNotFound, playerName);
         }
         player = foundPair.Value;
         return null;
