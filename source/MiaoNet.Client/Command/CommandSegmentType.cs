@@ -12,5 +12,6 @@ public enum CommandSegmentType : byte
     PlayerSameMap,
     Channel,
     ChatChannelType,
-    CommandName
+    CommandName,
+    HereScope
 }

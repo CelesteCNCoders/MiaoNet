@@ -136,6 +136,10 @@ public sealed class ChatCompletionProvider : ICompletionProvider
                            where c.CanSend
                            where c.Key.Contains(part, sc) || c.DisplayName.Contains(part, sc)
                            select new Completion(c.Key, $"{c.Key} ({c.DisplayName})", remove);
+                case CommandSegmentType.HereScope:
+                    return from scope in HereCommandScope.Values
+                           where scope.Contains(part, sc)
+                           select new Completion(scope, scope, remove);
                 }
             }
         }
