@@ -32,7 +32,7 @@ public sealed class GhostRenderLayerEntity : MiaoNetEntity
         GameplayRenderer.Begin();
         foreach (MiaoNetGhostEntity entity in level.Tracker.GetEntities<MiaoNetGhostEntity>().Cast<MiaoNetGhostEntity>())
         {
-            if ((isHigh ? entity.Depth <= Depth : entity.Depth >= Depth) && entity.Visible)
+            if (!entity.IsSelf && (isHigh ? entity.Depth <= Depth : entity.Depth >= Depth) && entity.Visible)
                 entity.GhostRender();
         }
         GameplayRenderer.End();
