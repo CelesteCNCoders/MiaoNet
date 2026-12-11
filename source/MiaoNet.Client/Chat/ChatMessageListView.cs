@@ -2,17 +2,25 @@ using Microsoft.Xna.Framework.Input;
 
 namespace Celeste.Mod.MiaoNet;
 
-internal sealed class ChatMessageListView(ChatMessageManager chatMessageManager)
+internal sealed class ChatMessageListView
 {
     private record struct ChatMessageViewState(float ShowTimer, float FadeOut = 1f, float CounterPopTimer = 0f);
     private readonly Dictionary<ChatItem, ChatMessageViewState> viewStates = new();
+    private readonly ChatMessageManager chatMessageManager;
+    private readonly ChatUIConfig config;
 
     private float lastMouseScrollWheelValue;
     private float targetScroll;
     private float scroll;
 
+    public ChatMessageListView(ChatMessageManager chatMessageManager, ChatUIConfig config)
+    {
+        this.chatMessageManager = chatMessageManager;
+        this.config = config;
+    }
+
     private IReadOnlyList<ChatItem> GetChatLog(bool active)
-        => active ? chatMessageManager.ActiveChatLog : MiaoNetModule.Settings.NewMessagesShowing switch
+        => active ? chatMessageManager.ActiveChatLog : config.NewMessagesShowing switch
         {
             NewMessageShowingMode.WithTab => chatMessageManager.ActiveChatLog,
             NewMessageShowingMode.HideAll => [],
@@ -27,28 +35,25 @@ internal sealed class ChatMessageListView(ChatMessageManager chatMessageManager)
         if (!viewStates.TryGetValue(key, out var viewState))
         {
             // a freshly folded line appears with its counter pop animation playing
-            int showDuration = MiaoNetModule.Settings.ChatDisplayDuration;
             viewState = key.RepeatCount > 1
-                ? new(showDuration, CounterPopTimer: FoldCounter.PopDuration)
-                : new(showDuration);
+                ? new(config.ShowDuration, CounterPopTimer: FoldCounter.PopDuration)
+                : new(config.ShowDuration);
         }
         return viewState;
     }
 
     private float ClampScrollValue(float value, bool active)
     {
-        var settings = MiaoNetModule.Settings;
         // can we avoid recalculating these?
         const float Margin = 16f;
         const float Padding = 8f;
-        const float MessageYPadding = 8f;
 
-        float lineHeight = MiaoNetFont.ENZhsLineHeight * settings.ChatUIScaleValue;
-        float messageLineHeight = lineHeight + 2 * MessageYPadding;
+        float lineHeight = MiaoNetFont.ENZhsLineHeight * config.Scale;
+        float messageLineHeight = lineHeight + 2 * config.MessageYPadding;
         float totalMessagesHeight = GetChatLog(active).Count * messageLineHeight;
 
         float baseY = Engine.Height - Margin - lineHeight * 1.5f - Padding;
-        float maxHeightV = (active ? settings.ActiveChatHeightValue : settings.IdleChatHeightValue) * baseY;
+        float maxHeightV = (active ? config.ActiveHeight : config.IdleHeight) * baseY;
         maxHeightV = (int)(maxHeightV / messageLineHeight) * messageLineHeight;
 
         return Math.Clamp(value, 0f, Math.Max(totalMessagesHeight - maxHeightV, 0f));
@@ -119,21 +124,21 @@ internal sealed class ChatMessageListView(ChatMessageManager chatMessageManager)
         }
     }
 
-    public void Render(bool active, float scale)
+    public void Render(bool active)
     {
         var chatLog = GetChatLog(active);
         if (chatLog.Count == 0)
             return;
 
-        var settings = MiaoNetModule.Settings;
         const float Margin = 16f;
         const float Padding = 8f;
 
+        float scale = config.Scale;
         float lineHeight = MiaoNetFont.ENZhsLineHeight * scale;
         float inputBoxTopY = Engine.Height - Margin - lineHeight - Padding * 2f;
         float tabViewTopY = inputBoxTopY - lineHeight - Padding * 2f;
 
-        float messageLineHeight = lineHeight + 2 * settings.ChatMessagePadding;
+        float messageLineHeight = lineHeight + 2 * config.MessageYPadding;
 
         float baseY = active ? tabViewTopY : inputBoxTopY;
         Vector2 baseLoc = new Vector2(Margin, baseY);
@@ -164,7 +169,7 @@ internal sealed class ChatMessageListView(ChatMessageManager chatMessageManager)
             DrawSingleMessage(chatLog[firstVisibleMessageIndex + 1], baseLoc.X, pCurY, alpha);
         }
 
-        float maxHeightV = (active ? settings.ActiveChatHeightValue : settings.IdleChatHeightValue) * baseY;
+        float maxHeightV = (active ? config.ActiveHeight : config.IdleHeight) * baseY;
         maxHeightV = (int)(maxHeightV / messageLineHeight) * messageLineHeight;
         int nextInvisibleMessageIndex = -1;
         for (int i = firstVisibleMessageIndex; i >= 0; i--)
@@ -193,8 +198,7 @@ internal sealed class ChatMessageListView(ChatMessageManager chatMessageManager)
             if (fade == 0f)
                 return false;
 
-            item.Render(x, y, fade * alpha, settings.ChatBackgroundOpacityValue, settings.ChatTextOpacityValue,
-                settings.ChatMessagePadding, scale, settings.FancyFoldCounter, counterAnimClock,
+            item.Render(x, y, fade * alpha, config, counterAnimClock,
                 1f - state.CounterPopTimer / FoldCounter.PopDuration);
             return true;
         }
