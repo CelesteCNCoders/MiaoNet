@@ -25,21 +25,19 @@ public sealed class GhostRenderLayerEntity : MiaoNetEntity
 
         GameplayRenderer.End();
 
-        // draw all ghost entities without alpha set
         gd.SetRenderTarget(GameplayBuffers.TempA);
         gd.Clear(Color.Transparent);
 
         GameplayRenderer.Begin();
         foreach (MiaoNetGhostEntity entity in level.Tracker.GetEntities<MiaoNetGhostEntity>().Cast<MiaoNetGhostEntity>())
         {
-            if ((isHigh ? entity.Depth <= Depth : entity.Depth >= Depth) && entity.Visible)
+            if (!entity.IsSelf && (isHigh ? entity.Depth <= Depth : entity.Depth >= Depth) && entity.Visible)
                 entity.GhostRender();
         }
         GameplayRenderer.End();
 
-        // prepare effect if needed
         Effect? effect = null;
-        if (settings.DistanceBasedOpacity)
+        if (settings.DistanceBasedOpacityEnabled)
         {
             Player? player = level.Tracker.GetEntity<Player>();
             if (player != null)
@@ -49,11 +47,11 @@ public sealed class GhostRenderLayerEntity : MiaoNetEntity
                 effect.Parameters["Dimensions"].SetValue(new Vector2(320f, 180f));
                 effect.Parameters["CenterPos"].SetValue(player.Center - level.Camera.Position);
                 effect.Parameters["MinAlpha"].SetValue(settings.MinPlayerOpacityValue);
+                effect.Parameters["InnerRadius"].SetValue(32f);
+                effect.Parameters["OuterRadius"].SetValue(96f);
             }
         }
 
-        // target gameplay, draw with a global alpha
-        // with optionally distance based alpha
         gd.SetRenderTarget(GameplayBuffers.Gameplay);
         Draw.SpriteBatch.Begin(
             SpriteSortMode.Deferred,

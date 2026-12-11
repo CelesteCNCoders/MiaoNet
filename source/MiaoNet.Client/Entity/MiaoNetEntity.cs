@@ -5,6 +5,8 @@ namespace Celeste.Mod.MiaoNet;
 [Tracked(inherited: true)]
 public abstract class MiaoNetEntity : Entity
 {
+    public bool IsSelf { get; protected set; }
+
     protected MiaoNetEntity()
     {
         SpeedrunToolInterop.IgnoreSaveState?.Invoke(this, true);

@@ -8,6 +8,8 @@ uniform float2 Dimensions;
 
 uniform float2 CenterPos;
 uniform float MinAlpha;
+uniform float InnerRadius;
+uniform float OuterRadius;
 
 DECLARE_TEXTURE(text, 0);
 
@@ -17,7 +19,7 @@ float4 SpritePixelShader(float4 inColor : COLOR0, float2 uv : TEXCOORD0) : COLOR
     float4 color = SAMPLE_TEXTURE(text, uv);
     
     float dist = distance(worldPos, CenterPos);
-    float fadeFactor = smoothstep(32.0f, 96.0f, dist);
+    float fadeFactor = smoothstep(InnerRadius, OuterRadius, dist);
     float finalAlphaMult = lerp(MinAlpha, 1.0f, fadeFactor);
     
     color *= finalAlphaMult;

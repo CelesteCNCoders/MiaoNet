@@ -258,16 +258,20 @@ public static class MenuMiaoNetOptions
             var minPlayerOpacitySlider = new TextMenuExt.IntSlider(
                 Dialog.Get("miaonet_options_min_player_opacity_multiplier"), 0, 9, settings.MinPlayerOpacityMultiplier
             ).Change(v => settings.MinPlayerOpacityMultiplier = v);
-            minPlayerOpacitySlider.Disabled = !settings.DistanceBasedOpacity;
+            minPlayerOpacitySlider.Disabled = !settings.DistanceBasedOpacityEnabled;
 
-            item = new TextMenu.OnOff(
-                Dialog.Get("miaonet_options_distance_based_opacity"), settings.DistanceBasedOpacity
+            var distanceBasedOpacitySlider = new EnumSlider<DistanceBasedOpacityType>(
+                Dialog.Get("miaonet_options_distance_based_opacity"),
+                t => Dialog.Get($"miaonet_distance_based_opacity_type_{t}"),
+                settings.DistanceBasedOpacityType
             ).Change(v =>
             {
-                settings.DistanceBasedOpacity = v;
-                minPlayerOpacitySlider.Disabled = !v;
+                settings.DistanceBasedOpacityType = v;
+                minPlayerOpacitySlider.Disabled = v == DistanceBasedOpacityType.Off;
             });
-            menu.Add(item);
+
+            menu.Add(distanceBasedOpacitySlider);
+            distanceBasedOpacitySlider.AddDescription(menu, Dialog.Clean("miaonet_options_distance_based_opacity_tip"));
             menu.Add(minPlayerOpacitySlider);
         }
 

@@ -49,6 +49,13 @@ miaonet_options_self_name_opacity= Self Name Opacity
 miaonet_options_player_name_opacity= Name Opacity
 miaonet_options_offscreen_player_name_opacity= Off-screen Name Opacity
 miaonet_options_distance_based_opacity= Player Distance Based Opacity
+miaonet_distance_based_opacity_type_Off= Off
+miaonet_distance_based_opacity_type_PerSpriteHud= On
+miaonet_distance_based_opacity_type_PerPixel= On (Fine)
+miaonet_options_distance_based_opacity_tip=
+	When enabled, other players gradually become more transparent as they get close to you.
+	In Fine mode, names, idle icons, emotes and other UI elements are presented in finer detail,
+	but this may slightly affect performance.
 miaonet_options_min_player_opacity_multiplier= Min Player Opacity Multiplier
 miaonet_options_emote_opacity= Emote Opacity
 miaonet_options_group_photo_platform_type= Group Photo Platform Type
