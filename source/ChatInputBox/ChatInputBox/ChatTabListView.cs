@@ -3,7 +3,8 @@ namespace Celeste.Mod.ChatInputBox;
 public class ChatTabListView
 {
     private readonly ChatMessageManager chatMessageManager;
-    private readonly IScalelessTextRenderer textRenderer;
+    private readonly ITextRenderer textRenderer;
+    private readonly ChatUIConfig config;
 
     public string InitialTabTitle { get; set; } = string.Empty;
 
@@ -15,10 +16,11 @@ public class ChatTabListView
 
     private int activeTabIndex => chatMessageManager.ActiveTabIndex;
 
-    public ChatTabListView(ChatMessageManager chatMessageManager, IScalelessTextRenderer textRenderer)
+    public ChatTabListView(ChatMessageManager chatMessageManager, ITextRenderer textRenderer, ChatUIConfig config)
     {
         this.chatMessageManager = chatMessageManager;
         this.textRenderer = textRenderer;
+        this.config = config;
     }
 
     public void Render()
@@ -26,7 +28,8 @@ public class ChatTabListView
         const float Margin = 16f;
         const float Padding = 8f;
 
-        float lineHeight = textRenderer.LineHeight;
+        float scale = config.Scale;
+        float lineHeight = textRenderer.LineHeight * scale;
         float inputBoxTopY = Engine.Height - Margin - lineHeight - Padding * 2f;
         Vector2 baseLoc = new Vector2(Margin, inputBoxTopY - Padding);
         float curX = baseLoc.X;
@@ -41,7 +44,7 @@ public class ChatTabListView
             string title = isChannelTab ? channels[i].Title : InitialTabTitle;
             bool enabledInGlobal = !isChannelTab || channels[i].EnabledInGlobal;
 
-            float textWidth = textRenderer.Measure(title).X;
+            float textWidth = textRenderer.Measure(title).X * scale;
             float checkboxArea = isChannelTab ? checkboxSize + checkboxGap : 0f;
             float tabWidth = checkboxArea + textWidth + 2f * Padding;
             bool isActive = i == activeTabIndex;
@@ -82,6 +85,7 @@ public class ChatTabListView
                 title,
                 new Vector2(contentX, baseLoc.Y),
                 new Vector2(0f, 1f),
+                scale,
                 Color.White * textAlpha
             );
 

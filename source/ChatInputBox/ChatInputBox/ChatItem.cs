@@ -32,14 +32,15 @@ public class ChatItem
     public void render(
         float x, float y, float fade, float backgroundOpacity, float textOpacity,
         float messageYPadding,
-        IScalelessTextRenderer textRenderer,
+        ITextRenderer textRenderer, ChatUIConfig config,
         bool fancyCounter, float counterAnimClock, float counterPopProgress
     )
     {
-        float lineHeight = textRenderer.LineHeight;
+        float scale = config.Scale;
+        float lineHeight = textRenderer.LineHeight * scale;
         float messageLineHeight = lineHeight + 2 * messageYPadding;
         float timeTextMaxWidth = TimeTextWidthRatio * lineHeight + 2 * TimeTextXPadding;
-        float messageWidth = MeasureSingleMessage(messageText, textRenderer);
+        float messageWidth = MeasureSingleMessage(messageText, textRenderer, scale);
         float lineWidth = messageWidth;
         if (dateTimeText is not null)
             lineWidth += timeTextMaxWidth;
@@ -53,17 +54,17 @@ public class ChatItem
         if (RepeatCount > 1)
         {
             counterText = $"X{RepeatCount}";
-            counterGapWidth = RepeatCounterGap * textRenderer.Scale;
+            counterGapWidth = RepeatCounterGap * scale;
             if (fancyCounter)
             {
                 counterScale = FoldCounter.GetScale(RepeatCount)
                     + FoldCounter.GetPopScale(Ease.ElasticOut(Math.Clamp(counterPopProgress, 0f, 1f)));
-                counterShakeAmplitude = FoldCounter.GetShakeAmplitude(RepeatCount) * textRenderer.Scale;
+                counterShakeAmplitude = FoldCounter.GetShakeAmplitude(RepeatCount) * scale;
                 RgbColor rgb = FoldCounter.GetColor(RepeatCount, counterAnimClock);
                 counterColor = new Color(rgb.R, rgb.G, rgb.B);
             }
             // measure with pop scale and max shake so the box always covers the counter
-            lineWidth += counterGapWidth + textRenderer.Measure(counterText).X * counterScale + counterShakeAmplitude;
+            lineWidth += counterGapWidth + textRenderer.Measure(counterText).X * scale * counterScale + counterShakeAmplitude;
         }
 
         DrawSnappedRect(
@@ -81,11 +82,11 @@ public class ChatItem
 
         if (dateTimeText is not null)
         {
-            textRenderer.Draw(dateTimeText, new Vector2(curX + TimeTextXPadding, curY), new Vector2(0f, 1f), Color.CornflowerBlue * drawAlpha);
+            textRenderer.Draw(dateTimeText, new Vector2(curX + TimeTextXPadding, curY), new Vector2(0f, 1f), scale, Color.CornflowerBlue * drawAlpha);
             curX += timeTextMaxWidth;
         }
 
-        textRenderer.Draw(messageText, new Vector2(curX, y - messageYPadding), 1f, drawAlpha);
+        textRenderer.Draw(messageText, new Vector2(curX, y - messageYPadding), 1f, scale, drawAlpha);
 
         if (counterText is not null)
         {
@@ -100,7 +101,7 @@ public class ChatItem
                 counterText,
                 new Vector2(curX + messageWidth + counterGapWidth, y - messageLineHeight * 0.5f) + shakeOffset,
                 new Vector2(0f, 0.5f),
-                Vector2.One * counterScale,
+                scale * counterScale,
                 counterColor * drawAlpha
             );
         }
@@ -118,8 +119,8 @@ public class ChatItem
         }
     }
 
-    private float MeasureSingleMessage(ChatText chatText, IScalelessTextRenderer textRenderer)
-        => chatText.Segments.Aggregate(0f, (v, seg) => v += textRenderer.Measure(seg.Text).X);
+    private float MeasureSingleMessage(ChatText chatText, ITextRenderer textRenderer, float scale)
+        => chatText.Segments.Aggregate(0f, (v, seg) => v + textRenderer.Measure(seg.Text).X * scale);
 
     private static string FormatDateTime(DateTime dateTime)
         => dateTime.ToLocalTime().ToString("T", CultureInfo.InvariantCulture);
