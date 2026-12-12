@@ -29,6 +29,12 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
     private float scroll;
     private float scrollTarget;
 
+    private const float LocateHighlightDuration = 5f;
+    private OnlinePlayer? locateHighlightPlayer;
+    private float locateHighlightRemaining;
+    private bool locateHighlightScrolled;
+    private float locateHighlightBlinkTimer;
+
     // the widths the rows share, refreshed when the scale or live mode moves
     private float measuredScale = float.NaN;
     private bool measuredLiveMode;
@@ -291,10 +297,22 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
             c.Players.Sort(pComparer.Compare);
     }
 
+    public void HighlightPlayer(OnlinePlayer player)
+    {
+        locateHighlightPlayer = player;
+        locateHighlightRemaining = LocateHighlightDuration;
+        locateHighlightScrolled = false;
+        locateHighlightBlinkTimer = 0f;
+    }
+
     public override void OnDisconnected()
     {
         Active = false;
         scroll = 0f;
+        locateHighlightPlayer = null;
+        locateHighlightRemaining = 0f;
+        locateHighlightScrolled = false;
+        locateHighlightBlinkTimer = 0f;
         channelPlayerList.Clear();
         selfEntry = null;
         listChanged = false;
@@ -339,6 +357,19 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
                 context.HasComponentFocus = false;
                 scrollTarget = 0f;
                 scroll = 0f;
+            }
+        }
+
+        if (locateHighlightPlayer is not null)
+        {
+            locateHighlightRemaining -= Engine.RawDeltaTime;
+            locateHighlightBlinkTimer += Engine.RawDeltaTime;
+            if (locateHighlightRemaining <= 0f)
+            {
+                locateHighlightPlayer = null;
+                locateHighlightRemaining = 0f;
+                locateHighlightScrolled = false;
+                locateHighlightBlinkTimer = 0f;
             }
         }
 
@@ -539,6 +570,37 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
         float maxPingWidth = hasPing ? pingColumnWidth : 0f;
         float totalMaxLineWidth = maxLineWidth + maxPingWidth + 2 * PlayerEntryXPadding;
 
+        // scroll the located player to the vertical center once, on the first frame the list is open
+        float? highlightY = null;
+        float? highlightX = null;
+        float? highlightWidth = null;
+        if (locateHighlightPlayer is not null)
+        {
+            for (int i = 0; i < channelPlayerList.Count; i++)
+            {
+                var players = channelPlayerList[i].Players;
+                int index = players.FindIndex(p => p.Player == locateHighlightPlayer);
+                if (index < 0)
+                    continue;
+
+                float rowY = channelYOffsets[i] + RectYPadding + lineHeight + index * playerEntryHeight;
+                highlightY = rowY;
+                highlightX = RectXMargin + RectXPadding;
+                highlightWidth = totalMaxLineWidth + 2 * RectXPadding - 2 * RectXPadding;
+                if (!locateHighlightScrolled)
+                {
+                    locateHighlightScrolled = true;
+                    float contentHeight = 0f;
+                    for (int c = 0; c < channelPlayerList.Count; c++)
+                        contentHeight += channelHeights[c] + 2 * RectYMargin;
+                    float maxScroll = Math.Max(contentHeight - Engine.Height, 0f);
+                    float centered = rowY + scroll + playerEntryHeight * 0.5f - Engine.Height * 0.5f;
+                    scrollTarget = Math.Clamp(centered, 0f, maxScroll);
+                }
+                break;
+            }
+        }
+
         // draw background
         for (int i = 0; i < channelPlayerList.Count; i++)
         {
@@ -560,6 +622,14 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
                 };
                 Draw.Rect(dstX + RectXPadding, curY, dstWidth - 2 * RectXPadding, playerEntryHeight, c);
                 curY += playerEntryHeight;
+            }
+
+            if (highlightY is float hy && highlightX is float hx && highlightWidth is float hw
+                && hy >= dstY && hy < dstY + dstHeight)
+            {
+                float blink = 0.5f + 0.5f * MathF.Sin(locateHighlightBlinkTimer * 5f);
+                Color frameColor = Color.Lerp(Color.CornflowerBlue * 0.35f, Color.Cyan, blink);
+                Draw.HollowRect(hx, hy, hw, playerEntryHeight, frameColor);
             }
         }
 
