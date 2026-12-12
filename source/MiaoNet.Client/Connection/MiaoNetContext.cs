@@ -199,7 +199,6 @@ public sealed partial class MiaoNetContext : IPacketSerializationContext
         connection = null;
         clientState = null;
         PlayerPresenceMessage = null;
-        hasComponentFocus = false;
         PooledStringManager = null;
 
         List<PacketDisconnected>? terminalPackets = null;
@@ -245,6 +244,8 @@ public sealed partial class MiaoNetContext : IPacketSerializationContext
             Logger.Error(LT.MiaoNet, $"Failed to {failure.StepName}.");
             Logger.LogDetailed(failure.Exception, LT.MiaoNet);
         }
+
+        hasComponentFocus = false;
     }
 
     public void Update()
