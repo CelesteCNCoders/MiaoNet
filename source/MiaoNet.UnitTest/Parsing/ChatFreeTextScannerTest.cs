@@ -105,6 +105,17 @@ public class ChatFreeTextScannerTest
     }
 
     [TestMethod]
+    public void ColonsSeparatedByWhitespaceOrAdjacent_DoNotMatchAcrossWordsOrEmpty()
+    {
+        HashSet<string> emojis = ["glad", " 12", "00 ", ""];
+        IReadOnlyList<ChatLexeme> lexemes = ChatFreeTextScanner.Scan("time: 12:00 ::glad:", emojis);
+
+        Assert.HasCount(2, lexemes);
+        AssertLexeme(lexemes[0], 0, 13, ChatLexemeKind.Text);
+        AssertLexeme(lexemes[1], 13, 6, ChatLexemeKind.Emoji);
+    }
+
+    [TestMethod]
     public void LoneAt_StaysText()
     {
         IReadOnlyList<ChatLexeme> lexemes = Scan("hi @ there");

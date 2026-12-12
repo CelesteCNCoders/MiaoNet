@@ -41,7 +41,7 @@ public static class ChatFreeTextScanner
             else if (c == ':' && emojis is { Count: > 0 })
             {
                 int close = NextColon(text, i + 1);
-                if (close >= 0 && emojis.Contains(text[(i + 1)..close].ToString()))
+                if (close > i + 1 && emojis.Contains(text[(i + 1)..close].ToString()))
                 {
                     Flush(lexemes, textStart, i);
                     lexemes.Add(new ChatLexeme(ChatLexemeKind.Emoji, i, close + 1 - i));
@@ -91,8 +91,11 @@ public static class ChatFreeTextScanner
     {
         for (int i = from; i < text.Length; i++)
         {
-            if (text[i] == ':')
+            char c = text[i];
+            if (c == ':')
                 return i;
+            if (IsSeparator(c))
+                return -1;
         }
         return -1;
     }
