@@ -5,18 +5,15 @@ public static class ChatInputParser
 {
     public const string CommandPrefix = "/";
 
-    public static ParsedChatInput Parse(string text, IReadOnlyCollection<MiaoNetCommand> commands)
-        => Parse(text, commands, static _ => false);
-
     public static ParsedChatInput Parse(
-        string text, IReadOnlyCollection<MiaoNetCommand> commands, Func<string, bool> isEmoji
+        string text, IReadOnlyCollection<MiaoNetCommand> commands, IReadOnlySet<string>? emojis = null
     )
     {
         // Check whether it is a command line, or plain text.
         if (text.Length == 0 || !text.StartsWith(CommandPrefix, StringComparison.Ordinal))
         {
             List<ChatInputSpan> freeRuns = [];
-            AddLexemes(freeRuns, text, 0, text.Length, isEmoji);
+            AddLexemes(freeRuns, text, 0, emojis);
             return ParsedChatInput.FreeText(text, freeRuns);
         }
 
@@ -37,7 +34,7 @@ public static class ChatInputParser
             return ParsedChatInput.CommandLine(
                 text, commandName, nameEnd, null,
                 overflowArguments,
-                BuildCommandRuns(text, nameEnd, overflowArguments, isEmoji),
+                BuildCommandRuns(text, nameEnd, overflowArguments, emojis),
                 [new ChatInputDiagnostic(ChatInputDiagnosticKind.UnknownCommand, 0, nameEnd)]);
         }
 
@@ -48,7 +45,7 @@ public static class ChatInputParser
         return ParsedChatInput.CommandLine(
             text, commandName, nameEnd, command,
             parsedArguments,
-            BuildCommandRuns(text, nameEnd, parsedArguments, isEmoji),
+            BuildCommandRuns(text, nameEnd, parsedArguments, emojis),
             diagnostics);
     }
 
@@ -136,7 +133,7 @@ public static class ChatInputParser
 
     private static IReadOnlyList<ChatInputSpan> BuildCommandRuns(
         string text, int nameEnd,
-        IReadOnlyList<ParsedArgument> arguments, Func<string, bool> isEmoji
+        IReadOnlyList<ParsedArgument> arguments, IReadOnlySet<string>? emojis
     )
     {
         List<ChatInputSpan> runs = [new ChatInputSpan(ChatInputSpanKind.CommandName, 0, nameEnd)];
@@ -146,7 +143,7 @@ public static class ChatInputParser
         {
             AddSeparator(runs, cursor, argument.Start);
             if (ParsedArgument.IsFreeTextSegment(argument.SegmentType))
-                AddLexemes(runs, text, argument.Start, argument.End, isEmoji);
+                AddLexemes(runs, text.AsSpan(argument.Start, argument.Length), argument.Start, emojis);
             else
                 runs.Add(new ChatInputSpan(
                     ChatInputSpanKind.Argument, argument.Start, argument.Length, argument.SegmentType));
@@ -158,10 +155,10 @@ public static class ChatInputParser
     }
 
     private static void AddLexemes(
-        List<ChatInputSpan> runs, string text, int from, int to, Func<string, bool> isEmoji
+        List<ChatInputSpan> runs, ReadOnlySpan<char> slice, int offset, IReadOnlySet<string>? emojis
     )
     {
-        foreach (ChatLexeme lexeme in ChatFreeTextScanner.Scan(text, from, to, isEmoji))
+        foreach (ChatLexeme lexeme in ChatFreeTextScanner.Scan(slice, emojis))
         {
             ChatInputSpanKind kind = lexeme.Kind switch
             {
@@ -169,7 +166,7 @@ public static class ChatInputParser
                 ChatLexemeKind.Emoji => ChatInputSpanKind.Emoji,
                 _ => ChatInputSpanKind.Text,
             };
-            runs.Add(new ChatInputSpan(kind, lexeme.Start, lexeme.Length));
+            runs.Add(new ChatInputSpan(kind, offset + lexeme.Start, lexeme.Length));
         }
     }
 

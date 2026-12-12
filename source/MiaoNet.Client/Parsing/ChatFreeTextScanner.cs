@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace Celeste.Mod.MiaoNet;
 
 /// <summary>Classifies free text into mentions, emoji and plain text.</summary>
@@ -9,19 +7,16 @@ public static class ChatFreeTextScanner
     public static bool IsSeparator(char c) => char.IsWhiteSpace(c);
 
     /// <summary>
-    /// Scans <paramref name="text"/>[<paramref name="from"/>..<paramref name="to"/>)
-    /// into lexemes that tile it.
+    /// Scans <paramref name="text"/> into lexemes that tile <c>0..<paramref name="text"/>.Length</c>.
     /// </summary>
     public static IReadOnlyList<ChatLexeme> Scan(
-        string text, int from, int to, Func<string, bool> isEmoji
+        ReadOnlySpan<char> text, IReadOnlySet<string>? emojis = null
     )
     {
-        Debug.Assert(0 <= from && from <= to && to <= text.Length);
-
         List<ChatLexeme> lexemes = [];
-        int textStart = from;
-        int i = from;
-        while (i < to)
+        int textStart = 0;
+        int i = 0;
+        while (i < text.Length)
         {
             char c = text[i];
 
@@ -29,7 +24,7 @@ public static class ChatFreeTextScanner
             // Special case: a bare trailing '@' stays text.
             if (c == '@')
             {
-                int mentionEnd = RunEnd(text, i, to);
+                int mentionEnd = RunEnd(text, i);
                 if (mentionEnd > i + 1)
                 {
                     Flush(lexemes, textStart, i);
@@ -43,10 +38,10 @@ public static class ChatFreeTextScanner
             // A valid emoji consumes the closing ':'.
             // If the name in between ':' is not a valid emoji, the opening ':' stays text,
             // the closing ':' is NOT consumed and eligible as the next opening.
-            else if (c == ':')
+            else if (c == ':' && emojis is { Count: > 0 })
             {
-                int close = NextColon(text, i + 1, to);
-                if (close >= 0 && isEmoji(text[(i + 1)..close]))
+                int close = NextColon(text, i + 1);
+                if (close >= 0 && emojis.Contains(text[(i + 1)..close].ToString()))
                 {
                     Flush(lexemes, textStart, i);
                     lexemes.Add(new ChatLexeme(ChatLexemeKind.Emoji, i, close + 1 - i));
@@ -59,24 +54,23 @@ public static class ChatFreeTextScanner
             i++;
         }
 
-        Flush(lexemes, textStart, to);
+        Flush(lexemes, textStart, text.Length);
         return lexemes;
     }
 
     /// <summary>
-    /// The start of the mention ending at <paramref name="end"/>, or <c>-1</c> if none.
-    /// Unlike <see cref="Scan"/>, a bare trailing '@' counts as a mention start,
-    /// so completion can fire on it.
+    /// The start index of the mention in the trailing word of <paramref name="textBeforeCaret"/>, or <c>-1</c> if none.
+    /// Unlike <see cref="Scan"/>, a bare trailing '@' counts as a mention start so completion can fire on it.
     /// </summary>
-    public static int MentionStartEndingAt(string text, int end)
+    public static int FindTrailingMentionStart(ReadOnlySpan<char> textBeforeCaret)
     {
-        int start = end;
-        while (start > 0 && !IsSeparator(text[start - 1]))
+        int start = textBeforeCaret.Length;
+        while (start > 0 && !IsSeparator(textBeforeCaret[start - 1]))
             start--;
 
-        for (int i = start; i < end; i++)
+        for (int i = start; i < textBeforeCaret.Length; i++)
         {
-            if (text[i] == '@')
+            if (textBeforeCaret[i] == '@')
                 return i;
         }
         return -1;
@@ -85,17 +79,17 @@ public static class ChatFreeTextScanner
     /// <summary>
     /// The end of the whitespace-delimited run containing <paramref name="index"/>.
     /// </summary>
-    private static int RunEnd(string text, int index, int limit)
+    private static int RunEnd(ReadOnlySpan<char> text, int index)
     {
         int i = index;
-        while (i < limit && !IsSeparator(text[i]))
+        while (i < text.Length && !IsSeparator(text[i]))
             i++;
         return i;
     }
 
-    private static int NextColon(string text, int from, int limit)
+    private static int NextColon(ReadOnlySpan<char> text, int from)
     {
-        for (int i = from; i < limit; i++)
+        for (int i = from; i < text.Length; i++)
         {
             if (text[i] == ':')
                 return i;

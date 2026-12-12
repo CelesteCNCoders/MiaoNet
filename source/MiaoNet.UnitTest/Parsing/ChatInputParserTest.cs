@@ -19,14 +19,11 @@ public class ChatInputParserTest
     private static readonly IReadOnlyCollection<MiaoNetCommand> Commands
         = [CmdHelp, CmdSay, CmdWhisper, CmdChat, CmdChannel, CmdTest];
 
-    private static bool IsEmoji(string name)
-    {
-        return name == "joy" || name == "glad";
-    }
+    private static readonly HashSet<string> Emojis = ["joy", "glad"];
 
     private static ParsedChatInput Parse(string text)
     {
-        return ChatInputParser.Parse(text, Commands, IsEmoji);
+        return ChatInputParser.Parse(text, Commands, Emojis);
     }
 
     private static void AssertArgument(ParsedArgument argument, int start, int end, CommandSegmentType? segmentType)

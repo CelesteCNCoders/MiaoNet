@@ -5,14 +5,11 @@ namespace MiaoNet.UnitTest;
 [TestClass]
 public class ChatFreeTextScannerTest
 {
-    private static bool IsEmoji(string name)
-    {
-        return name == "joy" || name == "glad";
-    }
+    private static readonly HashSet<string> Emojis = ["joy", "glad"];
 
     private static IReadOnlyList<ChatLexeme> Scan(string text)
     {
-        return ChatFreeTextScanner.Scan(text, 0, text.Length, IsEmoji);
+        return ChatFreeTextScanner.Scan(text, Emojis);
     }
 
     private static List<ChatLexeme> Mentions(string text)
@@ -157,7 +154,7 @@ public class ChatFreeTextScannerTest
     [TestMethod]
     public void LexemesTileTheRange()
     {
-        IReadOnlyList<ChatLexeme> lexemes = ChatFreeTextScanner.Scan("hi @bob :glad: yo", 0, 17, IsEmoji);
+        IReadOnlyList<ChatLexeme> lexemes = ChatFreeTextScanner.Scan("hi @bob :glad: yo", Emojis);
 
         int cursor = 0;
         foreach (ChatLexeme lexeme in lexemes)
@@ -169,27 +166,27 @@ public class ChatFreeTextScannerTest
     }
 
     [TestMethod]
-    public void EmptyRange_HasNoLexemes()
+    public void EmptySpan_HasNoLexemes()
     {
-        IReadOnlyList<ChatLexeme> lexemes = ChatFreeTextScanner.Scan("abc", 1, 1, IsEmoji);
+        IReadOnlyList<ChatLexeme> lexemes = ChatFreeTextScanner.Scan(ReadOnlySpan<char>.Empty, Emojis);
 
         Assert.IsEmpty(lexemes);
     }
 
     [TestMethod]
-    public void ScanRespectsTheRange()
+    public void ScanSlice_ProducesRelativeOffsets()
     {
-        IReadOnlyList<ChatLexeme> lexemes = ChatFreeTextScanner.Scan("hi @bob", 3, 7, IsEmoji);
+        IReadOnlyList<ChatLexeme> lexemes = ChatFreeTextScanner.Scan("hi @bob".AsSpan(3, 4), Emojis);
 
         Assert.HasCount(1, lexemes);
-        AssertLexeme(lexemes[0], 3, 4, ChatLexemeKind.Mention);
+        AssertLexeme(lexemes[0], 0, 4, ChatLexemeKind.Mention);
     }
 
     [TestMethod]
-    public void MentionStartEndingAt_UsesTheWordStart()
+    public void FindTrailingMentionStart_UsesTheWordStart()
     {
-        Assert.AreEqual(0, ChatFreeTextScanner.MentionStartEndingAt("@void@aaa", 9));
-        Assert.AreEqual(0, ChatFreeTextScanner.MentionStartEndingAt("@a@b", 4));
+        Assert.AreEqual(0, ChatFreeTextScanner.FindTrailingMentionStart("@void@aaa"));
+        Assert.AreEqual(0, ChatFreeTextScanner.FindTrailingMentionStart("@a@b"));
     }
 
     [TestMethod]
@@ -223,31 +220,31 @@ public class ChatFreeTextScannerTest
     }
 
     [TestMethod]
-    public void MentionStartEndingAt_RequiresTheWordToEndThere()
+    public void FindTrailingMentionStart_RequiresTheWordToEndThere()
     {
-        Assert.AreEqual(3, ChatFreeTextScanner.MentionStartEndingAt("hi @bob there", 7));
-        Assert.AreEqual(-1, ChatFreeTextScanner.MentionStartEndingAt("hi @bob there", 12));
+        Assert.AreEqual(3, ChatFreeTextScanner.FindTrailingMentionStart("hi @bob there".AsSpan(0, 7)));
+        Assert.AreEqual(-1, ChatFreeTextScanner.FindTrailingMentionStart("hi @bob there".AsSpan(0, 12)));
     }
 
     [TestMethod]
-    public void MentionStartEndingAt_FindsTheAtAfterAnyCharacter()
+    public void FindTrailingMentionStart_FindsTheAtAfterAnyCharacter()
     {
-        Assert.AreEqual(2, ChatFreeTextScanner.MentionStartEndingAt("hi@bob", 6));
+        Assert.AreEqual(2, ChatFreeTextScanner.FindTrailingMentionStart("hi@bob"));
     }
 
     [TestMethod]
-    public void MentionStartEndingAt_TrailingBareAtStartsANewMention()
+    public void FindTrailingMentionStart_TrailingBareAtStartsANewMention()
     {
-        Assert.AreEqual(3, ChatFreeTextScanner.MentionStartEndingAt("hi @", 4));
-        Assert.AreEqual(0, ChatFreeTextScanner.MentionStartEndingAt("@", 1));
-        Assert.AreEqual(1, ChatFreeTextScanner.MentionStartEndingAt("x@", 2));
+        Assert.AreEqual(3, ChatFreeTextScanner.FindTrailingMentionStart("hi @"));
+        Assert.AreEqual(0, ChatFreeTextScanner.FindTrailingMentionStart("@"));
+        Assert.AreEqual(1, ChatFreeTextScanner.FindTrailingMentionStart("x@"));
     }
 
     [TestMethod]
-    public void MentionStartEndingAt_TextWithoutMentions()
+    public void FindTrailingMentionStart_TextWithoutMentions()
     {
-        Assert.AreEqual(-1, ChatFreeTextScanner.MentionStartEndingAt("", 0));
-        Assert.AreEqual(-1, ChatFreeTextScanner.MentionStartEndingAt("hello", 5));
-        Assert.AreEqual(-1, ChatFreeTextScanner.MentionStartEndingAt("hi@bob there", 12));
+        Assert.AreEqual(-1, ChatFreeTextScanner.FindTrailingMentionStart(""));
+        Assert.AreEqual(-1, ChatFreeTextScanner.FindTrailingMentionStart("hello"));
+        Assert.AreEqual(-1, ChatFreeTextScanner.FindTrailingMentionStart("hi@bob there".AsSpan(0, 12)));
     }
 }
