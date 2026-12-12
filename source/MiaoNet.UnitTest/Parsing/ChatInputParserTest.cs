@@ -43,7 +43,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void EmptyText_IsFreeText()
     {
-        var parsed = Parse("");
+        ParsedChatInput parsed = Parse("");
 
         Assert.AreEqual(ChatInputKind.FreeText, parsed.Kind);
         Assert.IsNull(parsed.Command);
@@ -54,7 +54,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void PlainText_HasNoCommand_AndCoversTheWholeLine()
     {
-        var parsed = Parse("hello there");
+        ParsedChatInput parsed = Parse("hello there");
 
         Assert.AreEqual(ChatInputKind.FreeText, parsed.Kind);
         Assert.IsNull(parsed.Command);
@@ -65,7 +65,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void PlainText_StillRecognizesMentionAndEmoji()
     {
-        var parsed = Parse("hi @bob :glad:");
+        ParsedChatInput parsed = Parse("hi @bob :glad:");
 
         Assert.HasCount(4, parsed.Runs);
         AssertLexemeRun(parsed.Runs[0], 0, 3, ChatInputSpanKind.Text);
@@ -77,7 +77,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void CommandName_EndsAtFirstWhitespace()
     {
-        var parsed = Parse("/whisper Alice hi");
+        ParsedChatInput parsed = Parse("/whisper Alice hi");
 
         Assert.AreEqual(ChatInputKind.Command, parsed.Kind);
         Assert.AreEqual("whisper", parsed.CommandName);
@@ -88,7 +88,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void CommandName_EndsAtEndOfText_WhenNoWhitespace()
     {
-        var parsed = Parse("/help");
+        ParsedChatInput parsed = Parse("/help");
 
         Assert.AreEqual("help", parsed.CommandName);
         Assert.AreEqual(5, parsed.CommandNameEnd);
@@ -110,7 +110,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void AnyWhitespace_EndsCommandName()
     {
-        var parsed = Parse("/w\u00A0Alice hi");
+        ParsedChatInput parsed = Parse("/w\u00A0Alice hi");
 
         Assert.AreEqual("w", parsed.CommandName);
         Assert.AreEqual(2, parsed.CommandNameEnd);
@@ -120,7 +120,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void TypedArgument_KeepsItsLiteralCharacters()
     {
-        var parsed = Parse("/w :glad:glad:glad: hi");
+        ParsedChatInput parsed = Parse("/w :glad:glad:glad: hi");
 
         ParsedArgument player = parsed.Arguments[0];
         Assert.AreEqual(CommandSegmentType.Player, player.SegmentType);
@@ -146,13 +146,13 @@ public class ChatInputParserTest
     [TestMethod]
     public void FreeTextArgument_IsScanned()
     {
-        var parsed = Parse("/say hello @bob :glad:");
+        ParsedChatInput parsed = Parse("/say hello @bob :glad:");
 
         ParsedArgument text = parsed.Arguments[0];
         Assert.AreEqual(CommandSegmentType.Text, text.SegmentType);
         Assert.IsTrue(text.IsFreeText);
 
-        var lexemeRuns = new List<ChatInputSpan>();
+        List<ChatInputSpan> lexemeRuns = [];
         foreach (ChatInputSpan run in parsed.Runs)
         {
             bool insideText = run.Start >= text.Start && run.End <= text.End;
@@ -173,7 +173,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void CaptureRest_SwallowsRemainingWords()
     {
-        var parsed = Parse("/w Alice hi there");
+        ParsedChatInput parsed = Parse("/w Alice hi there");
 
         Assert.HasCount(2, parsed.Arguments);
         AssertArgument(parsed.Arguments[0], 3, 8, CommandSegmentType.Player);
@@ -183,7 +183,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void CaptureRest_KeepsInteriorWhitespace()
     {
-        var parsed = Parse("/say hello   world");
+        ParsedChatInput parsed = Parse("/say hello   world");
 
         ParsedArgument text = parsed.Arguments[0];
         Assert.AreEqual(5, text.Start);
@@ -193,7 +193,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void CaptureRest_ExcludesTrailingWhitespace()
     {
-        var parsed = Parse("/channel foo   ");
+        ParsedChatInput parsed = Parse("/channel foo   ");
 
         Assert.HasCount(1, parsed.Arguments);
         Assert.AreEqual(3, parsed.Arguments[0].Length);
@@ -202,7 +202,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void Arguments_SkipSeparatorWhitespace()
     {
-        var parsed = Parse("/w  Alice   hi");
+        ParsedChatInput parsed = Parse("/w  Alice   hi");
 
         Assert.HasCount(2, parsed.Arguments);
         Assert.AreEqual(4, parsed.Arguments[0].Start);
@@ -214,7 +214,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void ExtraArguments_HaveNoSegment()
     {
-        var parsed = Parse("/chat global extra");
+        ParsedChatInput parsed = Parse("/chat global extra");
 
         Assert.HasCount(2, parsed.Arguments);
         Assert.AreEqual(CommandSegmentType.ChatChannelType, parsed.Arguments[0].SegmentType);
@@ -227,7 +227,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void ExtraArguments_AreTooManyArguments()
     {
-        var parsed = Parse("/chat global extra");
+        ParsedChatInput parsed = Parse("/chat global extra");
 
         Assert.HasCount(1, parsed.Diagnostics);
         Assert.AreEqual(ChatInputDiagnosticKind.TooManyArguments, parsed.Diagnostics[0].Kind);
@@ -246,7 +246,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void ExtraArguments_ForACommandWithoutSegments_AreTooMany()
     {
-        var parsed = Parse("/help extra");
+        ParsedChatInput parsed = Parse("/help extra");
 
         Assert.HasCount(1, parsed.Diagnostics);
         Assert.AreEqual(ChatInputDiagnosticKind.TooManyArguments, parsed.Diagnostics[0].Kind);
@@ -255,7 +255,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void MissingArguments_IsADiagnostic()
     {
-        var parsed = Parse("/test foo");
+        ParsedChatInput parsed = Parse("/test foo");
 
         Assert.HasCount(1, parsed.Diagnostics);
         Assert.AreEqual(ChatInputDiagnosticKind.MissingArguments, parsed.Diagnostics[0].Kind);
@@ -273,7 +273,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void CommandWithNoSegments_HasNoDiagnostics()
     {
-        var parsed = Parse("/help");
+        ParsedChatInput parsed = Parse("/help");
 
         Assert.IsEmpty(parsed.Diagnostics);
     }
@@ -281,7 +281,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void MissingArguments_ForTrailingSpaceOnly()
     {
-        var parsed = Parse("/say ");
+        ParsedChatInput parsed = Parse("/say ");
 
         Assert.HasCount(1, parsed.Diagnostics);
         Assert.AreEqual(ChatInputDiagnosticKind.MissingArguments, parsed.Diagnostics[0].Kind);
@@ -290,7 +290,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void SatisfiedCommand_HasNoDiagnostics()
     {
-        var parsed = Parse("/w Alice hi");
+        ParsedChatInput parsed = Parse("/w Alice hi");
 
         Assert.IsEmpty(parsed.Diagnostics);
     }
@@ -298,7 +298,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void UnknownCommand_IsStillACommandLine()
     {
-        var parsed = Parse("/unknown hi");
+        ParsedChatInput parsed = Parse("/unknown hi");
 
         Assert.AreEqual(ChatInputKind.Command, parsed.Kind);
         Assert.AreEqual("unknown", parsed.CommandName);
@@ -309,7 +309,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void UnknownCommand_ArgumentsAreAllOverflow()
     {
-        var parsed = Parse("/unknown hi there");
+        ParsedChatInput parsed = Parse("/unknown hi there");
 
         Assert.HasCount(2, parsed.Arguments);
         AssertArgument(parsed.Arguments[0], 9, 11, null);
@@ -321,7 +321,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void UnknownCommand_ArgumentsAreNotScanned()
     {
-        var parsed = Parse("/unknown hi @bob :glad:");
+        ParsedChatInput parsed = Parse("/unknown hi @bob :glad:");
 
         Assert.HasCount(3, parsed.Arguments);
         Assert.AreEqual("hi", parsed.Text.Substring(parsed.Arguments[0].Start, parsed.Arguments[0].Length));
@@ -341,7 +341,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void UnknownCommand_IsReportedAsADiagnostic()
     {
-        var parsed = Parse("/unknown hi");
+        ParsedChatInput parsed = Parse("/unknown hi");
 
         Assert.HasCount(1, parsed.Diagnostics);
         Assert.AreEqual(ChatInputDiagnosticKind.UnknownCommand, parsed.Diagnostics[0].Kind);
@@ -359,7 +359,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void UnknownCommand_WithoutArguments_HasOnlyTheCommandName()
     {
-        var parsed = Parse("/unknown");
+        ParsedChatInput parsed = Parse("/unknown");
 
         Assert.AreEqual(ChatInputKind.Command, parsed.Kind);
         Assert.HasCount(1, parsed.Runs);
@@ -370,7 +370,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void JustPrefix_IsAnUnknownCommandWithAnEmptyName()
     {
-        var parsed = Parse("/");
+        ParsedChatInput parsed = Parse("/");
 
         Assert.AreEqual(ChatInputKind.Command, parsed.Kind);
         Assert.AreEqual(string.Empty, parsed.CommandName);
@@ -380,7 +380,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void ParseWithoutEmoji_LeavesColonText()
     {
-        var parsed = ChatInputParser.Parse("/say :glad:", Commands);
+        ParsedChatInput parsed = ChatInputParser.Parse("/say :glad:", Commands);
 
         bool hasEmoji = false;
         foreach (ChatInputSpan run in parsed.Runs)
@@ -413,7 +413,7 @@ public class ChatInputParserTest
     [TestMethod]
     public void Arguments_DoNotOverlap_AndAreInOrder()
     {
-        var parsed = Parse("/w Alice hi there");
+        ParsedChatInput parsed = Parse("/w Alice hi there");
 
         int previousEnd = parsed.CommandNameEnd;
         foreach (ParsedArgument argument in parsed.Arguments)

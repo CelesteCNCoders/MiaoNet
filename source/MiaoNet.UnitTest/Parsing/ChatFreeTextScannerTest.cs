@@ -14,7 +14,7 @@ public class ChatFreeTextScannerTest
 
     private static List<ChatLexeme> Mentions(string text)
     {
-        var mentions = new List<ChatLexeme>();
+        List<ChatLexeme> mentions = [];
         foreach (ChatLexeme lexeme in Scan(text))
         {
             if (lexeme.Kind == ChatLexemeKind.Mention)
