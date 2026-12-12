@@ -106,6 +106,13 @@ partial class MiaoNetCommand
                 onExecute: new ExecuteHandler(Locate)
             ),
             new MiaoNetCommand(
+                name: "here",
+                aliases: null,
+                segments: [CommandSegmentType.HereScope],
+                captureRestSegments: false,
+                onExecute: new ExecuteHandler(Here)
+            ),
+            new MiaoNetCommand(
                 name: "watch",
                 aliases: [ "wt" ],
                 segments: [CommandSegmentType.PlayerSameMap],
@@ -541,6 +548,32 @@ partial class MiaoNetCommand
 
         context.TipMessage(m);
 
+        return null;
+    }
+
+    private static string? Here(Context context)
+    {
+        var miaoNetContext = context.MiaoNetContext;
+        var state = miaoNetContext.ClientState!;
+        if (!HereCommandScope.TryParse(context.Segments[0], out HereCommandScope.Type scope))
+            return Dialog.Get("miaonet_commands_here_invalid_scope");
+
+        IEnumerable<OnlinePlayer> players = state.SelfChannel.Players.Append(state.Self)
+            .Where(player => player.Location.IsInMap);
+        players = scope switch
+        {
+            HereCommandScope.Type.View when Engine.Scene is Level level => players.Where(player =>
+                player.Location.Map == state.Self.Location.Map
+                && player.State != null
+                && level.InsideCamera(player.State.Position + new Vector2(4f, 5.5f))),
+            HereCommandScope.Type.Room => players.Where(player =>
+                player.Location.Map == state.Self.Location.Map
+                && player.Location.Room == state.Self.Location.Room),
+            HereCommandScope.Type.Map => players.Where(player => player.Location.Map == state.Self.Location.Map),
+            _ => players.Where(_ => false)
+        };
+
+        context.AddLocalChat(MiaoNetChatText.CreateHereResult(scope, players.ToArray(), miaoNetContext.ShowAvatar));
         return null;
     }
 

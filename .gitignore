@@ -7,3 +7,4 @@ artifacts
 **/Properties/launchSettings.json
 *.csproj.user
 source/MiaoNet.Client/MiaoNet*.zip
+source/CelesteRootPath.txt
