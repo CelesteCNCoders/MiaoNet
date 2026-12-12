@@ -36,7 +36,7 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
     private float colonWidth;
     private float pingColumnWidth;
 
-    private static ClipType ClipType => MiaoNetModule.Settings.PlayerListMapNameClipType;
+    private readonly PlayerListConfig config;
 
     // self is not part of any channel's player set, so its entry is kept here
     private PlayerListEntry? selfEntry;
@@ -50,6 +50,7 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
     public PlayerListComponent(MiaoNetContext context)
         : base(context)
     {
+        config = new(MiaoNetModule.Settings);
         pComparer = new();
         channelPlayerList = new();
         context.ClientInitialized += Context_ClientInitialized;
@@ -156,7 +157,7 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
             {
                 Location = new PlayerLocation(sid, sid.Length != 0 ? (AreaMode)Random.Shared.Next(0, 3) : AreaMode.Normal, room),
                 LastPing = Random.Shared.Next(20, Random.Shared.Next(20, Random.Shared.Next(20, 2000)))
-            }, false, ClipType);
+            }, false, config.MapNameClipType);
         }
 #else
         // the entries we have, by player; leftover keys are players that left
@@ -170,7 +171,7 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
             if (reuseEntries && existing.Remove(player, out PlayerListEntry? entry))
                 return entry;
 
-            var created = new PlayerListEntry(player, context.ShowAvatar, ClipType);
+            var created = new PlayerListEntry(player, context.ShowAvatar, config.MapNameClipType);
             MeasureEntry(created);
             return created;
         }
@@ -183,7 +184,7 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
             if (reuseEntries && selfEntry is not null)
                 return selfEntry;
 
-            selfEntry = new PlayerListEntry(state.Self, context.ShowAvatar, ClipType);
+            selfEntry = new PlayerListEntry(state.Self, context.ShowAvatar, config.MapNameClipType);
             MeasureEntry(selfEntry);
             return selfEntry;
         }
@@ -272,7 +273,7 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
         if (item is null)
             return;
 
-        item.Update(ClipType);
+        item.Update(config.MapNameClipType);
         MeasureEntry(item);
     }
 
@@ -363,7 +364,7 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
     private void MeasureEntry(PlayerListEntry item)
     {
         var settings = MiaoNetModule.Settings;
-        float scale = settings.PlayerListUIScaleValue;
+        float scale = config.Scale;
         float lineHeight = MiaoNetFont.ENZhsLineHeight * scale;
 
         item.Measure(scale, settings.LiveMode);
@@ -404,7 +405,7 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
     private void RefreshSharedMeasurements()
     {
         var settings = MiaoNetModule.Settings;
-        float scale = settings.PlayerListUIScaleValue;
+        float scale = config.Scale;
 
         measuredScale = scale;
         measuredLiveMode = settings.LiveMode;
@@ -458,7 +459,7 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
          * <------------------------------------------ maxLineWidth ----------------------------------->   maxPingWidth
          */
 
-        float scale = MiaoNetModule.Settings.PlayerListUIScaleValue;
+        float scale = config.Scale;
         if (measuredScale != scale || measuredLiveMode != MiaoNetModule.Settings.LiveMode)
         {
             // the scale or live mode moved under the rows

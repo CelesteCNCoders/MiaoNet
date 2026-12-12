@@ -195,4 +195,112 @@ public sealed class ChatText
 
     public static ChatText Create(ReadOnlySpan<char> input, Color defaultColor)
         => new(Parse(input, defaultColor));
+
+    public ChatTextLayout Layout(float maxWidth, Func<string, float> measure, Func<string, IEnumerable<string>> getTextElements, float lineHeight)
+    {
+        var lines = ImmutableArray.CreateBuilder<ChatTextLine>();
+        var segments = ImmutableArray.CreateBuilder<ChatTextSegment>();
+        float lineWidth = 0f;
+        float maxLineWidth = 0f;
+        ChatTextStyle currentStyle = ChatTextStyle.None;
+        Color currentColor = default;
+        bool hasLineContent = false;
+        string lastTextElement = string.Empty;
+
+        void FlushLine()
+        {
+            lines.Add(new ChatTextLine(new ChatText(segments.DrainToImmutable()), lineWidth));
+            maxLineWidth = Math.Max(maxLineWidth, lineWidth);
+            lineWidth = 0f;
+            segments = ImmutableArray.CreateBuilder<ChatTextSegment>();
+            hasLineContent = false;
+            lastTextElement = string.Empty;
+        }
+
+        foreach (ChatTextSegment segment in Segments)
+        {
+            currentStyle = segment.Style;
+            currentColor = segment.Color;
+            if (!hasLineContent)
+                lastTextElement = string.Empty;
+            var word = new StringBuilder();
+            foreach (string element in getTextElements(segment.Text))
+            {
+                if (element.All(char.IsWhiteSpace))
+                {
+                    AppendWord();
+                    AppendWhitespace(element);
+                }
+                else
+                    word.Append(element);
+            }
+            AppendWord();
+
+            float AdditionalWidth(string text)
+                => lastTextElement.Length == 0
+                    ? measure(text)
+                    : measure(lastTextElement + text) - measure(lastTextElement);
+
+            void AppendWord()
+            {
+                if (word.Length == 0)
+                    return;
+                string wordText = word.ToString();
+                float wordWidth = measure(wordText);
+                if (wordWidth <= maxWidth)
+                {
+                    float additionalWidth = AdditionalWidth(wordText);
+                    if (hasLineContent && lineWidth + additionalWidth > maxWidth)
+                    {
+                        FlushLine();
+                        lastTextElement = string.Empty;
+                        additionalWidth = wordWidth;
+                    }
+                    AppendElement(wordText, additionalWidth);
+                }
+                else
+                {
+                    foreach (string element in getTextElements(wordText))
+                    {
+                        float additionalWidth = AdditionalWidth(element);
+                        if (hasLineContent && lineWidth + additionalWidth > maxWidth)
+                        {
+                            FlushLine();
+                            lastTextElement = string.Empty;
+                            additionalWidth = measure(element);
+                        }
+                        AppendElement(element, additionalWidth);
+                    }
+                }
+                word.Clear();
+            }
+
+            void AppendWhitespace(string text)
+            {
+                if (!hasLineContent)
+                    return;
+                float additionalWidth = AdditionalWidth(text);
+                if (lineWidth + additionalWidth > maxWidth)
+                    return;
+                AppendElement(text, additionalWidth);
+            }
+
+            void AppendElement(string text, float width)
+            {
+                if (segments.Count > 0 && segments[^1].Style == currentStyle && segments[^1].Color == currentColor)
+                {
+                    ChatTextSegment previous = segments[^1];
+                    segments[^1] = new ChatTextSegment(previous.Style, previous.Color, previous.Text + text);
+                }
+                else
+                    segments.Add(new ChatTextSegment(currentStyle, currentColor, text));
+                lineWidth += width;
+                hasLineContent |= text.Length > 0;
+                lastTextElement += text;
+            }
+        }
+
+        FlushLine();
+        return new ChatTextLayout(lines.ToImmutable(), maxLineWidth, lines.Count * lineHeight);
+    }
 }

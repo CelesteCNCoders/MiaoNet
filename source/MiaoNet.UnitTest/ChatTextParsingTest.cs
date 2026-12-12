@@ -247,6 +247,70 @@ public sealed class ChatTextParsingTest
         Assert.AreEqual(new(255, 0, 0, 0), result[0].Color);
     }
 
+    [TestMethod]
+    public void Layout_PreservesStyleAcrossAutomaticBreaks()
+    {
+        var text = new ChatText([
+            new(ChatTextStyle.Underscore, DefaultColor, "ab cd ef")
+        ]);
+        var layout = text.Layout(2f, value => value.Length, value => value.Select(c => c.ToString()), 1f);
+
+        Assert.HasCount(3, layout.Lines);
+        Assert.AreEqual("ab", string.Concat(layout.Lines[0].Text.Segments.Select(s => s.Text)));
+        Assert.AreEqual("cd", string.Concat(layout.Lines[1].Text.Segments.Select(s => s.Text)));
+        Assert.AreEqual("ef", string.Concat(layout.Lines[2].Text.Segments.Select(s => s.Text)));
+        Assert.IsTrue(layout.Lines.SelectMany(l => l.Text.Segments).All(s => s.Style == ChatTextStyle.Underscore));
+    }
+
+    [TestMethod]
+    public void Layout_BreaksOverlongWordByTextElement()
+    {
+        var text = new ChatText([
+            new(ChatTextStyle.None, DefaultColor, "abcdef")
+        ]);
+        var layout = text.Layout(2f, value => value.Length, value => value.Select(c => c.ToString()), 1f);
+
+        Assert.HasCount(3, layout.Lines);
+        Assert.AreEqual("ab", string.Concat(layout.Lines[0].Text.Segments.Select(s => s.Text)));
+        Assert.AreEqual("cd", string.Concat(layout.Lines[1].Text.Segments.Select(s => s.Text)));
+        Assert.AreEqual("ef", string.Concat(layout.Lines[2].Text.Segments.Select(s => s.Text)));
+        Assert.AreEqual(2f, layout.Width);
+        Assert.AreEqual(3f, layout.Height);
+    }
+
+    [TestMethod]
+    public void Layout_PreservesStyleAndColorAcrossSegments()
+    {
+        var red = new Color(255, 0, 0, 255);
+        var text = new ChatText([
+            new(ChatTextStyle.Underscore, red, "ab "),
+            new(ChatTextStyle.None, DefaultColor, "cd")
+        ]);
+        var layout = text.Layout(2f, value => value.Length, value => value.Select(c => c.ToString()), 1f);
+
+        Assert.HasCount(2, layout.Lines);
+        Assert.AreEqual("ab", string.Concat(layout.Lines[0].Text.Segments.Select(s => s.Text)));
+        Assert.AreEqual("cd", string.Concat(layout.Lines[1].Text.Segments.Select(s => s.Text)));
+        Assert.AreEqual(ChatTextStyle.Underscore, layout.Lines[0].Text.Segments[0].Style);
+        Assert.AreEqual(red, layout.Lines[0].Text.Segments[0].Color);
+        Assert.AreEqual(ChatTextStyle.None, layout.Lines[1].Text.Segments[0].Style);
+        Assert.AreEqual(DefaultColor, layout.Lines[1].Text.Segments[0].Color);
+    }
+
+    [TestMethod]
+    public void Layout_DropsLeadingAndOverflowingWhitespace()
+    {
+        var text = new ChatText([
+            new(ChatTextStyle.None, DefaultColor, "  ab cd  ")
+        ]);
+        var layout = text.Layout(2f, value => value.Length, value => value.Select(c => c.ToString()), 1f);
+
+        Assert.HasCount(2, layout.Lines);
+        Assert.AreEqual("ab", string.Concat(layout.Lines[0].Text.Segments.Select(s => s.Text)));
+        Assert.AreEqual("cd", string.Concat(layout.Lines[1].Text.Segments.Select(s => s.Text)));
+        Assert.IsTrue(layout.Lines.All(l => l.Width <= 2f));
+    }
+
     // Helper
     private static void AssertSegment(
         ChatTextSegment segment,

@@ -8,7 +8,8 @@ public sealed class InputBox
 {
     public const float CaretBlinkInterval = 0.5f;
 
-    private readonly IScalelessTextRenderer textRenderer;
+    private readonly ITextRenderer textRenderer;
+    private readonly ChatUIConfig config;
     private readonly ICompletionProvider completionProvider;
 
     private readonly TextBuffer buffer;
@@ -56,10 +57,11 @@ public sealed class InputBox
         downButton.SetRepeat(0.4f, 0.05f);
     }
 
-    public InputBox(IScalelessTextRenderer textRenderer, ICompletionProvider completionProvider)
+    public InputBox(ITextRenderer textRenderer, ICompletionProvider completionProvider, ChatUIConfig config)
     {
         this.textRenderer = textRenderer;
         this.completionProvider = completionProvider;
+        this.config = config;
 
         buffer = new();
         buffer.TextOrCaretChanged += OnTextOrCaretChanged;
@@ -282,7 +284,9 @@ public sealed class InputBox
         Vector2 baseLoc = new Vector2(Margin, Engine.Height - Margin);
         Vector2 textBaseLoc = baseLoc + new Vector2(Padding, -Padding);
 
-        float height = textRenderer.LineHeight + 2 * Padding;
+        float scale = config.Scale;
+        float lineHeight = textRenderer.LineHeight * scale;
+        float height = lineHeight + 2 * Padding;
         Draw.Rect(
             position: baseLoc - Vector2.UnitY * height,
             width: Engine.Width - 2 * Margin,
@@ -292,24 +296,24 @@ public sealed class InputBox
 
         if (!string.IsNullOrEmpty(prefix))
         {
-            textRenderer.Draw(prefix, textBaseLoc, Vector2.UnitY, prefixColor);
-            textBaseLoc.X += textRenderer.Measure(prefix).X + Padding;
+            textRenderer.Draw(prefix, textBaseLoc, Vector2.UnitY, scale, prefixColor);
+            textBaseLoc.X += textRenderer.Measure(prefix).X * scale + Padding;
         }
 
         Vector2 pos = textBaseLoc;
-        Vector2 sizeBeforeCaret = textRenderer.Measure(buffer.TextBeforeCaret);
-        Vector2 sizeAfterCaret = textRenderer.Measure(buffer.TextAfterCaret);
-        textRenderer.Draw(buffer.TextBeforeCaret, pos, justify: new Vector2(0f, 1f), color: Color.White);
+        Vector2 sizeBeforeCaret = textRenderer.Measure(buffer.TextBeforeCaret) * scale;
+        Vector2 sizeAfterCaret = textRenderer.Measure(buffer.TextAfterCaret) * scale;
+        textRenderer.Draw(buffer.TextBeforeCaret, pos, Vector2.UnitY, scale, Color.White);
         pos.X += sizeBeforeCaret.X;
 
         Vector2 sizeImeEditing = Vector2.Zero;
         if (imeEditingText is not null)
         {
-            sizeImeEditing = textRenderer.Measure(imeEditingText);
-            textRenderer.Draw(imeEditingText, pos, justify: new Vector2(0f, 1f), color: Color.Gray);
+            sizeImeEditing = textRenderer.Measure(imeEditingText) * scale;
+            textRenderer.Draw(imeEditingText, pos, Vector2.UnitY, scale, Color.Gray);
             pos.X += sizeImeEditing.X;
         }
-        textRenderer.Draw(buffer.TextAfterCaret, pos, justify: new Vector2(0f, 1f), color: Color.White);
+        textRenderer.Draw(buffer.TextAfterCaret, pos, Vector2.UnitY, scale, Color.White);
         pos.X += sizeAfterCaret.X;
 
         if (showCaret && !inputPaused)
@@ -317,12 +321,12 @@ public sealed class InputBox
             float width = sizeBeforeCaret.X;
             if (imeEditingText is not null)
             {
-                Vector2 sizeBeforeImeStart = textRenderer.Measure(imeEditingText.Substring(0, Math.Min(imeEditingStart, imeEditingText.Length)));
+                Vector2 sizeBeforeImeStart = textRenderer.Measure(imeEditingText.Substring(0, Math.Min(imeEditingStart, imeEditingText.Length))) * scale;
                 width += sizeBeforeImeStart.X;
             }
 
             Vector2 fromLoc = textBaseLoc + new Vector2(width, 0f);
-            Vector2 toLoc = fromLoc - new Vector2(0f, textRenderer.LineHeight);
+            Vector2 toLoc = fromLoc - new Vector2(0f, lineHeight);
 
             Draw.Line(fromLoc, toLoc, Color.White, 2f);
         }
@@ -348,13 +352,13 @@ public sealed class InputBox
         if (!inputPaused && HasCompletions)
         {
             const float CompletionsPadding = 4f;
-            Vector2 cBaseLoc = textBaseLoc + new Vector2(sizeBeforeCaret.X, -textRenderer.LineHeight - Padding);
+            Vector2 cBaseLoc = textBaseLoc + new Vector2(sizeBeforeCaret.X, -lineHeight - Padding);
             Vector2 cTextBaseLoc = cBaseLoc + new Vector2(CompletionsPadding, -CompletionsPadding);
             float width = 0f;
-            float totalHeight = textRenderer.LineHeight * completions.Count;
+            float totalHeight = lineHeight * completions.Count;
             foreach (var item in completions)
             {
-                Vector2 size = textRenderer.Measure(item.Display);
+                Vector2 size = textRenderer.Measure(item.Display) * scale;
                 width = Math.Max(width, size.X);
             }
             float cX = cBaseLoc.X;
@@ -372,14 +376,14 @@ public sealed class InputBox
                 if (selected)
                 {
                     float sX = cBaseLoc.X;
-                    float sY = curY - textRenderer.LineHeight;
+                    float sY = curY - lineHeight;
                     float sW = cW;
-                    float sH = textRenderer.LineHeight;
+                    float sH = lineHeight;
                     Draw.Rect(sX, sY, sW, sH, Color.Wheat * (0x22 / 255f));
                     Draw.Rect(sX - 3f, sY, 3f, sH, Color.Wheat);
                 }
-                textRenderer.Draw(completions[i].Display, new Vector2(cTextBaseLoc.X, curY), Vector2.UnitY, c);
-                curY -= textRenderer.LineHeight;
+                textRenderer.Draw(completions[i].Display, new Vector2(cTextBaseLoc.X, curY), Vector2.UnitY, scale, c);
+                curY -= lineHeight;
             }
         }
     }
