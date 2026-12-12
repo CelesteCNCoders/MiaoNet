@@ -537,6 +537,8 @@ partial class MiaoNetCommand
         if (!loc.IsInMap)
             return PFormat.Format(PlayerNotInMap, player.Info.Name);
 
+        context.MiaoNetContext.PlayerListComponent.HighlightPlayer(player);
+
         string side = loc.Map.AreaModeCharacter.ToString();
         var area = AreaData.Get(loc.Map.Sid);
         if (area is null)
