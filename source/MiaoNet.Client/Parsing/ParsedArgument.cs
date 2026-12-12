@@ -1,15 +1,15 @@
 namespace Celeste.Mod.MiaoNet;
 
-public sealed class ParsedArgument : ITextSpan
+public readonly struct ParsedArgument : ITextSpan
 {
     public TextSpan Span { get; }
 
     /// <summary>The segment declaring what this argument is, or <see langword="null"/> if none.</summary>
     public CommandSegmentType? SegmentType { get; }
 
-    internal ParsedArgument(int start, int end, CommandSegmentType? segmentType)
+    internal ParsedArgument(TextSpan span, CommandSegmentType? segmentType)
     {
-        Span = new TextSpan(start, end - start);
+        Span = span;
         SegmentType = segmentType;
     }
 

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Celeste.Mod.MiaoNet;
 
 public readonly struct TextSpan
@@ -10,9 +12,12 @@ public readonly struct TextSpan
 
     public TextSpan(int start, int length)
     {
+        Debug.Assert(start >= 0 && length >= 0);
         Start = start;
         Length = length;
     }
+
+    public static TextSpan FromBounds(int start, int end) => new(start, end - start);
 }
 
 public interface ITextSpan

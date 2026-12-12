@@ -29,7 +29,7 @@ public static class ChatInputParser
             // and every argument is an overflow argument.
             List<ParsedArgument> overflowArguments = [];
             for (int i = 1; i < arguments.Count; i++)
-                overflowArguments.Add(new ParsedArgument(arguments[i].Start, arguments[i].End, null));
+                overflowArguments.Add(new ParsedArgument(arguments[i], null));
 
             return ParsedChatInput.CommandLine(
                 text, commandName, nameEnd, null,
@@ -112,14 +112,14 @@ public static class ChatInputParser
             {
                 // The last declared slot swallows everything left.
                 parsed.Add(new ParsedArgument(
-                    arguments[i].Start, arguments[^1].End, command.Segments[slot]));
+                    TextSpan.FromBounds(arguments[i].Start, arguments[^1].End), command.Segments[slot]));
                 break;
             }
 
             CommandSegmentType? segment = slot < segmentCount ? command.Segments[slot] : null;
             if (segment is null && overflowStart < 0)
                 overflowStart = arguments[i].Start;
-            parsed.Add(new ParsedArgument(arguments[i].Start, arguments[i].End, segment));
+            parsed.Add(new ParsedArgument(arguments[i], segment));
         }
 
         if (parsed.Count < segmentCount)
