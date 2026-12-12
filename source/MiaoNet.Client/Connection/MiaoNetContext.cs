@@ -95,6 +95,8 @@ public sealed partial class MiaoNetContext : IPacketSerializationContext
 
     public ChatComponent ChatComponent { get; }
 
+    public PlayerListComponent PlayerListComponent { get; }
+
     public StatusComponent StatusComponent { get; }
 
     public MiaoNetContext()
@@ -108,7 +110,7 @@ public sealed partial class MiaoNetContext : IPacketSerializationContext
         connectionLifecycle = new();
 
         var main = MainComponent = new MainComponent(this);
-        var pl = new PlayerListComponent(this);
+        var pl = PlayerListComponent = new PlayerListComponent(this);
         var chat = ChatComponent = new ChatComponent(this);
         var dm = new DebugMapComponent(this);
         var em = EmoteComponent = new EmoteComponent(this);
