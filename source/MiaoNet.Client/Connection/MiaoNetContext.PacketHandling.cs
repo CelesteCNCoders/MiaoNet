@@ -85,8 +85,7 @@ partial class MiaoNetContext
     private void HandlePacket(PacketEnvelope envelope, PacketPlayerFrame packet)
     {
         EnsureState();
-        if (!ClientState.TryGetPlayer(envelope.SenderPlayerID, out OnlinePlayer? player))
-            return;
+        var player = ClientState.GetPlayer(envelope.SenderPlayerID);
         var state = player.State;
         if (state is not null)
         {
