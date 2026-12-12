@@ -293,7 +293,7 @@ partial class MiaoNetContext
                 operation.CloseConnection(false);
                 Logger.Error(LT.MiaoNetConnection, $"SSL error: {e.SslPolicyErrors}, {e.X509ChainStatusFlags}.");
                 Logger.LogDetailed(e, LT.MiaoNetConnection);
-                if (e.X509ChainStatusFlags.HasFlag(X509ChainStatusFlags.RevocationStatusUnknown | X509ChainStatusFlags.OfflineRevocation))
+                if (e.X509ChainStatusFlags.HasFlag(X509ChainStatusFlags.RevocationStatusUnknown) || e.X509ChainStatusFlags.HasFlag(X509ChainStatusFlags.OfflineRevocation))
                     QueueDisconnectStatus(ConnectionStatus.ConnectionSslRevocationCheckFailed);
                 else
                     QueueDisconnectStatus(ConnectionStatus.ConnectionSslError(e.SslPolicyErrors, e.X509ChainStatusFlags));
