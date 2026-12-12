@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace Celeste.Mod.MiaoNet;
 
-public sealed class IdleHover : MiaoNetEntity
+public sealed class IdleHover : MiaoNetHudEntity
 {
     private readonly Entity parentEntity;
     private readonly MTexture hoverTexture;
@@ -17,9 +17,12 @@ public sealed class IdleHover : MiaoNetEntity
     private const float InAnimDuration = 1f / 5f;
     private Tween? animTween;
 
+    public override Vector2 HudCenter => SceneAs<Level>().WorldToScreen(parentEntity.Center + new Vector2(0f, -22f));
+
     public IdleHover(Entity parentEntity)
+        : base(isSelf: false)
     {
-        Tag |= parentEntity.Tag | TagsExt.SubHUD;
+        Tag |= parentEntity.Tag;
         hoverTexture = GFX.Gui["hover/idle"];
         Depth = Depths.FakeWalls - 1;
         this.parentEntity = parentEntity;
@@ -54,10 +57,11 @@ public sealed class IdleHover : MiaoNetEntity
         animTween.UseRawDeltaTime = true;
     }
 
-    public override void Render()
-    {
-        base.Render();
+    public override void HudRender()
+        => HudRender(1f);
 
+    public override void HudRender(float opacity)
+    {
         var settings = MiaoNetModule.Settings;
 
         if (settings.GroupPhotoMode)
@@ -72,7 +76,7 @@ public sealed class IdleHover : MiaoNetEntity
         hoverTexture.DrawJustified(
             pos,
             new Vector2(0.5f, 1f),
-            Color.White * settings.PlayerOpacityValue,
+            Color.White * (settings.PlayerOpacityValue * opacity),
             scale
         );
     }

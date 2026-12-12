@@ -48,6 +48,13 @@ miaonet_options_self_name_opacity= 自身名称不透明度
 miaonet_options_player_name_opacity= 名称不透明度
 miaonet_options_offscreen_player_name_opacity= 离屏名称不透明度
 miaonet_options_distance_based_opacity= 玩家近距离透明
+miaonet_distance_based_opacity_type_Off= 关闭
+miaonet_distance_based_opacity_type_PerSpriteHud= 开启
+miaonet_distance_based_opacity_type_PerPixel= 开启（精细）
+miaonet_options_distance_based_opacity_tip=
+	开启后其他玩家靠近你时，其不透明度会逐渐降低。
+	精细情况下，名称、暂停图标以及 Emote 等界面元素会以更精细的方式呈现，
+	但这可能会稍微影响性能。
 miaonet_options_min_player_opacity_multiplier= 最小玩家不透明度倍率
 miaonet_options_emote_opacity= 表情不透明度
 miaonet_options_group_photo_platform_type= 合影平台类型

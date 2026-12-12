@@ -142,7 +142,7 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
 
     public int SelfNameOpacity { get; set; } = 8;
 
-    public bool DistanceBasedOpacity { get; set; } = false;
+    public DistanceBasedOpacityType DistanceBasedOpacityType { get; set; } = DistanceBasedOpacityType.Off;
 
     public int MinPlayerOpacityMultiplier { get; set; } = 2;
 
@@ -171,6 +171,12 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
     [YamlIgnore] public float SelfNameOpacityValue => SelfNameOpacity / 10f;
 
     [YamlIgnore] public float MinPlayerOpacityValue => MinPlayerOpacityMultiplier / 10f;
+
+    [YamlIgnore] public bool DistanceBasedOpacityEnabled => DistanceBasedOpacityType != DistanceBasedOpacityType.Off;
+
+    [YamlIgnore] public bool DistanceBasedOpacityPerPixel => DistanceBasedOpacityType == DistanceBasedOpacityType.PerPixel;
+
+    [YamlIgnore] public bool DistanceBasedOpacityPerSpriteHud => DistanceBasedOpacityType == DistanceBasedOpacityType.PerSpriteHud;
 
     [YamlIgnore] public float EmoteOpacityValue => EmoteOpacity / 10f;
 

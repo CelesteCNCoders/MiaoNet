@@ -133,7 +133,7 @@ public sealed partial class MainComponent : MiaoNetComponent
                 selfNameTag.RemoveSelf();
                 player.Scene.Add(selfNameTag);
             }
-            selfNameTag.Entity = player;
+            selfNameTag.ReassignPlayer(player);
         }
         else if (selfNameTag is not null)
         {
@@ -173,7 +173,7 @@ public sealed partial class MainComponent : MiaoNetComponent
                     const float VMax = 248f + Radius, VSMax = VMax * VMax;
                     float initialSpeed = MathF.Sqrt(VSMin + (VSMax - VSMin) * Random.Shared.NextSingle());
                     Color color = player.Hair.Color;
-                    level.Add(new SelfFireworks(player.Position, color, initialSpeed));
+                    level.Add(new Fireworks(player.Position, color, initialSpeed, isSelf: true));
                     context.QueuePacket(new PacketCreateFireworks(color, initialSpeed));
                     sendFireworksTimer = SendFireworksCooldown;
                 }

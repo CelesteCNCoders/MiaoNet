@@ -56,10 +56,9 @@ public abstract class MiaoNetGhostEntity : MiaoNetEntity
 
     public sealed override void Render()
     {
-        // do nothing as if it's invisible
-        // but do not set Visible to false
-        // or its component will skip rendering
-        // see GhostRenderLayerEntity
+        // self entities render normally; others are drawn by GhostRenderLayerEntity
+        if (IsSelf)
+            BaseRender();
     }
 
     public abstract void GhostRender();
