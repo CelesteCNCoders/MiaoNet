@@ -18,8 +18,6 @@
 
   <ItemGroup>
     <Compile Include="..\MiaoNet.Client\Components\ChatSendTarget.cs" LinkBase="0-Shared" />
-    <Compile Include="..\MiaoNet.Client\Command\CommandParser.cs" LinkBase="0-Shared/Command" />
-    <Compile Include="..\MiaoNet.Client\Command\CommandSegmentType.cs" LinkBase="0-Shared/Command" />
     <Compile Include="..\MiaoNet.Client\Command\MiaoNetCommand.cs" LinkBase="0-Shared/Command" />
     <Compile Include="..\MiaoNet.Client\Misc\SR.cs" LinkBase="0-Shared/Command" />
     <Compile Include="..\MiaoNet.Client\Misc\PFormat.cs" LinkBase="0-Shared" />
@@ -27,6 +25,16 @@
     <Compile Include="..\MiaoNet.ClientShared\BestEffortCleanup.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.Shared\SafeGuard.cs" LinkBase="0-Shared/Command" />
     <Compile Include="..\ChatInputBox\ChatInputBox\ChatText*.cs" LinkBase="0-Shared/ChatInputBox" />
+    <Compile Include="..\MiaoNet.Client\Parsing\ChatFreeTextScanner.cs" LinkBase="0-Shared/Parsing" />
+    <Compile Include="..\MiaoNet.Client\Parsing\ChatInputDiagnostic.cs" LinkBase="0-Shared/Parsing" />
+    <Compile Include="..\MiaoNet.Client\Parsing\ChatInputParser.cs" LinkBase="0-Shared/Parsing" />
+    <Compile Include="..\MiaoNet.Client\Parsing\ChatInputSpan.cs" LinkBase="0-Shared/Parsing" />
+    <Compile Include="..\MiaoNet.Client\Parsing\ChatLexeme.cs" LinkBase="0-Shared/Parsing" />
+    <Compile Include="..\MiaoNet.Client\Parsing\CommandParser.cs" LinkBase="0-Shared/Parsing" />
+    <Compile Include="..\MiaoNet.Client\Parsing\CommandSegmentType.cs" LinkBase="0-Shared/Parsing" />
+    <Compile Include="..\MiaoNet.Client\Parsing\ParsedArgument.cs" LinkBase="0-Shared/Parsing" />
+    <Compile Include="..\MiaoNet.Client\Parsing\ParsedChatInput.cs" LinkBase="0-Shared/Parsing" />
+    <Compile Include="..\MiaoNet.Client\Parsing\TextSpan.cs" LinkBase="0-Shared/Parsing" />
   </ItemGroup>
 
   <ItemGroup>
