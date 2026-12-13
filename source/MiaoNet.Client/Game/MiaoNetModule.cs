@@ -360,6 +360,7 @@ public sealed class MiaoNetModule : EverestModule
     {
         level.Add(new GhostRenderLayerEntity(isHigh: false));
         level.Add(new GhostRenderLayerEntity(isHigh: true));
+        level.Add(new GhostHudRenderLayerEntity());
     }
 
     private static void Overworld_Begin(On.Celeste.Overworld.orig_Begin orig, Overworld self)

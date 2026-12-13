@@ -3,7 +3,7 @@ using MiaoNet.Shared;
 
 namespace Celeste.Mod.MiaoNet;
 
-public sealed class GhostEmote : MiaoNetEntity
+public sealed class GhostEmote : MiaoNetHudEntity
 {
     public const float FixedSize = 128f;
 
@@ -15,21 +15,23 @@ public sealed class GhostEmote : MiaoNetEntity
     private readonly BakedEmoteData? emote;
     private readonly string? text;
 
-    private GhostEmote(Entity target)
+    public override Vector2 HudCenter => SceneAs<Level>().WorldToScreen(target.Center + new Vector2(0f, -22f));
+
+    private GhostEmote(Entity target, bool isOnSelf)
+        : base(isOnSelf)
     {
-        Tag = MiaoNetTag.Hud;
         this.target = target;
         Add(new Coroutine(Routine()));
     }
 
-    public GhostEmote(Entity target, BakedEmoteData emote)
-        : this(target)
+    public GhostEmote(Entity target, BakedEmoteData emote, bool isOnSelf)
+        : this(target, isOnSelf)
     {
         this.emote = emote;
     }
 
-    public GhostEmote(Entity target, string text)
-        : this(target)
+    public GhostEmote(Entity target, string text, bool isOnSelf)
+        : this(target, isOnSelf)
     {
         this.text = text;
     }
@@ -73,10 +75,12 @@ public sealed class GhostEmote : MiaoNetEntity
         yield break;
     }
 
-    public override void Render()
+    public override void HudRender()
+        => HudRender(1f);
+
+    public override void HudRender(float opacity)
     {
-        base.Render();
-        float baseAlpha = MiaoNetModule.Settings.EmoteOpacityValue;
+        float baseAlpha = MiaoNetModule.Settings.EmoteOpacityValue * opacity;
         float baseScale = SceneAs<Level>().Zoom;
         const float Margin = 8f;
 
