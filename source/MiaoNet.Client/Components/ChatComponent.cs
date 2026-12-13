@@ -174,7 +174,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
                 if (context.IsSuitableToOpenUI)
                 {
                     Activate();
-                    inputBox.SetText(CommandParser.CommandPrefix);
+                    inputBox.SetText(ChatInputParser.CommandPrefix);
                 }
             }
         }
@@ -212,7 +212,8 @@ public sealed partial class ChatComponent : MiaoNetComponent
                 {
                     if (inputHistory.Count == 0 || inputHistory[^1] != trimmedText)
                         inputHistory.Add(trimmedText);
-                    if (!trimmedText.StartsWith(CommandParser.CommandPrefix, StringComparison.Ordinal))
+
+                    if (!trimmedText.StartsWith(ChatInputParser.CommandPrefix, StringComparison.Ordinal))
                     {
                         if (!MiaoNetModule.Settings.LiveMode)
                             SendChat(trimmedText);
@@ -314,7 +315,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
 
         if (result != CommandParser.ParseResult.Success)
         {
-            TipCommandError(result, cmdName, cmd, args is null ? -1 : args.Count);
+            TipCommandError(result, cmdName, cmd, args);
             return;
         }
 
@@ -322,8 +323,9 @@ public sealed partial class ChatComponent : MiaoNetComponent
         if (error is not null)
             AddLocalChat(MiaoNetChatText.CreateCommandError(error));
 
-        void TipCommandError(CommandParser.ParseResult result, string cmdName, MiaoNetCommand? cmd, int argc)
+        void TipCommandError(CommandParser.ParseResult result, string cmdName, MiaoNetCommand? cmd, IReadOnlyList<string>? args)
         {
+            int argc = args is null ? -1 : args.Count;
             string msg = result switch
             {
                 CommandParser.ParseResult.NoSuchCommand =>
