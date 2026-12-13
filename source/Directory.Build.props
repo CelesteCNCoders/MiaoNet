@@ -23,5 +23,11 @@
   <PropertyGroup>
     <AnalysisModeGlobalization>All</AnalysisModeGlobalization>
   </PropertyGroup>
+
+  <PropertyGroup>
+    <CelesteRootPath Condition="'$(CelesteRootPath)' == '' and Exists('$(MSBuildThisFileDirectory)CelesteRootPath.txt')">$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)CelesteRootPath.txt').Trim())</CelesteRootPath>
+    <CelesteRootPath Condition="'$(CelesteRootPath)' == '' and '$(CELESTE_ROOT_PATH)' != ''">$(CELESTE_ROOT_PATH)</CelesteRootPath>
+    <CelesteRootPath Condition="'$(CelesteRootPath)' == ''">C:/Program Files (x86)/Steam/steamapps/common/Celeste</CelesteRootPath>
+  </PropertyGroup>
   
 </Project>

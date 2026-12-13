@@ -1,0 +1,9 @@
+<Project>
+
+  <Target Name="CheckCelesteRootPath" BeforeTargets="CheckCelestePaths" Condition="'$(CelesteRootPath)' != ''">
+    <Error Condition="!Exists('$(CelesteRootPath)/Celeste.exe') And !Exists('$(CelesteRootPath)/Celeste')"
+           Text="Celeste not found at '$(CelesteRootPath)'. Create source/CelesteRootPath.txt, set the CELESTE_ROOT_PATH environment variable, or install Celeste to the default Steam path."
+           Code="SMT01" />
+  </Target>
+
+</Project>

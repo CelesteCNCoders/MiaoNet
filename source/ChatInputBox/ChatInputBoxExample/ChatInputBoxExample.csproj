@@ -3,7 +3,6 @@
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
-    <CelesteRootPath>C:/Program Files (x86)/Steam/steamapps/common/Celeste</CelesteRootPath>
     <RootNamespace>Celeste.Mod.ChatInputBoxExample</RootNamespace>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

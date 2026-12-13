@@ -18,7 +18,7 @@
 ### `MiaoNet.Client`
 
 客户端项目基于 `Everest 6088` 以及其最高可用的 `.NET 8.0`.  
-构建暂时需要临时修改 `MiaoNet.Client.csproj` 中 `CelesteRootPath` 项到游戏程序所在目录. 这个做法来自[另一个模板项目](https://github.com/Saplonily/Saladim.CelesteModTemplate). 可以预见它可能会存在一小些跨平台兼容性问题, 期望你不会因此遇到什么问题.  
+构建目前要求游戏自身的文件, 需要在 `source` 目录中新建一个 `CelesteRootPath.txt` 文件, 指示游戏所在目录, 或者使用 `CELESTE_ROOT_PATH` 环境变量指示. 如果均不存在，则会默认使用 `C:/Program Files (x86)/Steam/steamapps/common/Celeste` 作为游戏目录. 这个做法修改自[另一个模板项目](https://github.com/Saplonily/Saladim.CelesteModTemplate).
 
 项目构建后会在 `$(CelesteRootPath)/Mods/MiaoNet_link` 下创建 Mod 文件夹链接, 以方便在游戏中调试.  
 
