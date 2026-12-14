@@ -13,6 +13,7 @@ internal static class CommandSegmentCompletionResolver
         {
         case CommandSegmentType.Player:
         case CommandSegmentType.PlayerSameChannel:
+        case CommandSegmentType.PlayerSameChannelOrSelf:
         case CommandSegmentType.PlayerSameMap:
             return GetPlayerNameCompletions(
                 state.PlayersInScope(segmentType.ToPlayerScopeFilter()), part, remove);

@@ -9,6 +9,7 @@ internal static class ChatTargetExtensions
         {
             PlayerScopeFilter.Any => state.Players.Values,
             PlayerScopeFilter.SameChannel => state.SelfChannel.Players,
+            PlayerScopeFilter.SameChannelOrSelf => state.SelfChannel.Players.Append(state.Self),
             PlayerScopeFilter.SameMap => state.SelfChannel.Players.Where(p => p.ShouldSyncFrom(state.Self)),
             _ => throw new ArgumentOutOfRangeException(nameof(scope), scope, null),
         };

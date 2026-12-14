@@ -10,6 +10,7 @@ public class PlayerScopeFilterTest
     {
         Assert.AreEqual(PlayerScopeFilter.Any, CommandSegmentType.Player.ToPlayerScopeFilter());
         Assert.AreEqual(PlayerScopeFilter.SameChannel, CommandSegmentType.PlayerSameChannel.ToPlayerScopeFilter());
+        Assert.AreEqual(PlayerScopeFilter.SameChannelOrSelf, CommandSegmentType.PlayerSameChannelOrSelf.ToPlayerScopeFilter());
         Assert.AreEqual(PlayerScopeFilter.SameMap, CommandSegmentType.PlayerSameMap.ToPlayerScopeFilter());
     }
 

@@ -100,7 +100,7 @@ partial class MiaoNetCommand
             new MiaoNetCommand(
                 name: "locate",
                 aliases: [ "lc" ],
-                segments: [CommandSegmentType.PlayerSameChannel],
+                segments: [CommandSegmentType.PlayerSameChannelOrSelf],
                 captureRestSegments: false,
                 onExecute: new ExecuteHandler(Locate)
             ),
