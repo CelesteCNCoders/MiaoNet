@@ -5,53 +5,45 @@ using MiaoNet.Shared;
 
 namespace Celeste.Mod.MiaoNet;
 
-public sealed class ChatMessageFactory
+public static class ChatMessageFactory
 {
     private static readonly Color ColorChatContent = Color.White;
     private static readonly Color ColorPrivateChat = Color.LightGray;
     private static readonly Color ColorPrivateChatReceived = Color.DarkGray;
     private static readonly Color ColorMention = Color.Gold;
 
-    private readonly MiaoNetContext context;
-
-    public ChatMessageFactory(MiaoNetContext context)
-    {
-        this.context = context;
-    }
-
-    public ReceivedChatMessage CreateReceived(OnlinePlayer? sender, PacketChatMessage packet)
+    public static ReceivedChatMessage CreateReceived(ClientState state, OnlinePlayer? sender, PacketChatMessage packet)
     {
         if (packet.Type is ChatMessageType.Server or ChatMessageType.ServerChat)
             return new ReceivedChatMessage(MiaoNetChatText.CreateAnnouncement(packet.Content), false, []);
 
-        string? selfName = context.ClientState?.Self.Info.Name;
-        var (segments, mentionsSelf) = ParseContent(packet.Content, ContentColor(packet.Type), selfName);
+        string? selfName = state.Self.Info.Name;
+        var (segments, mentionsSelf) = ParseContent(state, packet.Content, ContentColor(packet.Type), selfName);
 
         ChatText? text = packet.Type switch
         {
-            ChatMessageType.Channel => CreateChannelMessage(packet.ChatChannelID, sender, segments),
-            ChatMessageType.PrivateMessage => CreatePrivateChat(sender!, segments),
+            ChatMessageType.Channel => CreateChannelMessage(state, packet.ChatChannelID, sender, segments),
+            ChatMessageType.PrivateMessage => CreatePrivateChat(state, sender!, segments),
             _ => null
         };
 
         return new ReceivedChatMessage(text, mentionsSelf, segments);
     }
 
-    public ChatText CreateSentPrivateMessage(OnlinePlayer other, string text)
+    public static ChatText CreateSentPrivateMessage(ClientState state, OnlinePlayer other, string text)
     {
-        var (segments, _) = ParseContent(text, ColorPrivateChat, selfName: null);
-        return CreateSentPrivateChat(other, context.ClientState!.Self, segments);
+        var (segments, _) = ParseContent(state, text, ColorPrivateChat, selfName: null);
+        return CreateSentPrivateChat(state, other, state.Self, segments);
     }
 
     // The key and the line to show once folded, for player messages only.
     // Channel chats drop the sender name since messages from different senders fold together,
     // while private messages fold per sender so their prefix and name stay accurate.
-    public (string? Key, ChatText? FoldedText) CreateFoldInfo(OnlinePlayer? sender, PacketChatMessage packet, ImmutableArray<ChatTextSegment> content)
+    public static (string? Key, ChatText? FoldedText) CreateFoldInfo(ClientState state, OnlinePlayer? sender, PacketChatMessage packet, ImmutableArray<ChatTextSegment> content)
     {
         if (packet.Type == ChatMessageType.Channel && packet.ChatChannelID is int channelID)
         {
-            ChatText foldedText = context.ClientState is not null
-                && context.ClientState.TryGetChatChannel(channelID, out var channel)
+            ChatText foldedText = state.TryGetChatChannel(channelID, out var channel)
                 && !string.IsNullOrEmpty(channel.Prefix)
                 ? CreatePrefixedContent(channel.Color, channel.Prefix, content)
                 : new ChatText(content);
@@ -62,20 +54,19 @@ public sealed class ChatMessageFactory
         {
             return (
                 string.Create(CultureInfo.InvariantCulture, $"pm:{packet.SourcePlayer}:{packet.Content}"),
-                CreatePrivateChat(sender!, content)
+                CreatePrivateChat(state, sender!, content)
             );
         }
 
         return (null, null);
     }
 
-    private ChatText CreateChannelMessage(int? chatChannelID, OnlinePlayer? sender, ImmutableArray<ChatTextSegment> content)
+    private static ChatText CreateChannelMessage(ClientState state, int? chatChannelID, OnlinePlayer? sender, ImmutableArray<ChatTextSegment> content)
     {
         string prefix = string.Empty;
         Color prefixColor = ColorChatContent;
         if (chatChannelID is int id
-            && context.ClientState is not null
-            && context.ClientState.TryGetChatChannel(id, out var channel))
+            && state.TryGetChatChannel(id, out var channel))
         {
             prefix = channel.Prefix;
             prefixColor = channel.Color;
@@ -89,7 +80,7 @@ public sealed class ChatMessageFactory
         }
         if (sender is not null)
         {
-            builder.Add(new ChatTextSegment(sender.Info.Color, sender.GetDisplayName(true, context.ShowAvatar)));
+            builder.Add(new ChatTextSegment(sender.Info.Color, sender.GetDisplayName(true, state.ShowAvatar)));
             builder.Add(new ChatTextSegment(ColorChatContent, ": "));
         }
         builder.AddRange(content);
@@ -103,29 +94,29 @@ public sealed class ChatMessageFactory
             ..content
         ]);
 
-    private ChatText CreatePrivateChat(OnlinePlayer sender, ImmutableArray<ChatTextSegment> content)
+    private static ChatText CreatePrivateChat(ClientState state, OnlinePlayer sender, ImmutableArray<ChatTextSegment> content)
         => new ChatText([
             new(
                 ColorPrivateChatReceived,
                 PFormat.Format(
                     CultureInfo.CurrentCulture,
                     Dialog.Clean("miaonet_chat_whisper_received"),
-                    sender.GetDisplayName(false, context.ShowAvatar)
+                    sender.GetDisplayName(false, state.ShowAvatar)
                 )
             ),
             new(ColorPrivateChat, ": "),
             ..content
         ]);
 
-    private ChatText CreateSentPrivateChat(OnlinePlayer other, OnlinePlayer self, ImmutableArray<ChatTextSegment> content)
+    private static ChatText CreateSentPrivateChat(ClientState state, OnlinePlayer other, OnlinePlayer self, ImmutableArray<ChatTextSegment> content)
         => new ChatText([
             new(
                 ColorPrivateChatReceived,
                 PFormat.Format(
                     CultureInfo.CurrentCulture,
                     Dialog.Clean("miaonet_chat_whisper_sent"),
-                    other.GetDisplayName(false, context.ShowAvatar),
-                    self.GetDisplayName(false, context.ShowAvatar)
+                    other.GetDisplayName(false, state.ShowAvatar),
+                    self.GetDisplayName(false, state.ShowAvatar)
                 )
             ),
             new(ColorPrivateChat, ": "),
@@ -136,14 +127,13 @@ public sealed class ChatMessageFactory
         => type == ChatMessageType.PrivateMessage ? ColorPrivateChat : ColorChatContent;
 
     // selfName can be null if we don't care about MentionsSelf(for sent private messages)
-    private (ImmutableArray<ChatTextSegment> Segments, bool MentionsSelf) ParseContent(string text, Color defaultColor, string? selfName)
+    private static (ImmutableArray<ChatTextSegment> Segments, bool MentionsSelf) ParseContent(ClientState state, string text, Color defaultColor, string? selfName)
     {
-        var players = context.ClientState?.AllPlayers;
-        if (string.IsNullOrEmpty(text) || players is null)
+        if (string.IsNullOrEmpty(text))
             return (ChatText.Parse(text, defaultColor), false);
 
         var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (OnlinePlayer p in players)
+        foreach (OnlinePlayer p in state.AllPlayers)
         {
             if (!string.IsNullOrEmpty(p.Info.Name))
                 names.Add(p.Info.Name);

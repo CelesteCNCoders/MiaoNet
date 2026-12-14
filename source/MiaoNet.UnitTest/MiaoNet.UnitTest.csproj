@@ -2,9 +2,10 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <UseLocalhostPfx>true</UseLocalhostPfx>
+    <DefineConstants>$(DefineConstants);USE_LOCALHOST_PFX</DefineConstants>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <DefineConstants>$(DefineConstants);MIAO_SERVER</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,11 +19,17 @@
 
   <ItemGroup>
     <Compile Include="..\MiaoNet.Client\Components\ChatSendTarget.cs" LinkBase="0-Shared" />
+    <Compile Include="..\MiaoNet.Client\Connection\MainThreadRequestAdapter.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.Client\Command\MiaoNetCommand.cs" LinkBase="0-Shared/Command" />
     <Compile Include="..\MiaoNet.Client\Misc\SR.cs" LinkBase="0-Shared/Command" />
     <Compile Include="..\MiaoNet.Client\Misc\PFormat.cs" LinkBase="0-Shared" />
-    <Compile Include="..\MiaoNet.ClientShared\ConnectionLifecycleCoordinator.cs" LinkBase="0-Shared" />
+    <Compile Include="..\MiaoNet.ClientShared\Session\*.cs" LinkBase="0-Shared/Session" />
+    <Compile Include="..\MiaoNet.ClientShared\Request\*.cs" LinkBase="0-Shared/Request" />
     <Compile Include="..\MiaoNet.ClientShared\BestEffortCleanup.cs" LinkBase="0-Shared" />
+    <Compile Include="..\MiaoNet.ClientShared\SR.cs" LinkBase="0-Shared" />
+    <Compile Include="..\MiaoNet.ClientShared\MiaoServerConnection.cs" LinkBase="0-Shared" />
+    <Compile Include="..\MiaoNet.ClientShared\SingleThreadedSynchronizationContext.cs" LinkBase="0-Shared" />
+    <Compile Include="..\MiaoNet.ClientShared\MiaoSslException.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.Shared\SafeGuard.cs" LinkBase="0-Shared/Command" />
     <Compile Include="..\ChatInputBox\ChatInputBox\ChatText*.cs" LinkBase="0-Shared/ChatInputBox" />
     <Compile Include="..\MiaoNet.Client\Data\ChatMentionColorizer.cs" LinkBase="0-Shared/ChatInput" />
@@ -40,6 +47,11 @@
 
   <ItemGroup>
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The client validates the embedded localhost certificate in Debug builds. -->
+    <EmbeddedResource Include="..\localhost.pfx" LogicalName="localhost.pfx" />
   </ItemGroup>
 
 </Project>
