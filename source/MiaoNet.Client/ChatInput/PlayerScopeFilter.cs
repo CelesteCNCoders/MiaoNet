@@ -4,6 +4,7 @@ internal enum PlayerScopeFilter : byte
 {
     Any,
     SameChannel,
+    SameChannelOrSelf,
     SameMap
 }
 
@@ -14,6 +15,7 @@ internal static class PlayerScopeFilterExtensions
         {
             CommandSegmentType.Player => PlayerScopeFilter.Any,
             CommandSegmentType.PlayerSameChannel => PlayerScopeFilter.SameChannel,
+            CommandSegmentType.PlayerSameChannelOrSelf => PlayerScopeFilter.SameChannelOrSelf,
             CommandSegmentType.PlayerSameMap => PlayerScopeFilter.SameMap,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(segmentType), segmentType, "Not a player segment type.")

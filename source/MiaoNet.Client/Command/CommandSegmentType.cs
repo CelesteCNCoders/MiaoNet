@@ -9,6 +9,7 @@ public enum CommandSegmentType : byte
     Emote,
     Player,
     PlayerSameChannel,
+    PlayerSameChannelOrSelf,
     PlayerSameMap,
     Channel,
     ChatChannelType,
