@@ -473,6 +473,7 @@ public sealed partial class MainComponent : MiaoNetComponent
         if (fullSync)
         {
             Level? level = Engine.Scene as Level;
+            CleanUpWatching();
             CleanUpGhosts(level);
             CleanUpInteractions(level);
 
@@ -636,7 +637,7 @@ public sealed partial class MainComponent : MiaoNetComponent
 
     private void MiaoNetModule_PreviewPlayerRespawn(Player player, Level level, bool fromSL)
     {
-        if (!HasState)
+        if (!HasState || Engine.Scene is LevelLoader)
             return;
         var state = ClientState.SelfState;
         if (state is null)

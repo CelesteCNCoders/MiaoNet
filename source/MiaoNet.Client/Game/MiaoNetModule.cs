@@ -400,7 +400,11 @@ public sealed class MiaoNetModule : EverestModule
     }
 
     private static void Level_OnExit(Level level, LevelExit exit, LevelExit.Mode mode, Session session, HiresSnow snow)
-        => PlayerLocationChanged?.Invoke(PlayerLocation.Empty, true);
+    {
+        if (mode is LevelExit.Mode.GoldenBerryRestart or LevelExit.Mode.Restart)
+            return;
+        PlayerLocationChanged?.Invoke(PlayerLocation.Empty, true);
+    }
 
     private static PlayerDeadBody? Player_Die(On.Celeste.Player.orig_Die orig, Player self, Vector2 direction, bool evenIfInvincible, bool registerDeathInStats)
     {
