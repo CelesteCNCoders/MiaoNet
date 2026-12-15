@@ -27,6 +27,32 @@ public sealed class ParsedChatInput
     /// </summary>
     public IReadOnlyList<ParsedArgument> Arguments { get; }
 
+    /// <summary>
+    /// The argument slot containing <paramref name="caret"/>,
+    /// or <see langword="null"/> outside command arguments.
+    /// A caret past the last argument yields an empty slot.
+    /// </summary>
+    public ParsedArgument? ArgumentAt(int caret)
+    {
+        if (Kind != ChatInputKind.Command || Command is null || caret <= CommandNameEnd)
+            return null;
+
+        foreach (ParsedArgument argument in Arguments)
+        {
+            if (caret >= argument.Start && caret <= argument.End)
+                return argument;
+        }
+
+        int index = 0;
+        while (index < Arguments.Count && caret > Arguments[index].End)
+            index++;
+
+        CommandSegmentType? segmentType = index < Command.Segments.Count
+            ? Command.Segments[index]
+            : null;
+        return new ParsedArgument(new TextSpan(caret, 0), segmentType);
+    }
+
     /// <summary>Classified runs tiling <see cref="Text"/> in order, with no gaps or overlaps.</summary>
     public IReadOnlyList<ChatInputSpan> Runs { get; }
 

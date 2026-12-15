@@ -24,7 +24,7 @@ partial class MiaoNetCommand
             new MiaoNetCommand(
                 name: "help-command",
                 aliases: [ "??", "？？", "hc" ],
-                segments: [CommandSegmentType.Text],
+                segments: [CommandSegmentType.CommandName],
                 captureRestSegments: false,
                 onExecute: new ExecuteHandler(HelpCommand)
             ),
@@ -101,7 +101,7 @@ partial class MiaoNetCommand
             new MiaoNetCommand(
                 name: "locate",
                 aliases: [ "lc" ],
-                segments: [CommandSegmentType.PlayerSameChannel],
+                segments: [CommandSegmentType.PlayerSameChannelOrSelf],
                 captureRestSegments: false,
                 onExecute: new ExecuteHandler(Locate)
             ),
