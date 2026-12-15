@@ -75,7 +75,6 @@ public sealed class MiaoNetModule : EverestModule
             On.Celeste.Player.Added += Player_Added;
             Everest.Events.LevelLoader.OnLoadingThread += LevelLoader_OnLoadingThread;
             On.Celeste.Player.Play += Player_Play;
-            On.Celeste.Player.Die += Player_Die;
             On.Celeste.PlayerCollider.Check += PlayerCollider_Check;
             On.Celeste.Player.TransitionTo += Player_TransitionTo;
             IL.Celeste.LanguageSelectUI.SetNextLanguage += LanguageSelectUI_SetNextLanguage;
@@ -84,6 +83,7 @@ public sealed class MiaoNetModule : EverestModule
         using (new DetourConfigContext(RootBeforeAllConfig).Use())
         {
             On.Celeste.PlayerSprite.ctor += PlayerSprite_ctor;
+            On.Celeste.Player.Die += Player_Die;
         }
 
         SpeedrunToolCompat.Load();
@@ -408,6 +408,9 @@ public sealed class MiaoNetModule : EverestModule
 
     private static PlayerDeadBody? Player_Die(On.Celeste.Player.orig_Die orig, Player self, Vector2 direction, bool evenIfInvincible, bool registerDeathInStats)
     {
+        if (Instance.miaoNetContext?.MainComponent is { Watching: true })
+            return null;
+
         var body = orig(self, direction, evenIfInvincible, registerDeathInStats);
         if (body is not null)
         {

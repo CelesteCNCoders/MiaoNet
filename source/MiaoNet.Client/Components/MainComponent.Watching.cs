@@ -40,6 +40,9 @@ public sealed partial class MainComponent
                 var otherPos = playerWatching.State.Position;
                 var session = level.Session;
                 var data = session.MapData.Get(otherLoc.Room);
+                foreach (Entity entity in level.GetEntitiesExcludingTagMask(Tags.Persistent | Tags.Global))
+                    entity.RemoveTag(Tags.TransitionUpdate);
+
                 Vector2 newRoomSpawnPoint = data.Spawns.ClosestTo(otherPos);
                 session.RespawnPoint = newRoomSpawnPoint;
                 var p = player.Position;
@@ -48,6 +51,7 @@ public sealed partial class MainComponent
                 level.TransitionTo(data, (player.Position - p).SafeNormalize());
             }
             player.Visible = false;
+            player.Collidable = false;
             player.StateMachine.State = Player.StFrozen;
 
             if (level.InCutscene && !level.SkippingCutscene)
@@ -83,6 +87,7 @@ public sealed partial class MainComponent
             if (playerEntity is not null)
             {
                 playerEntity.Visible = true;
+                playerEntity.Collidable = true;
                 playerEntity.StateMachine.State = Player.StNormal;
                 playerEntity.ForceCameraUpdate = false;
             }
