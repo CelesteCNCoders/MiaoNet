@@ -67,7 +67,7 @@ public sealed partial class PlayerListComponent
                 if (areaData is not null)
                 {
                     IsLocallyKnownMap = true;
-                    MapName = Dialog.Get(areaData.Name);
+                    MapName = GameLanguage.GetFontSafeDialog(areaData.Name);
                     MapRoom = Clip(loc.Room, clipType);
 
                     string iconPath = areaData.Icon;

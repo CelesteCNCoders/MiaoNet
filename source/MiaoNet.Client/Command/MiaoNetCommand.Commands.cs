@@ -589,7 +589,7 @@ partial class MiaoNetCommand
             return null;
         }
 
-        string mapName = Dialog.Get(area.Name);
+        string mapName = GameLanguage.GetFontSafeDialog(area.Name);
         string prefix = PFormat.Format(Dialog.Get("miaonet_commands_locate_message"), player.Info.Name);
         int split = prefix.IndexOf("(1)", StringComparison.Ordinal);
         string head = prefix[..split];
@@ -648,7 +648,7 @@ partial class MiaoNetCommand
         var self = context.MiaoNetContext.ClientState!.Self;
         if (self.Location.Map != player!.Location.Map)
         {
-            string m = PFormat.Format(Dialog.Get("miaonet_commands_watch_not_same_map"), player!.Info.Name, Dialog.Get(othersArea!.Name));
+            string m = PFormat.Format(Dialog.Get("miaonet_commands_watch_not_same_map"), player!.Info.Name, GameLanguage.GetFontSafeDialog(othersArea!.Name));
             return m;
         }
 
