@@ -26,7 +26,7 @@ internal sealed class ServerHandshakeHandler
 
     public async Task<HandshakeResult?> HandleAsync(INetworkConnection networkConnection, CancellationToken token)
     {
-        bool versionPassed = await DoVersionCheckAsync(networkConnection, token);
+        (Version clientVersion, bool versionPassed) = await DoVersionCheckAsync(networkConnection, token);
         if (!versionPassed)
         {
             networkConnection.Shutdown();
@@ -34,7 +34,7 @@ internal sealed class ServerHandshakeHandler
             return null;
         }
 
-        HandshakeResult? handshakeResult = await DoHandshakeAsync(networkConnection, token);
+        HandshakeResult? handshakeResult = await DoHandshakeAsync(networkConnection, clientVersion, token);
         if (handshakeResult is null)
         {
             networkConnection.Shutdown();
@@ -43,7 +43,7 @@ internal sealed class ServerHandshakeHandler
         return handshakeResult;
     }
 
-    private async Task<bool> DoVersionCheckAsync(INetworkConnection networkConnection, CancellationToken token)
+    private async Task<(Version version, bool passed)> DoVersionCheckAsync(INetworkConnection networkConnection, CancellationToken token)
     {
         var stream = networkConnection.Stream;
 
@@ -64,10 +64,8 @@ internal sealed class ServerHandshakeHandler
             minorClient = BinaryPrimitives.ReadUInt16LittleEndian(span[2..4]);
             buildClient = BinaryPrimitives.ReadUInt16LittleEndian(span[4..6]);
 
-            passed = Connection.IsVersionCompatible(
-                new Version(majorClient, minorClient, buildClient),
-                version
-            );
+            Version clientVersion = new(majorClient, minorClient, buildClient);
+            passed = Connection.IsVersionCompatible(clientVersion, version);
         }
         finally
         {
@@ -91,13 +89,13 @@ internal sealed class ServerHandshakeHandler
                     networkConnection.RemoteAddress, majorClient, minorClient, buildClient
                 );
                 await stream.WriteAsync(memory[0..(1 + VersionLength)], token);
-                return false;
+                return (new Version(majorClient, minorClient, buildClient), false);
             }
             else
             {
                 span[0] = 1;
                 await stream.WriteAsync(memory[0..1], token);
-                return true;
+                return (new Version(majorClient, minorClient, buildClient), true);
             }
         }
         finally
@@ -106,7 +104,11 @@ internal sealed class ServerHandshakeHandler
         }
     }
 
-    private async Task<HandshakeResult?> DoHandshakeAsync(INetworkConnection networkConnection, CancellationToken token)
+    private async Task<HandshakeResult?> DoHandshakeAsync(
+        INetworkConnection networkConnection,
+        Version clientVersion,
+        CancellationToken token
+    )
     {
         var stream = networkConnection.Stream;
         ushort size;
@@ -138,9 +140,10 @@ internal sealed class ServerHandshakeHandler
 
         logger.LogInformation(
             AppEvents.Connection,
-            "{addr} is connecting with client \"{clientName}\".",
+            "{addr} is connecting with client \"{clientName}\" version {clientVersion}.",
             networkConnection.RemoteAddress,
-            handshakeData.ClientName
+            handshakeData.ClientName,
+            clientVersion
         );
 
         AuthenticationResult authResult;
