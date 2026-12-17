@@ -29,12 +29,12 @@ public sealed class AvatarCacheManagerTests
             requests++;
             HttpResponseMessage response = new(HttpStatusCode.OK)
             {
-                Content = new ByteArrayContent([1, 2, 3])
+                Content = new ByteArrayContent(CreatePng(1))
             };
             response.Headers.CacheControl = new() { MaxAge = TimeSpan.FromMinutes(5) };
             return response;
         }));
-        AvatarCacheManager manager = new(cacheDirectory, client, new AvatarCacheManagerCallbacks
+        AvatarCacheManager manager = CreateManager(client, new AvatarCacheManagerCallbacks
         {
             Event = cacheEvent => events.Add(cacheEvent.Kind)
         });
@@ -44,7 +44,7 @@ public sealed class AvatarCacheManagerTests
         string secondPath = await manager.GetAsync(uri);
 
         Assert.AreEqual(firstPath, secondPath);
-        CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, await File.ReadAllBytesAsync(firstPath));
+        CollectionAssert.AreEqual(CreatePng(1), await File.ReadAllBytesAsync(firstPath));
         Assert.AreEqual(1, requests);
         CollectionAssert.AreEqual(
             new[] { AvatarCacheManagerEventKind.RequestStarted, AvatarCacheManagerEventKind.CacheHit },
@@ -65,7 +65,7 @@ public sealed class AvatarCacheManagerTests
             {
                 HttpResponseMessage response = new(HttpStatusCode.OK)
                 {
-                    Content = new ByteArrayContent([4, 5, 6])
+                    Content = new ByteArrayContent(CreatePng(4))
                 };
                 response.Headers.CacheControl = new() { MaxAge = TimeSpan.Zero };
                 response.Headers.ETag = new EntityTagHeaderValue("\"avatar-v1\"");
@@ -77,7 +77,7 @@ public sealed class AvatarCacheManagerTests
             notModified.Headers.CacheControl = new() { MaxAge = TimeSpan.FromMinutes(5) };
             return notModified;
         }));
-        AvatarCacheManager manager = new(cacheDirectory, client, new AvatarCacheManagerCallbacks
+        AvatarCacheManager manager = CreateManager(client, new AvatarCacheManagerCallbacks
         {
             Event = cacheEvent => events.Add(cacheEvent.Kind)
         });
@@ -87,7 +87,7 @@ public sealed class AvatarCacheManagerTests
         string returnedPath = await manager.GetAsync(uri);
 
         Assert.AreEqual(imagePath, returnedPath);
-        CollectionAssert.AreEqual(new byte[] { 4, 5, 6 }, await File.ReadAllBytesAsync(imagePath));
+        CollectionAssert.AreEqual(CreatePng(4), await File.ReadAllBytesAsync(imagePath));
         Assert.IsTrue(conditionalHeaderSent);
         Assert.AreEqual(2, requests);
         CollectionAssert.AreEqual(
@@ -111,13 +111,13 @@ public sealed class AvatarCacheManagerTests
             requests++;
             HttpResponseMessage response = new(HttpStatusCode.OK)
             {
-                Content = new ByteArrayContent(requests == 1 ? [1, 2, 3] : [4, 5, 6])
+                Content = new ByteArrayContent(CreatePng((byte)(requests == 1 ? 1 : 4)))
             };
             response.Headers.CacheControl = new() { MaxAge = TimeSpan.Zero };
             response.Headers.ETag = new EntityTagHeaderValue($"\"avatar-v{requests}\"");
             return response;
         }));
-        AvatarCacheManager manager = new(cacheDirectory, client, new AvatarCacheManagerCallbacks
+        AvatarCacheManager manager = CreateManager(client, new AvatarCacheManagerCallbacks
         {
             Event = cacheEvent => events.Add(cacheEvent.Kind)
         });
@@ -126,7 +126,7 @@ public sealed class AvatarCacheManagerTests
         string imagePath = await manager.GetAsync(uri);
         await manager.GetAsync(uri);
 
-        CollectionAssert.AreEqual(new byte[] { 4, 5, 6 }, await File.ReadAllBytesAsync(imagePath));
+        CollectionAssert.AreEqual(CreatePng(4), await File.ReadAllBytesAsync(imagePath));
         CollectionAssert.AreEqual(
             new[]
             {
@@ -155,12 +155,12 @@ public sealed class AvatarCacheManagerTests
                 return unavailable;
             }
 
-            return new(HttpStatusCode.OK) { Content = new ByteArrayContent([7, 8, 9]) };
+            return new(HttpStatusCode.OK) { Content = new ByteArrayContent(CreatePng(7)) };
         }));
-        AvatarCacheManager manager = new(cacheDirectory, client, new AvatarCacheManagerCallbacks
+        AvatarCacheManager manager = CreateManager(client, new AvatarCacheManagerCallbacks
         {
             Event = cacheEvent => events.Add(cacheEvent.Kind),
-            DelayAsync = delay =>
+            DelayAsync = (delay, _) =>
             {
                 delays.Add(delay);
                 return Task.CompletedTask;
@@ -171,7 +171,7 @@ public sealed class AvatarCacheManagerTests
 
         Assert.AreEqual(3, requests);
         CollectionAssert.AreEqual(new[] { TimeSpan.FromSeconds(7), TimeSpan.FromSeconds(2) }, delays);
-        CollectionAssert.AreEqual(new byte[] { 7, 8, 9 }, await File.ReadAllBytesAsync(imagePath));
+        CollectionAssert.AreEqual(CreatePng(7), await File.ReadAllBytesAsync(imagePath));
         CollectionAssert.AreEqual(new[] { AvatarCacheManagerEventKind.RequestStarted }, events);
     }
 
@@ -188,12 +188,12 @@ public sealed class AvatarCacheManagerTests
             await releaseResponse.Task;
             HttpResponseMessage response = new(HttpStatusCode.OK)
             {
-                Content = new ByteArrayContent([13, 14, 15])
+                Content = new ByteArrayContent(CreatePng(13))
             };
             response.Headers.CacheControl = new() { MaxAge = TimeSpan.FromMinutes(5) };
             return response;
         }));
-        AvatarCacheManager manager = new(cacheDirectory, client);
+        AvatarCacheManager manager = CreateManager(client);
         Uri uri = new("https://example.test/shared-avatar");
 
         Task<string> first = manager.GetAsync(uri);
@@ -214,14 +214,189 @@ public sealed class AvatarCacheManagerTests
             requests++;
             return new(HttpStatusCode.NotFound);
         }));
-        AvatarCacheManager manager = new(cacheDirectory, client, new AvatarCacheManagerCallbacks
+        AvatarCacheManager manager = CreateManager(client, new AvatarCacheManagerCallbacks
         {
-            DelayAsync = _ => Task.CompletedTask
+            DelayAsync = (_, _) => Task.CompletedTask
         });
 
         await Assert.ThrowsExactlyAsync<HttpRequestException>(() => manager.GetAsync(new Uri("https://example.test/avatar")));
 
         Assert.AreEqual(1, requests);
+    }
+
+    [TestMethod]
+    public async Task UnsafeUrl_IsRejectedBeforeHttpRequest()
+    {
+        int requests = 0;
+        using HttpClient client = new(new DelegateHandler(_ =>
+        {
+            requests++;
+            return new(HttpStatusCode.OK) { Content = new ByteArrayContent(CreatePng(1)) };
+        }));
+        AvatarCacheManager manager = CreateManager(client);
+
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => manager.GetAsync(new Uri("http://example.test/avatar")));
+
+        Assert.AreEqual(0, requests);
+    }
+
+    [TestMethod]
+    public async Task PrivateAddress_IsRejectedBeforeHttpRequest()
+    {
+        int requests = 0;
+        using HttpClient client = new(new DelegateHandler(_ =>
+        {
+            requests++;
+            return new(HttpStatusCode.OK) { Content = new ByteArrayContent(CreatePng(1)) };
+        }));
+        AvatarCacheManager manager = CreateManager(client);
+
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => manager.GetAsync(new Uri("https://127.0.0.1/avatar")));
+
+        Assert.AreEqual(0, requests);
+    }
+
+    [TestMethod]
+    public async Task MixedDnsResults_AreRejectedBeforeHttpRequest()
+    {
+        int requests = 0;
+        using HttpClient client = new(new DelegateHandler(_ =>
+        {
+            requests++;
+            return new(HttpStatusCode.OK) { Content = new ByteArrayContent(CreatePng(1)) };
+        }));
+        AvatarCacheManager manager = CreateManager(client, new AvatarCacheManagerCallbacks
+        {
+            ResolveHostAsync = (_, _) => Task.FromResult(new[]
+            {
+                IPAddress.Parse("1.1.1.1"),
+                IPAddress.Parse("10.0.0.1")
+            })
+        });
+
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => manager.GetAsync(new Uri("https://example.test/avatar")));
+
+        Assert.AreEqual(0, requests);
+    }
+
+    [TestMethod]
+    public async Task RedirectToHttp_IsRejected()
+    {
+        int requests = 0;
+        using HttpClient client = new(new DelegateHandler(_ =>
+        {
+            requests++;
+            HttpResponseMessage redirect = new(HttpStatusCode.Redirect);
+            redirect.Headers.Location = new Uri("http://example.test/unsafe.png");
+            return redirect;
+        }));
+        AvatarCacheManager manager = CreateManager(client);
+
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => manager.GetAsync(new Uri("https://example.test/avatar")));
+
+        Assert.AreEqual(1, requests);
+    }
+
+    [TestMethod]
+    public async Task RedirectToPrivateHost_IsRejectedBeforeSecondRequest()
+    {
+        int requests = 0;
+        using HttpClient client = new(new DelegateHandler(_ =>
+        {
+            requests++;
+            HttpResponseMessage redirect = new(HttpStatusCode.Redirect);
+            redirect.Headers.Location = new Uri("https://127.0.0.1/private.png");
+            return redirect;
+        }));
+        AvatarCacheManager manager = CreateManager(client, new AvatarCacheManagerCallbacks
+        {
+            ResolveHostAsync = (host, _) => Task.FromResult(new[]
+            {
+                IPAddress.TryParse(host, out IPAddress? address) ? address : IPAddress.Parse("1.1.1.1")
+            })
+        });
+
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => manager.GetAsync(new Uri("https://example.test/avatar")));
+
+        Assert.AreEqual(1, requests);
+    }
+
+    [TestMethod]
+    public async Task RedirectChain_IsLimited()
+    {
+        int requests = 0;
+        using HttpClient client = new(new DelegateHandler(_ =>
+        {
+            requests++;
+            HttpResponseMessage redirect = new(HttpStatusCode.Redirect);
+            redirect.Headers.Location = new Uri($"https://redirect{requests}.example/avatar");
+            return redirect;
+        }));
+        AvatarCacheManager manager = CreateManager(client);
+
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => manager.GetAsync(new Uri("https://example.test/avatar")));
+
+        Assert.AreEqual(AvatarDownloadPolicy.MaxRedirects + 1, requests);
+    }
+
+    [TestMethod]
+    public async Task OversizedResponse_IsRejectedAndNotCached()
+    {
+        int requests = 0;
+        using HttpClient client = new(new DelegateHandler(_ =>
+        {
+            requests++;
+            HttpResponseMessage response = new(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(new byte[AvatarDownloadPolicy.MaxDownloadBytes + 1])
+            };
+            response.Headers.CacheControl = new() { MaxAge = TimeSpan.FromMinutes(5) };
+            return response;
+        }));
+        AvatarCacheManager manager = CreateManager(client);
+
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => manager.GetAsync(new Uri("https://example.test/large-avatar")));
+
+        Assert.AreEqual(1, requests);
+        Assert.IsEmpty(Directory.GetFiles(cacheDirectory, "*.png"));
+    }
+
+    [TestMethod]
+    public async Task OversizedStreamingResponseWithoutLength_IsRejectedWhenRead()
+    {
+        using HttpClient client = new(new DelegateHandler(_ => new(HttpStatusCode.OK)
+        {
+            Content = new StreamingContent(AvatarDownloadPolicy.MaxDownloadBytes + 1)
+        }));
+        AvatarCacheManager manager = CreateManager(client);
+
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => manager.GetAsync(new Uri("https://example.test/chunked-avatar")));
+
+        Assert.IsEmpty(Directory.GetFiles(cacheDirectory, "*.png"));
+    }
+
+    [TestMethod]
+    public async Task InvalidImage_IsRejectedAndNotCached()
+    {
+        using HttpClient client = new(new DelegateHandler(_ =>
+            new(HttpStatusCode.OK) { Content = new ByteArrayContent("not an image"u8.ToArray()) }));
+        AvatarCacheManager manager = CreateManager(client);
+
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => manager.GetAsync(new Uri("https://example.test/not-image")));
+
+        Assert.IsEmpty(Directory.GetFiles(cacheDirectory, "*.png"));
+    }
+
+    [TestMethod]
+    public async Task ImageDimensionsOverLimit_AreRejectedAndNotCached()
+    {
+        using HttpClient client = new(new DelegateHandler(_ =>
+            new(HttpStatusCode.OK) { Content = new ByteArrayContent(CreatePng(1, AvatarDownloadPolicy.MaxImageDimension + 1)) }));
+        AvatarCacheManager manager = CreateManager(client);
+
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => manager.GetAsync(new Uri("https://example.test/large-dimensions")));
+
+        Assert.IsEmpty(Directory.GetFiles(cacheDirectory, "*.png"));
     }
 
     [TestMethod]
@@ -233,7 +408,7 @@ public sealed class AvatarCacheManagerTests
         byte[] digest = SHA256.HashData(Encoding.UTF8.GetBytes(uri.AbsoluteUri));
         string imagePath = Path.Combine(cacheDirectory, Convert.ToHexString(digest[..8]) + ".png");
         string legacyImagePath = Path.Combine(cacheDirectory, "42.png");
-        byte[] imageBytes = [10, 11, 12];
+        byte[] imageBytes = CreatePng(10);
         await File.WriteAllBytesAsync(legacyImagePath, imageBytes);
 
         var state = new
@@ -259,7 +434,7 @@ public sealed class AvatarCacheManagerTests
             return new(HttpStatusCode.InternalServerError);
         }));
 
-        AvatarCacheManager manager = new(cacheDirectory, client, new AvatarCacheManagerCallbacks
+        AvatarCacheManager manager = CreateManager(client, new AvatarCacheManagerCallbacks
         {
             Event = cacheEvent => events.Add(cacheEvent.Kind)
         });
@@ -293,5 +468,40 @@ public sealed class AvatarCacheManagerTests
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             => send(request);
+    }
+
+    private sealed class StreamingContent(int length) : HttpContent
+    {
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+            => stream.WriteAsync(new byte[length]).AsTask();
+
+        protected override bool TryComputeLength(out long computedLength)
+        {
+            computedLength = 0;
+            return false;
+        }
+    }
+
+    private AvatarCacheManager CreateManager(HttpClient client, AvatarCacheManagerCallbacks callbacks = default)
+        => new(cacheDirectory, client, callbacks with
+        {
+            ResolveHostAsync = callbacks.ResolveHostAsync ?? ((host, _) => Task.FromResult(new[]
+            {
+                IPAddress.TryParse(host, out IPAddress? address) ? address : IPAddress.Parse("1.1.1.1")
+            }))
+        });
+
+    private static byte[] CreatePng(byte marker)
+        => CreatePng(marker, 1);
+
+    private static byte[] CreatePng(byte marker, int height)
+    {
+        byte[] data = new byte[25];
+        new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }.CopyTo(data, 0);
+        "IHDR"u8.CopyTo(data.AsSpan(12));
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(16, 4), 1);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(20, 4), height);
+        data[24] = marker;
+        return data;
     }
 }

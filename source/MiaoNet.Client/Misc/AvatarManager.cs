@@ -1,4 +1,5 @@
-using System.Net.Http.Headers;
+using System.Net;
+using System.Net.Sockets;
 using MiaoNet.ClientShared;
 
 namespace Celeste.Mod.MiaoNet;
@@ -10,11 +11,18 @@ public static class AvatarManager
     static AvatarManager()
     {
         string? pathCache = Everest.Loader.PathCache ?? throw new InvalidOperationException(
-            "AvatarManager was used before Everest finished initializing."
+            SR.AvatarManagerUsedBeforeEverestInitialization
         );
 
         string userAgent = $"MiaoNet.Client/{MiaoNetModule.Instance.Metadata.VersionString}";
-        HttpClient httpClient = new();
+        SocketsHttpHandler handler = new()
+        {
+            AllowAutoRedirect = false,
+            UseProxy = false,
+            ConnectTimeout = TimeSpan.FromSeconds(10),
+            ConnectCallback = ConnectPublicHostAsync
+        };
+        HttpClient httpClient = new(handler) { Timeout = TimeSpan.FromSeconds(20) };
         httpClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", userAgent);
         Logger.Info(LT.MiaoNetAvatar, $"Using User-Agent {userAgent}.");
 
@@ -34,7 +42,8 @@ public static class AvatarManager
                 {
                     Logger.Warn(LT.MiaoNetAvatar, "Failed to read avatar cache metadata.");
                     Logger.LogDetailed(e);
-                }
+                },
+                ResolveHostAsync = (host, cancellationToken) => Dns.GetHostAddressesAsync(host, cancellationToken)
             }
         );
     }
@@ -71,5 +80,38 @@ public static class AvatarManager
                 Logger.Info(LT.MiaoNetAvatar, "Migrated v1 avatar cache to v2.");
                 break;
         }
+    }
+
+    private static async ValueTask<Stream> ConnectPublicHostAsync(
+        SocketsHttpConnectionContext context,
+        CancellationToken cancellationToken
+    )
+    {
+        IPAddress[] addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, cancellationToken);
+        if (addresses.Length == 0 || addresses.Any(address => !AvatarDownloadPolicy.IsPublicAddress(address)))
+            throw new IOException(SR.CouldNotConnectToAllowedPublicAvatarHost);
+
+        Exception? lastError = null;
+        foreach (IPAddress address in addresses)
+        {
+            Socket socket = new(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+            try
+            {
+                await socket.ConnectAsync(new IPEndPoint(address, context.DnsEndPoint.Port), cancellationToken);
+                return new NetworkStream(socket, ownsSocket: true);
+            }
+            catch (SocketException e)
+            {
+                socket.Dispose();
+                lastError = e;
+            }
+            catch
+            {
+                socket.Dispose();
+                throw;
+            }
+        }
+
+        throw new IOException(SR.CouldNotConnectToAllowedPublicAvatarHost, lastError);
     }
 }

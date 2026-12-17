@@ -5,6 +5,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Net.Sockets;
 
 namespace MiaoNet.ClientShared;
 
@@ -19,7 +20,7 @@ public sealed class AvatarCacheManager
     private readonly string cacheDirectory;
     private readonly HttpClient httpClient;
     private readonly AvatarCacheManagerCallbacks callbacks;
-    private readonly Func<TimeSpan, Task> delayAsync;
+    private readonly Func<TimeSpan, CancellationToken, Task> delayAsync;
     private readonly ConcurrentDictionary<Uri, Task<string>> runningFetches = new();
 
     public AvatarCacheManager(
@@ -37,6 +38,9 @@ public sealed class AvatarCacheManager
 
     public Task<string> GetAsync(Uri uri)
     {
+        if (!AvatarDownloadPolicy.IsAllowedUri(uri))
+            throw new InvalidDataException(ClientSharedSR.AvatarUrlMustBeAbsoluteHttpsWithoutCredentials);
+
     Retry:
         if (runningFetches.TryGetValue(uri, out Task<string>? running))
             return running;
@@ -71,6 +75,13 @@ public sealed class AvatarCacheManager
 
         string imagePath = Path.Combine(cacheDirectory, HashUri(uri) + ".png");
         string metaPath = imagePath + ".meta";
+        if (File.Exists(imagePath) && !IsValidCachedImage(imagePath))
+        {
+            File.Delete(imagePath);
+            if (File.Exists(metaPath))
+                File.Delete(metaPath);
+        }
+
         if (!File.Exists(imagePath) || !CacheInfo.TryRead(metaPath, out CacheInfo cache, callbacks.CacheReadError))
             return await DownloadAsync(uri, imagePath, metaPath, null);
 
@@ -84,9 +95,30 @@ public sealed class AvatarCacheManager
         return await DownloadAsync(uri, imagePath, metaPath, revalidate);
     }
 
+    private static bool IsValidCachedImage(string imagePath)
+    {
+        FileInfo file = new(imagePath);
+        if (file.Length is < 24 or > AvatarDownloadPolicy.MaxDownloadBytes)
+            return false;
+
+        Span<byte> header = stackalloc byte[24];
+        using FileStream stream = File.OpenRead(imagePath);
+        try
+        {
+            stream.ReadExactly(header);
+        }
+        catch (EndOfStreamException)
+        {
+            return false;
+        }
+
+        return AvatarDownloadPolicy.HasSupportedPngHeader(header);
+    }
+
     private async Task<string> DownloadAsync(Uri uri, string imagePath, string metaPath, CacheInfo? revalidate)
     {
-        using HttpResponseMessage response = await SendWithRetryAsync(uri, revalidate);
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(20));
+        using HttpResponseMessage response = await SendWithRetryAsync(uri, revalidate, timeout.Token);
         DateTimeOffset fetchTime = DateTimeOffset.UtcNow;
         TimeSpan? maxAge = response.Headers.CacheControl?.MaxAge;
         DateTimeOffset? lastModified = response.Content.Headers.LastModified;
@@ -108,13 +140,16 @@ public sealed class AvatarCacheManager
         response.EnsureSuccessStatusCode();
         if (revalidate is not null)
             callbacks.Event?.Invoke(new(AvatarCacheManagerEventKind.Updated, uri));
-        byte[] data = await response.Content.ReadAsByteArrayAsync();
+        byte[] data = await ReadImageAsync(response.Content, timeout.Token);
+        if (!AvatarDownloadPolicy.HasSupportedPngHeader(data))
+            throw new InvalidDataException(ClientSharedSR.AvatarMustBeSupportedPngWithinDimensionLimit);
+
         WriteFileAtomic(imagePath, data);
         new CacheInfo(fetchTime, maxAge, lastModified, eTag).Write(metaPath);
         return imagePath;
     }
 
-    private async Task<HttpResponseMessage> SendWithRetryAsync(Uri uri, CacheInfo? revalidate)
+    private async Task<HttpResponseMessage> SendWithRetryAsync(Uri uri, CacheInfo? revalidate, CancellationToken cancellationToken)
     {
         for (int attempt = 1; ; attempt++)
         {
@@ -126,25 +161,16 @@ public sealed class AvatarCacheManager
                 ));
             }
 
-            using HttpRequestMessage request = new(HttpMethod.Get, uri);
-            if (revalidate is CacheInfo cached)
-            {
-                if (cached.ETag is not null)
-                    request.Headers.TryAddWithoutValidation("If-None-Match", cached.ETag);
-                if (cached.LastModified is not null)
-                    request.Headers.IfModifiedSince = cached.LastModified;
-            }
-
             HttpResponseMessage response;
             try
             {
-                response = await httpClient.SendAsync(request);
+                response = await SendWithRedirectsAsync(uri, revalidate, cancellationToken);
             }
-            catch (Exception e) when (attempt < MaximumRequestAttempts && e is HttpRequestException or TaskCanceledException)
+            catch (Exception e) when (!cancellationToken.IsCancellationRequested && attempt < MaximumRequestAttempts && e is HttpRequestException or TaskCanceledException)
             {
                 TimeSpan delay = GetRetryDelay(attempt, null);
                 callbacks.Retry?.Invoke(attempt + 1, delay);
-                await delayAsync(delay);
+                await delayAsync(delay, cancellationToken);
                 continue;
             }
 
@@ -154,8 +180,77 @@ public sealed class AvatarCacheManager
             TimeSpan retryDelay = GetRetryDelay(attempt, response.Headers.RetryAfter);
             response.Dispose();
             callbacks.Retry?.Invoke(attempt + 1, retryDelay);
-            await delayAsync(retryDelay);
+            await delayAsync(retryDelay, cancellationToken);
         }
+    }
+
+    private async Task<HttpResponseMessage> SendWithRedirectsAsync(Uri initialUri, CacheInfo? revalidate, CancellationToken cancellationToken)
+    {
+        Uri uri = initialUri;
+        for (int redirects = 0; ; redirects++)
+        {
+            if (!AvatarDownloadPolicy.IsAllowedUri(uri))
+                throw new InvalidDataException(ClientSharedSR.AvatarRedirectMustBeAbsoluteHttpsWithoutCredentials);
+
+            IPAddress[] addresses = callbacks.ResolveHostAsync is null
+                ? await Dns.GetHostAddressesAsync(uri.DnsSafeHost, cancellationToken)
+                : await callbacks.ResolveHostAsync(uri.DnsSafeHost, cancellationToken);
+            if (addresses.Length == 0 || addresses.Any(address => !AvatarDownloadPolicy.IsPublicAddress(address)))
+                throw new InvalidDataException(ClientSharedSR.AvatarHostMustResolveToPublicAddress);
+
+            using HttpRequestMessage request = new(HttpMethod.Get, uri);
+            if (revalidate is CacheInfo cached && redirects == 0)
+            {
+                if (cached.ETag is not null)
+                    request.Headers.TryAddWithoutValidation("If-None-Match", cached.ETag);
+                if (cached.LastModified is not null)
+                    request.Headers.IfModifiedSince = cached.LastModified;
+            }
+
+            HttpResponseMessage response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            if (!IsRedirect(response.StatusCode))
+                return response;
+
+            Uri? location = response.Headers.Location;
+            response.Dispose();
+            if (location is null || redirects >= AvatarDownloadPolicy.MaxRedirects)
+                throw new InvalidDataException(ClientSharedSR.AvatarRedirectChainMustBeValidAndWithinLimit);
+
+            uri = location.IsAbsoluteUri ? location : new Uri(uri, location);
+        }
+    }
+
+    private static bool IsRedirect(HttpStatusCode statusCode)
+        => statusCode is HttpStatusCode.Moved
+            or HttpStatusCode.Redirect
+            or HttpStatusCode.RedirectMethod
+            or HttpStatusCode.MultipleChoices
+            or HttpStatusCode.TemporaryRedirect
+            or HttpStatusCode.PermanentRedirect;
+
+    private static async Task<byte[]> ReadImageAsync(HttpContent content, CancellationToken cancellationToken)
+    {
+        if (content.Headers.ContentLength > AvatarDownloadPolicy.MaxDownloadBytes)
+            throw new InvalidDataException(ClientSharedSR.AvatarMustNotExceedMaximumDownloadSize);
+
+        await using Stream source = await content.ReadAsStreamAsync(cancellationToken);
+        using MemoryStream destination = new();
+        byte[] buffer = new byte[16 * 1024];
+        int total = 0;
+        while (true)
+        {
+            int read = await source.ReadAsync(buffer, cancellationToken);
+            if (read == 0)
+                break;
+
+            total = checked(total + read);
+            if (total > AvatarDownloadPolicy.MaxDownloadBytes)
+                throw new InvalidDataException(ClientSharedSR.AvatarMustNotExceedMaximumDownloadSize);
+
+            destination.Write(buffer, 0, read);
+        }
+
+        return destination.ToArray();
     }
 
     private static bool IsTransientStatusCode(HttpStatusCode statusCode)
@@ -286,11 +381,19 @@ public sealed class AvatarCacheManager
             }
             catch (IOException)
             {
-                callbacks.MigrationError?.Invoke(new IOException($"Failed to remove legacy avatar cache file '{path}'."));
+                callbacks.MigrationError?.Invoke(new IOException(string.Format(
+                    CultureInfo.InvariantCulture,
+                    ClientSharedSR.FailedToRemoveLegacyAvatarCacheFile,
+                    path
+                )));
             }
             catch (UnauthorizedAccessException)
             {
-                callbacks.MigrationError?.Invoke(new UnauthorizedAccessException($"Failed to remove legacy avatar cache file '{path}'."));
+                callbacks.MigrationError?.Invoke(new UnauthorizedAccessException(string.Format(
+                    CultureInfo.InvariantCulture,
+                    ClientSharedSR.FailedToRemoveLegacyAvatarCacheFile,
+                    path
+                )));
             }
         }
     }
