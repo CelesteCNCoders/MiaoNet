@@ -136,6 +136,13 @@ internal sealed class ServerHandshakeHandler
             pool.Return(buffer);
         }
 
+        logger.LogInformation(
+            AppEvents.Connection,
+            "{addr} is connecting with client \"{clientName}\".",
+            networkConnection.RemoteAddress,
+            handshakeData.ClientName
+        );
+
         AuthenticationResult authResult;
         using (logger.BeginScope("connection {addr}", networkConnection.RemoteAddress))
         {
