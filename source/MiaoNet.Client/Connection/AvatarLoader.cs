@@ -11,30 +11,26 @@ namespace Celeste.Mod.MiaoNet;
 internal sealed class AvatarLoader
 {
     public void Load(int playerID, PlayerInfo playerInfo, Action<Action> postIfCurrent)
-        => _ = LoadAsync(playerID, playerInfo, postIfCurrent);
-
-    private static async Task LoadAsync(int playerID, PlayerInfo playerInfo, Action<Action> postIfCurrent)
     {
         string sid = $"\0mn_avt_{playerID}";
+        postIfCurrent(() => RegisterAvatar(sid, GFX.Gui["miaonet/placeholder_avatar"]));
+        _ = LoadAsync(sid, playerID, playerInfo, postIfCurrent);
+    }
 
-        void RegisterAvatar(MTexture texture)
-        {
-            Emoji.Register(sid, texture, 64, 64);
-            Emoji.Fill(MiaoNetFont.ENZhsFont);
-        }
-
+    private static async Task LoadAsync(string sid, int playerID, PlayerInfo playerInfo, Action<Action> postIfCurrent)
+    {
         try
         {
             if (string.IsNullOrEmpty(playerInfo.AvatarUrl))
             {
-                postIfCurrent(() => RegisterAvatar(GFX.Gui["miaonet/missing_avatar"]));
+                postIfCurrent(() => RegisterAvatar(sid, GFX.Gui["miaonet/missing_avatar"]));
                 return;
             }
 
             if (!Uri.TryCreate(playerInfo.AvatarUrl, UriKind.Absolute, out Uri? uri))
             {
                 Logger.Warn(LT.MiaoNetAvatar, $"Invalid URL \"{playerInfo.AvatarUrl}\" for player {playerInfo.DisplayName}.");
-                postIfCurrent(() => RegisterAvatar(GFX.Gui["miaonet/missing_avatar"]));
+                postIfCurrent(() => RegisterAvatar(sid, GFX.Gui["miaonet/missing_avatar"]));
                 return;
             }
 
@@ -53,7 +49,7 @@ internal sealed class AvatarLoader
                     Logger.LogDetailed(e);
                     tex = GFX.Gui["miaonet/missing_avatar"];
                 }
-                RegisterAvatar(tex);
+                RegisterAvatar(sid, tex);
             });
         }
         catch (Exception e)
@@ -63,6 +59,13 @@ internal sealed class AvatarLoader
                 $"Error while preparing the avatar of {playerInfo} (id {playerID}), url: {playerInfo.AvatarUrl}."
             );
             Logger.LogDetailed(e);
+            postIfCurrent(() => RegisterAvatar(sid, GFX.Gui["miaonet/missing_avatar"]));
         }
+    }
+
+    private static void RegisterAvatar(string sid, MTexture texture)
+    {
+        Emoji.Register(sid, texture, 64, 64);
+        Emoji.Fill(MiaoNetFont.ENZhsFont);
     }
 }
