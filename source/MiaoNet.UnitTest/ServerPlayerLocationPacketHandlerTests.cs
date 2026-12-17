@@ -222,7 +222,7 @@ public sealed class ServerPlayerLocationPacketHandlerTests
     private static ServerPacketDispatcher CreateDispatcher()
     {
         ServerPacketHandlerRegister register = new();
-        new ServerPlayerLocationPacketHandler(NullLogger<ServerPlayerLocationPacketHandler>.Instance, new(), new()).Register(register);
+        new ServerPlayerLocationPacketHandler(NullLogger<ServerPlayerLocationPacketHandler>.Instance, new(), new(), ServerTestOptions.KickReasons).Register(register);
         return new(register);
     }
 

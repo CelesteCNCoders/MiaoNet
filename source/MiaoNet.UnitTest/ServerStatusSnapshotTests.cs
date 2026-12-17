@@ -26,7 +26,9 @@ public sealed class ServerStatusSnapshotTests
         ServerChannel hidden = state.CreateNewChannel(new ChannelInfo("!hidden"));
         state.AddChannel(hidden);
         PlayerLocation oldLocation = new("map", AreaMode.Normal, "old-room");
-        ServerPlayer player = ServerTestSession.Create(main, state.AllocatePlayerID(), new PlayerInfo(1, "player", "", "", Color.White), out _).Player;
+        ServerPlayer player = ServerTestSession.CreatePlayer(
+            main, state.AllocatePlayerID(), new PlayerInfo(1, "player", "", "", Color.White)
+        );
         player.Location = oldLocation;
         state.AddPlayer(player);
         state.PlayerChannelMove(player, main, hidden);

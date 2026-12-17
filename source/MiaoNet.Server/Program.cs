@@ -103,6 +103,15 @@ public static partial class Program
             )
             .ValidateOnStart();
 
+        builder.Services
+            .AddOptions<KickReasonOptions>()
+            .Bind(builder.Configuration.GetRequiredSection("KickReasons"))
+            .Validate(
+                KickReasonOptions.IsConfigured,
+                "content.json's KickReasons must provide all reasons in SChinese and English."
+            )
+            .ValidateOnStart();
+
         builder.Services.Configure<ChatChannelOptions>(builder.Configuration.GetSection("ChatChannels"));
 
         builder.Services.AddHostedService<MiaoHttpService>();

@@ -33,7 +33,7 @@ public sealed class PlayerInteractionValidatorTests
 
     private static ServerPlayer CreatePlayer(ServerChannel channel, int id)
     {
-        ServerPlayer player = ServerTestSession.CreatePlayer(channel, id, out _);
+        ServerPlayer player = ServerTestSession.CreatePlayer(channel, id);
         player.Location = new PlayerLocation("Test/Map", AreaMode.Normal, "room");
         player.GlobalFlags = PlayerGlobalFlags.Interactions;
         return player;

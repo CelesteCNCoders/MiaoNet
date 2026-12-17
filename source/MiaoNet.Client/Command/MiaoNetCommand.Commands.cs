@@ -521,11 +521,14 @@ partial class MiaoNetCommand
                 context.MiaoNetContext.ChatComponent.OnSentPrivateMessage(response.DateTime, player, content);
                 break;
             case PacketSendPrivateChatMessageResponse.SendResult.NoSuchPlayer:
-                // TODO localize
-                context.TipErrorMessage($"Could not find player {player.Info.Name}");
+                context.TipErrorMessage(
+                    PFormat.Format(Dialog.Get("miaonet_commands_whisper_failed_no_such_player"), player.Info.Name)
+                );
                 break;
             case PacketSendPrivateChatMessageResponse.SendResult.Denied:
-                context.TipErrorMessage($"{player.Info.Name} denied your message");
+                context.TipErrorMessage(
+                    PFormat.Format(Dialog.Get("miaonet_commands_whisper_failed_denied"), player.Info.Name)
+                );
                 break;
             }
         }

@@ -14,7 +14,7 @@ public sealed class ServerPlayerEventPacketHandlerTests
         ServerChannel main = state.Channels[ChannelInfo.MainChannelID];
         ServerChannel otherChannel = state.CreateNewChannel(new ChannelInfo("other"));
         state.AddChannel(otherChannel);
-        ServerPlayer sender = ServerTestSession.CreatePlayer(main, 1, out _);
+        ServerPlayer sender = ServerTestSession.CreatePlayer(main, 1);
         ServerPlayer sameChannel = ServerTestSession.CreatePlayer(main, 2, out Channel<EnvelopedPacket> sameQueue);
         ServerPlayer otherChannelPlayer = ServerTestSession.CreatePlayer(otherChannel, 3, out Channel<EnvelopedPacket> otherQueue);
         sender.Location = new("map", AreaMode.Normal, "room");
@@ -25,7 +25,7 @@ public sealed class ServerPlayerEventPacketHandlerTests
         state.AddPlayer(otherChannelPlayer);
 
         ServerPacketHandlerRegister register = new();
-        new ServerPlayerEventPacketHandler(state, new()).Register(register);
+        new ServerPlayerEventPacketHandler(state, new(), ServerTestOptions.KickReasons).Register(register);
         ServerPacketDispatcher dispatcher = new(register);
 
         dispatcher.DispatchPacket(sender, default, new PacketEmote(new EmoteData(false, EmoteAtlasCategory.Gameplay, "", ["frame"])));
@@ -45,14 +45,14 @@ public sealed class ServerPlayerEventPacketHandlerTests
     {
         using ServerState state = new();
         ServerChannel channel = state.Channels[ChannelInfo.MainChannelID];
-        ServerPlayer sender = ServerTestSession.CreatePlayer(channel, 1, out _);
+        ServerPlayer sender = ServerTestSession.CreatePlayer(channel, 1);
         ServerPlayer recipient = ServerTestSession.CreatePlayer(channel, 2, out Channel<EnvelopedPacket> recipientQueue);
         sender.Location = new("map", AreaMode.Normal, "room");
         recipient.Location = sender.Location;
         state.AddPlayer(sender);
         state.AddPlayer(recipient);
         ServerPacketHandlerRegister register = new();
-        new ServerPlayerEventPacketHandler(state, new()).Register(register);
+        new ServerPlayerEventPacketHandler(state, new(), ServerTestOptions.KickReasons).Register(register);
         ServerPacketDispatcher dispatcher = new(register);
 
         PacketCreateFireworks fireworks = new(Color.White, 1f);

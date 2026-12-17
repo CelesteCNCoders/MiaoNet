@@ -1,5 +1,6 @@
 using MiaoNet.Shared;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace MiaoNet.Server;
 
@@ -9,18 +10,21 @@ internal sealed class ServerChatPacketHandler : IServerPacketHandler
     private readonly ServerState serverState;
     private readonly IReadOnlyDictionary<int, ServerChatChannel> chatChannelsById;
     private readonly ServerPacketBroadcaster broadcaster;
+    private readonly IOptionsMonitor<KickReasonOptions> kickReasons;
 
     public ServerChatPacketHandler(
         ILogger<ServerChatPacketHandler> logger,
         ServerState serverState,
         IReadOnlyList<ServerChatChannel> chatChannels,
-        ServerPacketBroadcaster broadcaster
+        ServerPacketBroadcaster broadcaster,
+        IOptionsMonitor<KickReasonOptions> kickReasons
     )
     {
         this.logger = logger;
         this.serverState = serverState;
         chatChannelsById = chatChannels.ToDictionary(channel => channel.ID);
         this.broadcaster = broadcaster;
+        this.kickReasons = kickReasons;
     }
 
     public void Register(ServerPacketHandlerRegister register)
@@ -34,7 +38,10 @@ internal sealed class ServerChatPacketHandler : IServerPacketHandler
         if (packet.Content.Length > 64)
         {
             logger.LogWarning(AppEvents.GameChat, "{player} sent an oversized chat message.", player.Info);
-            player.Endpoint.Disconnect(DisconnectReason.Kicked, "Chat too long.");
+            player.Endpoint.Disconnect(
+                DisconnectReason.Kicked,
+                kickReasons.CurrentValue.Get(player.LanguageCode).ChatTooLong
+            );
             return;
         }
         if (!chatChannelsById.TryGetValue(packet.ChatChannelID, out var chatChannel) || !chatChannel.CanSend)

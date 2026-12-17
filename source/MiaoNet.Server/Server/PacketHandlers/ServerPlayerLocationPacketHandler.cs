@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using MiaoNet.Shared;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace MiaoNet.Server;
 
@@ -9,16 +10,19 @@ internal sealed class ServerPlayerLocationPacketHandler : IServerPacketHandler
     private readonly ILogger<ServerPlayerLocationPacketHandler> logger;
     private readonly ServerState serverState;
     private readonly ServerPacketBroadcaster broadcaster;
+    private readonly IOptionsMonitor<KickReasonOptions> kickReasons;
 
     public ServerPlayerLocationPacketHandler(
         ILogger<ServerPlayerLocationPacketHandler> logger,
         ServerState serverState,
-        ServerPacketBroadcaster broadcaster
+        ServerPacketBroadcaster broadcaster,
+        IOptionsMonitor<KickReasonOptions> kickReasons
     )
     {
         this.logger = logger;
         this.serverState = serverState;
         this.broadcaster = broadcaster;
+        this.kickReasons = kickReasons;
     }
 
     public void Register(ServerPacketHandlerRegister register)
@@ -99,7 +103,10 @@ internal sealed class ServerPlayerLocationPacketHandler : IServerPacketHandler
         if (!PlayerPacketValidator.HasValidFollowerCount(packet.InitialState))
         {
             logger.LogWarning(AppEvents.GameState, "Player {p} sent too many followers in its initial state.", player.Info);
-            player.Endpoint.Disconnect(DisconnectReason.Kicked, "Too many followers");
+            player.Endpoint.Disconnect(
+                DisconnectReason.Kicked,
+                kickReasons.CurrentValue.Get(player.LanguageCode).TooManyFollowers
+            );
             return;
         }
 

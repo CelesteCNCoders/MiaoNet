@@ -14,7 +14,7 @@ public sealed class ServerPlayerGlobalFlagPacketHandlerTests
         ServerChannel channel = state.Channels[ChannelInfo.MainChannelID];
         ServerChannel otherChannel = state.CreateNewChannel(new ChannelInfo("other"));
         state.AddChannel(otherChannel);
-        ServerPlayer sender = ServerTestSession.CreatePlayer(channel, 1, out _);
+        ServerPlayer sender = ServerTestSession.CreatePlayer(channel, 1);
         ServerPlayer sameChannelOtherMap = ServerTestSession.CreatePlayer(channel, 2, out Channel<EnvelopedPacket> sameChannelQueue);
         ServerPlayer other = ServerTestSession.CreatePlayer(otherChannel, 3, out Channel<EnvelopedPacket> otherChannelQueue);
         sender.GlobalFlags = PlayerGlobalFlags.Interactions;
@@ -43,7 +43,7 @@ public sealed class ServerPlayerGlobalFlagPacketHandlerTests
     public void GlobalFlagsCanBeCleared()
     {
         using ServerState state = new();
-        ServerPlayer sender = ServerTestSession.CreatePlayer(state.Channels[ChannelInfo.MainChannelID], 1, out _);
+        ServerPlayer sender = ServerTestSession.CreatePlayer(state.Channels[ChannelInfo.MainChannelID], 1);
         sender.GlobalFlags = PlayerGlobalFlags.Paused;
         ServerPacketHandlerRegister register = new();
         new ServerPlayerGlobalFlagPacketHandler(new(), state).Register(register);
@@ -58,7 +58,7 @@ public sealed class ServerPlayerGlobalFlagPacketHandlerTests
     public async Task GlobalFlagMutationWaitsForMembershipWriteTransaction()
     {
         using ServerState state = new();
-        ServerPlayer sender = ServerTestSession.CreatePlayer(state.Channels[ChannelInfo.MainChannelID], 1, out _);
+        ServerPlayer sender = ServerTestSession.CreatePlayer(state.Channels[ChannelInfo.MainChannelID], 1);
         ServerPacketHandlerRegister register = new();
         new ServerPlayerGlobalFlagPacketHandler(new(), state).Register(register);
         ServerPacketDispatcher dispatcher = new(register);

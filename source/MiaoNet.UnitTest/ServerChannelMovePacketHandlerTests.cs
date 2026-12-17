@@ -130,7 +130,9 @@ public sealed class ServerChannelMovePacketHandlerTests
         out Channel<EnvelopedPacket> queue
     )
     {
-        ServerPlayer player = ServerTestSession.Create(channel, id, new PlayerInfo(id, name, string.Empty, string.Empty, Color.White), out queue).Player;
+        ServerPlayer player = ServerTestSession.Create(
+            channel, id, out queue, new PlayerInfo(id, name, string.Empty, string.Empty, Color.White)
+        ).Player;
         player.Location = location;
         state.AddPlayer(player);
         return player;

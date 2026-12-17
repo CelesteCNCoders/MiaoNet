@@ -31,11 +31,12 @@ internal sealed class ServerSession : IPlayerEndpoint
         ServerChannel channel,
         int playerID,
         PlayerInfo playerInfo,
+        LanguageCode languageCode,
         ILoggerFactory loggerFactory,
         ServerConnectionOptions options,
         Func<ServerPlayer, PacketEnvelope, IContextualPacket, ValueTask> packetHandler,
         MiaoMetricsService metricsService
-    ) : this(networkConnection, channel, playerID, playerInfo, loggerFactory, options, packetHandler, metricsService,
+    ) : this(networkConnection, channel, playerID, playerInfo, languageCode, loggerFactory, options, packetHandler, metricsService,
         Channel.CreateUnbounded<EnvelopedPacket>(new UnboundedChannelOptions { SingleReader = true }))
     {
     }
@@ -45,6 +46,7 @@ internal sealed class ServerSession : IPlayerEndpoint
         ServerChannel channel,
         int playerID,
         PlayerInfo playerInfo,
+        LanguageCode languageCode,
         ILoggerFactory loggerFactory,
         ServerConnectionOptions options,
         Func<ServerPlayer, PacketEnvelope, IContextualPacket, ValueTask> packetHandler,
@@ -59,7 +61,7 @@ internal sealed class ServerSession : IPlayerEndpoint
         processingCts = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
         disconnectTimeout = options.DisconnectTimeout;
         this.sendChannel = sendChannel;
-        Player = new ServerPlayer(channel, playerID, playerInfo, this);
+        Player = new ServerPlayer(channel, playerID, playerInfo, languageCode, this);
         string playerName = Player.ToString();
         transport = new(networkConnection, playerName, loggerFactory.CreateLogger<ServerConnectionTransport>(), options, metricsService, sendChannel.Reader);
         requests = new(playerName, loggerFactory.CreateLogger<ServerRequestManager>());

@@ -1,5 +1,6 @@
 using MiaoNet.Shared;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace MiaoNet.Server;
 
@@ -7,11 +8,17 @@ internal sealed class ServerPlayerFramePacketHandler : IServerPacketHandler
 {
     private readonly ILogger<ServerPlayerFramePacketHandler> logger;
     private readonly ServerFrameDistributor frameDistributor;
+    private readonly IOptionsMonitor<KickReasonOptions> kickReasons;
 
-    public ServerPlayerFramePacketHandler(ILogger<ServerPlayerFramePacketHandler> logger, ServerFrameDistributor frameDistributor)
+    public ServerPlayerFramePacketHandler(
+        ILogger<ServerPlayerFramePacketHandler> logger,
+        ServerFrameDistributor frameDistributor,
+        IOptionsMonitor<KickReasonOptions> kickReasons
+    )
     {
         this.logger = logger;
         this.frameDistributor = frameDistributor;
+        this.kickReasons = kickReasons;
     }
 
     public void Register(ServerPacketHandlerRegister register)
@@ -36,7 +43,10 @@ internal sealed class ServerPlayerFramePacketHandler : IServerPacketHandler
         if (!PlayerPacketValidator.HasValidFollowerCount(delta))
         {
             logger.LogWarning(AppEvents.Game, "Player {p} sent too many followers in a frame.", player.Info);
-            player.Endpoint.Disconnect(DisconnectReason.Kicked, "Too many followers");
+            player.Endpoint.Disconnect(
+                DisconnectReason.Kicked,
+                kickReasons.CurrentValue.Get(player.LanguageCode).TooManyFollowers
+            );
             return;
         }
 

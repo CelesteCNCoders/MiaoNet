@@ -85,8 +85,12 @@ public sealed class ServerHeartbeatTests
 
     private static ServerPlayer CreatePlayer(ServerState state, string name, out Peer peer)
     {
-        ServerSession session = ServerTestSession.Create(state.MainChannel, state.AllocatePlayerID(),
-            new PlayerInfo(1, name, string.Empty, string.Empty, Color.White), out var queue);
+        ServerSession session = ServerTestSession.Create(
+            state.MainChannel,
+            state.AllocatePlayerID(),
+            out var queue,
+            new PlayerInfo(1, name, string.Empty, string.Empty, Color.White)
+        );
         peer = new(session, queue.Reader);
         return session.Player;
     }

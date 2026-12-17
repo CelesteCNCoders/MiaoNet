@@ -149,7 +149,7 @@ public sealed class ServerPlayerFramePacketHandlerTests
     private static ServerPacketDispatcher CreateDispatcher()
     {
         ServerPacketHandlerRegister register = new();
-        new ServerPlayerFramePacketHandler(NullLogger<ServerPlayerFramePacketHandler>.Instance, new(new())).Register(register);
+        new ServerPlayerFramePacketHandler(NullLogger<ServerPlayerFramePacketHandler>.Instance, new(new()), ServerTestOptions.KickReasons).Register(register);
         return new(register);
     }
 

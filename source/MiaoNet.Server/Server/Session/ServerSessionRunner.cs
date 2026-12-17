@@ -53,6 +53,7 @@ internal sealed class ServerSessionRunner
         {
             ServerSession session = new(
                 connection, serverState.MainChannel, serverState.AllocatePlayerID(), handshakeResult.PlayerInfo,
+                handshakeResult.HandshakeData.LanguageCode,
                 loggerFactory, connectionOptions, (player, envelope, packet) =>
                 {
                     packetProcessor.HandlePacket(player, envelope, packet);

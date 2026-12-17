@@ -17,12 +17,13 @@ public sealed class ServerChatPacketHandlerTests
             NullLogger<ServerChatPacketHandler>.Instance,
             state,
             ServerChatChannel.CreateDefaultChannels(),
-            broadcaster
+            broadcaster,
+            ServerTestOptions.KickReasons
         );
         ServerChannel main = state.Channels[ChannelInfo.MainChannelID];
         ServerChannel otherChannel = state.CreateNewChannel(new ChannelInfo("other"));
         state.AddChannel(otherChannel);
-        ServerPlayer sender = ServerTestSession.CreatePlayer(main, 1, out _);
+        ServerPlayer sender = ServerTestSession.CreatePlayer(main, 1);
         ServerPlayer sameChannel = ServerTestSession.CreatePlayer(main, 2, out Channel<EnvelopedPacket> samePackets);
         ServerPlayer other = ServerTestSession.CreatePlayer(otherChannel, 3, out Channel<EnvelopedPacket> otherPackets);
         state.AddPlayer(sender);
@@ -43,7 +44,8 @@ public sealed class ServerChatPacketHandlerTests
             NullLogger<ServerChatPacketHandler>.Instance,
             state,
             ServerChatChannel.CreateDefaultChannels(),
-            broadcaster
+            broadcaster,
+            ServerTestOptions.KickReasons
         );
         ServerChannel main = state.Channels[ChannelInfo.MainChannelID];
         ServerChannel otherChannel = state.CreateNewChannel(new ChannelInfo("other"));
@@ -70,9 +72,10 @@ public sealed class ServerChatPacketHandlerTests
             NullLogger<ServerChatPacketHandler>.Instance,
             state,
             ServerChatChannel.CreateDefaultChannels(),
-            broadcaster
+            broadcaster,
+            ServerTestOptions.KickReasons
         );
-        ServerPlayer sender = ServerTestSession.CreatePlayer(state.Channels[ChannelInfo.MainChannelID], 1, out _);
+        ServerPlayer sender = ServerTestSession.CreatePlayer(state.Channels[ChannelInfo.MainChannelID], 1);
         state.AddPlayer(sender);
         Dispatch(handler, sender, default, new PacketSendChatMessage(ServerChatChannel.PublicID, new string('x', 65)));
         Assert.IsFalse(sender.Endpoint.TryQueuePacket(new PacketPing()));

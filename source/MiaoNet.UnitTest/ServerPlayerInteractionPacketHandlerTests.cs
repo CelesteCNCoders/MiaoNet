@@ -13,7 +13,7 @@ public sealed class ServerPlayerInteractionPacketHandlerTests
     {
         using ServerState state = new();
         ServerChannel channel = state.Channels[ChannelInfo.MainChannelID];
-        ServerPlayer source = ServerTestSession.CreatePlayer(channel, 1, out _);
+        ServerPlayer source = ServerTestSession.CreatePlayer(channel, 1);
         ServerPlayer target = ServerTestSession.CreatePlayer(channel, 2, out Channel<EnvelopedPacket> targetQueue);
         source.Location = target.Location = new("map", AreaMode.Normal, "room");
         source.GlobalFlags = PlayerGlobalFlags.Interactions;
@@ -40,7 +40,7 @@ public sealed class ServerPlayerInteractionPacketHandlerTests
     {
         using ServerState state = new();
         ServerChannel channel = state.Channels[ChannelInfo.MainChannelID];
-        ServerPlayer source = ServerTestSession.CreatePlayer(channel, 1, out _);
+        ServerPlayer source = ServerTestSession.CreatePlayer(channel, 1);
         ServerPlayer target = ServerTestSession.CreatePlayer(channel, 2, out Channel<EnvelopedPacket> targetQueue);
         source.Location = target.Location = new("map", AreaMode.Normal, "room");
         state.AddPlayer(source);
@@ -65,7 +65,7 @@ public sealed class ServerPlayerInteractionPacketHandlerTests
     {
         using ServerState state = new();
         ServerChannel channel = state.Channels[ChannelInfo.MainChannelID];
-        ServerPlayer source = ServerTestSession.CreatePlayer(channel, 1, out _);
+        ServerPlayer source = ServerTestSession.CreatePlayer(channel, 1);
         ServerPlayer sameMap = ServerTestSession.CreatePlayer(channel, 2, out Channel<EnvelopedPacket> targetQueue);
         ServerPlayer otherMap = ServerTestSession.CreatePlayer(channel, 3, out Channel<EnvelopedPacket> otherMapQueue);
         source.Location = sameMap.Location = new("map", AreaMode.Normal, "room");

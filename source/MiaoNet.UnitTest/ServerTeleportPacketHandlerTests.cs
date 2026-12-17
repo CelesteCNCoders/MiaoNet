@@ -65,7 +65,7 @@ public sealed class ServerTeleportPacketHandlerTests
         ServerChannel other = state.CreateNewChannel(new ChannelInfo("other"));
         state.AddChannel(other);
         ServerPlayer sender = ServerTestSession.CreatePlayer(main, 1, out Channel<EnvelopedPacket> senderQueue);
-        ServerPlayer target = ServerTestSession.CreatePlayer(other, 2, out _);
+        ServerPlayer target = ServerTestSession.CreatePlayer(other, 2);
         state.AddPlayer(sender);
         state.AddPlayer(target);
         ServerPacketDispatcher dispatcher = CreateDispatcher(state);
@@ -114,7 +114,7 @@ public sealed class ServerTeleportPacketHandlerTests
         using ServerState state = new();
         using CancellationTokenSource pending = new();
         ServerPlayer sender = ServerTestSession.CreatePlayer(state.MainChannel, 1, out Channel<EnvelopedPacket> senderQueue);
-        ServerPlayer target = ServerTestSession.CreatePlayer(state.MainChannel, 2, out _);
+        ServerPlayer target = ServerTestSession.CreatePlayer(state.MainChannel, 2);
         state.AddPlayer(sender);
         state.AddPlayer(target);
         if (closed)
@@ -141,36 +141,5 @@ public sealed class ServerTeleportPacketHandlerTests
         ServerPacketHandlerRegister register = new();
         new ServerTeleportPacketHandler(NullLogger<ServerTeleportPacketHandler>.Instance, state, TimeSpan.FromSeconds(1)).Register(register);
         return new(register);
-    }
-}
-
-internal static class ServerTestSession
-{
-    public static ServerPlayer CreatePlayer(ServerChannel channel, int id, out Channel<EnvelopedPacket> queue)
-        => Create(channel, id, out queue).Player;
-
-    public static ServerSession Create(ServerChannel channel, int id, out Channel<EnvelopedPacket> queue)
-        => Create(channel, id, new PlayerInfo(id, $"player{id}", string.Empty, string.Empty, Color.White), out queue);
-
-    public static ServerSession Create(ServerChannel channel, int id, PlayerInfo info, out Channel<EnvelopedPacket> queue)
-    {
-        queue = Channel.CreateUnbounded<EnvelopedPacket>();
-        return new(
-            new TestNetworkConnection(),
-            channel, id, info,
-            NullLoggerFactory.Instance,
-            new(TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(2), 4096),
-            (_, _, _) => ValueTask.CompletedTask,
-            new MiaoMetricsService(),
-            queue
-        );
-    }
-
-    private sealed class TestNetworkConnection : INetworkConnection
-    {
-        public string RemoteAddress => "test";
-        public Stream Stream { get; } = new MemoryStream();
-        public void Shutdown() { }
-        public void Dispose() => Stream.Dispose();
     }
 }

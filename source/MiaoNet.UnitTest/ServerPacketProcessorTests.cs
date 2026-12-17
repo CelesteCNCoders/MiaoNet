@@ -124,8 +124,8 @@ public sealed class ServerPacketProcessorTests
         ServerPacketBroadcaster broadcaster = new();
         return new(NullLogger<ServerPacketProcessor>.Instance, [
             new ServerPlayerGlobalFlagPacketHandler(broadcaster, state),
-            new ServerChatPacketHandler(NullLogger<ServerChatPacketHandler>.Instance, state, ServerChatChannel.CreateDefaultChannels(), broadcaster),
-            new ServerPlayerEventPacketHandler(state, broadcaster),
+            new ServerChatPacketHandler(NullLogger<ServerChatPacketHandler>.Instance, state, ServerChatChannel.CreateDefaultChannels(), broadcaster, ServerTestOptions.KickReasons),
+            new ServerPlayerEventPacketHandler(state, broadcaster, ServerTestOptions.KickReasons),
             new ServerPlayerInteractionPacketHandler(NullLogger<ServerPlayerInteractionPacketHandler>.Instance, state)
         ]);
     }

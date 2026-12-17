@@ -16,6 +16,8 @@ public sealed class ServerPlayer
 
     public PlayerInfo Info { get; }
 
+    public LanguageCode LanguageCode { get; }
+
     public override string ToString() => $"{Info}(id: {ID})";
 
     public PlayerLocation Location { get; internal set; }
@@ -26,12 +28,13 @@ public sealed class ServerPlayer
 
     public PlayerGlobalFlags GlobalFlags { get; internal set; }
 
-    internal ServerPlayer(ServerChannel channel, int id, PlayerInfo info, IPlayerEndpoint endpoint)
+    internal ServerPlayer(ServerChannel channel, int id, PlayerInfo info, LanguageCode languageCode, IPlayerEndpoint endpoint)
     {
         fireworksTokenBucket = new(500, 500 * 3);
         Channel = channel;
         ID = id;
         Info = info;
+        LanguageCode = languageCode;
         Endpoint = endpoint;
         Location = PlayerLocation.Empty;
     }

@@ -237,13 +237,13 @@ public sealed class ServerSessionTests
     )
     {
         ServerChannel channel = new(0, new ChannelInfo("test"));
-        return new ServerSession(
-            network ?? new FakeNetworkConnection(),
-            channel, 1, new PlayerInfo(1, "test", string.Empty, string.Empty, Color.White),
-            NullLoggerFactory.Instance,
-            new(disconnectTimeout ?? TimeSpan.FromSeconds(3), TimeSpan.FromMilliseconds(5), 4096),
-            handler ?? ((_, _, _) => ValueTask.CompletedTask),
-            new MiaoMetricsService()
+        return ServerTestSession.Create(
+            channel,
+            1,
+            new PlayerInfo(1, "test", string.Empty, string.Empty, Color.White),
+            networkConnection: network ?? new FakeNetworkConnection(),
+            disconnectTimeout: disconnectTimeout ?? TimeSpan.FromSeconds(3),
+            packetHandler: handler
         );
     }
 

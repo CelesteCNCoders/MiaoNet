@@ -1,4 +1,5 @@
 using MiaoNet.Shared;
+using Microsoft.Extensions.Options;
 
 namespace MiaoNet.Server;
 
@@ -6,12 +7,17 @@ internal sealed class ServerPlayerEventPacketHandler : IServerPacketHandler
 {
     private readonly ServerState serverState;
     private readonly ServerPacketBroadcaster broadcaster;
+    private readonly IOptionsMonitor<KickReasonOptions> kickReasons;
 
     public ServerPlayerEventPacketHandler(
-        ServerState serverState, ServerPacketBroadcaster broadcaster)
+        ServerState serverState,
+        ServerPacketBroadcaster broadcaster,
+        IOptionsMonitor<KickReasonOptions> kickReasons
+    )
     {
         this.serverState = serverState;
         this.broadcaster = broadcaster;
+        this.kickReasons = kickReasons;
     }
 
     public void Register(ServerPacketHandlerRegister register)
@@ -40,7 +46,10 @@ internal sealed class ServerPlayerEventPacketHandler : IServerPacketHandler
         if (player.TryConsumeFireworksToken())
             ForwardToSyncScope(player, packet);
         else
-            player.Endpoint.Disconnect(DisconnectReason.Kicked, "Too many fireworks.");
+            player.Endpoint.Disconnect(
+                DisconnectReason.Kicked,
+                kickReasons.CurrentValue.Get(player.LanguageCode).TooManyFireworks
+            );
     }
 
     private void ForwardToSyncScope(ServerPlayer player, IContextualPacket packet)

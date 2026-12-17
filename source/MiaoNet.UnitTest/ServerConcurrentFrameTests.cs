@@ -44,19 +44,21 @@ public sealed class ServerConcurrentFrameTests
         using ServerState server = new();
         ServerPacketProcessor processor = new(NullLogger<ServerPacketProcessor>.Instance,
         [
-            new ServerPlayerLocationPacketHandler(NullLogger<ServerPlayerLocationPacketHandler>.Instance, server, new()),
-            new ServerPlayerFramePacketHandler(NullLogger<ServerPlayerFramePacketHandler>.Instance, new(new()))
+            new ServerPlayerLocationPacketHandler(NullLogger<ServerPlayerLocationPacketHandler>.Instance, server, new(), ServerTestOptions.KickReasons),
+            new ServerPlayerFramePacketHandler(NullLogger<ServerPlayerFramePacketHandler>.Instance, new(new()), ServerTestOptions.KickReasons)
         ]);
-        MiaoMetricsService metrics = new();
         var ids = Enumerable.Range(1, count).ToArray();
         var scripts = ids.ToDictionary(id => id, id => BuildScript(id, location).ToArray());
         var expected = scripts.ToDictionary(p => p.Key, p => p.Value.OfType<PacketPlayerLocationChanged>().ToArray());
         var queues = ids.ToDictionary(id => id, _ => Channel.CreateUnbounded<EnvelopedPacket>());
         foreach (int id in ids)
         {
-            ServerSession session = new(new TestConnection(), server.MainChannel, server.AllocatePlayerID(),
-                new(id, $"player{id}", "", "", Color.White), NullLoggerFactory.Instance,
-                new(TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(2), 4096), (_, _, _) => ValueTask.CompletedTask, metrics, queues[id]);
+            ServerSession session = ServerTestSession.Create(
+                server.MainChannel,
+                server.AllocatePlayerID(),
+                new(id, $"player{id}", "", "", Color.White),
+                sendChannel: queues[id]
+            );
             server.AddPlayer(session.Player);
         }
 
@@ -190,13 +192,5 @@ public sealed class ServerConcurrentFrameTests
             Assert.AreEqual($"berry{id}", follower.SpriteID.Value, context);
             Assert.AreEqual((ushort)(Rounds * Frames), follower.AnimationFrame, context);
         }
-    }
-
-    private sealed class TestConnection : INetworkConnection
-    {
-        public string RemoteAddress => "test";
-        public Stream Stream => Stream.Null;
-        public void Shutdown() { }
-        public void Dispose() { }
     }
 }

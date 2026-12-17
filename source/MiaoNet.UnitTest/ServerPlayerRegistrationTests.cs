@@ -142,7 +142,7 @@ public sealed class ServerPlayerRegistrationTests
     private static ServerPlayer CreateRecipient(ServerChannel channel, int id, out RecordingEndpoint endpoint)
     {
         endpoint = new RecordingEndpoint();
-        return new ServerPlayer(channel, id, new PlayerInfo(id, $"player{id}", "", "", Color.White), endpoint);
+        return new ServerPlayer(channel, id, new PlayerInfo(id, $"player{id}", "", "", Color.White), LanguageCode.SChinese, endpoint);
     }
 
     private sealed class RecordingEndpoint : IPlayerEndpoint
@@ -171,13 +171,11 @@ public sealed class ServerPlayerRegistrationTests
     private static (ServerPlayer Player, ServerSession Session, FakeNetwork Network) CreatePlayer(ServerChannel channel, int id, PlayerInfo info)
     {
         FakeNetwork network = new();
-        ServerSession session = new(
-            network,
-            channel, id, info,
-            Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance,
-            new(TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(2), 4096),
-            (_, _, _) => ValueTask.CompletedTask,
-            new MiaoMetricsService()
+        ServerSession session = ServerTestSession.Create(
+            channel,
+            id,
+            info,
+            network
         );
         return (session.Player, session, network);
     }
