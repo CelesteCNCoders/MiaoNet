@@ -1,4 +1,4 @@
-#if MIAO_SERVER || (MIAO_CLIENT && !SAFE_GUARD) || MIAO_MOCKCLIENT || INSPECTOR
+#if !SAFE_GUARD
 global using SafeGuard = System.Diagnostics.Debug;
 #endif
 using System.Diagnostics;
@@ -10,7 +10,7 @@ namespace MiaoNet.Shared;
 // Debug.Assert boom the game
 // let's use this to avoid booming the game but entering ooops screen at least
 
-#if SAFE_GUARD && MIAO_CLIENT
+#if SAFE_GUARD
 internal class SafeGuardAssertException : Exception
 {
     public SafeGuardAssertException() { }

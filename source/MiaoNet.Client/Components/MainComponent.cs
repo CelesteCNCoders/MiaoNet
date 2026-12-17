@@ -32,18 +32,18 @@ public sealed partial class MainComponent : MiaoNetComponent
     {
         ghosts = new();
 
-        context.PlayerLeft += Context_PlayerLeft;
-        context.FrameTick += Context_FrameTick;
-        context.PlayerLocationChanged += Context_PlayerLocationChanged;
-        context.PlayerLocationChangeResponded += Context_PlayerLocationChangeResponded;
-        context.PlayerLiveStateNotification += Context_PlayerLiveStateNotification;
-        context.PlayerGlobalFlagsChanged += Context_PlayerGlobalFlagsChanged;
-        context.PlayerCreatedFireworks += Context_PlayerCreatedFireworks;
-        context.PlayerAudioPlayed += Context_PlayerAudioPlayed;
-        context.PlayerGrabPlayer += Context_PlayerGrabPlayer;
-        context.PlayerGrabJumpOut += Context_PlayerGrabJumpOut;
-        context.SelfChannelMoved += Context_SelfChannelMoved;
-        context.PlayerChannelMoved += Context_PlayerChannelMoved;
+        context.PacketProcessor.PlayerLeft += Context_PlayerLeft;
+        context.FrameBuffer.FrameTick += Context_FrameTick;
+        context.PacketProcessor.PlayerLocationChanged += Context_PlayerLocationChanged;
+        context.PacketProcessor.PlayerLocationChangeResponded += Context_PlayerLocationChangeResponded;
+        context.PacketProcessor.PlayerLiveStateNotification += Context_PlayerLiveStateNotification;
+        context.PacketProcessor.PlayerGlobalFlagsChanged += Context_PlayerGlobalFlagsChanged;
+        context.PacketProcessor.PlayerCreatedFireworks += Context_PlayerCreatedFireworks;
+        context.PacketProcessor.PlayerAudioPlayed += Context_PlayerAudioPlayed;
+        context.PacketProcessor.PlayerGrabPlayer += Context_PlayerGrabPlayer;
+        context.PacketProcessor.PlayerGrabJumpOut += Context_PlayerGrabJumpOut;
+        context.PacketProcessor.SelfChannelMoved += Context_SelfChannelMoved;
+        context.PacketProcessor.PlayerChannelMoved += Context_PlayerChannelMoved;
 
         MiaoNetModule.PlayerLocationChanged += MiaoNetModule_OnPlayerLocationChanged;
         MiaoNetModule.PlayerSoundPlayed += MiaoNetModule_PlayerSoundPlayed;
@@ -125,7 +125,7 @@ public sealed partial class MainComponent : MiaoNetComponent
         {
             if (selfNameTag is null)
             {
-                selfNameTag = new(player, ClientState.Self, context.ShowAvatar);
+                selfNameTag = new(player, ClientState.Self, ClientState.ShowAvatar);
                 player.Scene.Add(selfNameTag);
             }
             else if (selfNameTag.Scene != player.Scene)
@@ -452,9 +452,8 @@ public sealed partial class MainComponent : MiaoNetComponent
             StateFlags = stateFlags
         };
 
-        ClientState.SelfState = initialState;
-        PacketPlayerLocationChanged p = new(location, initialState);
-        context.QueuePacket(p);
+        ClientState.SelfState = initialState.Clone();
+        context.QueuePacket(new PacketPlayerLocationChanged(location, initialState));
         return true;
     }
 
@@ -625,14 +624,8 @@ public sealed partial class MainComponent : MiaoNetComponent
     {
         if (Engine.Scene is not Level level)
             return;
-        if (!ClientState.Self.ShouldSyncFrom(player))
-            return;
-        if (!ghosts.Remove(player.ID, out MiaoNetGhost? ghost))
-        {
-            Logger.Warn(LT.MiaoNet, $"Tried to remove the ghost of {player.Info}, but it does not exist.");
-            return;
-        }
-        level.CompletelyRemove(ghost);
+        if (ghosts.Remove(player.ID, out MiaoNetGhost? ghost))
+            level.CompletelyRemove(ghost);
     }
 
     private void MiaoNetModule_PreviewPlayerRespawn(Player player, Level level, bool fromSL)
@@ -759,7 +752,7 @@ public sealed partial class MainComponent : MiaoNetComponent
         }
         if (other.State is not null && other.Location.IsInMap)
         {
-            ghosts[other.ID] = ghost = new(other, context.ShowAvatar);
+            ghosts[other.ID] = ghost = new(other, ClientState.ShowAvatar);
             level.Add(ghost);
             Logger.Debug(LT.MiaoNet, $"Created a ghost for {other.Info}.");
         }
