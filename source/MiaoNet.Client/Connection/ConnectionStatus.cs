@@ -50,6 +50,8 @@ public static class ConnectionStatus
 
     public static string ConnectionIdleTimedOut => Dialog.Get($"{Base}idle_timeout");
 
+    public static string ConnectionAborted => Dialog.Get($"{Base}connection_aborted");
+
     public static string ConnectFailedWithReason(string reason)
         => PFormat.Format(Dialog.Get($"{Base}connect_failed_with_reason"), reason);
 

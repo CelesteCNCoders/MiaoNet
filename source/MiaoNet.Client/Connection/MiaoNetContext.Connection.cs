@@ -217,6 +217,8 @@ partial class MiaoNetContext
                 => ConnectionStatus.Disconnected,
             ConnectionEndKind.IdleTimeout
                 => ConnectionStatus.ConnectionIdleTimedOut,
+            ConnectionEndKind.ConnectionAborted
+                => ConnectionStatus.ConnectionAborted,
             ConnectionEndKind.Error when end.Error is not null
                 => ConnectionStatus.DisconnectedWithReason(end.Error.Message),
             _ => ConnectionStatus.Disconnected,

@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using MiaoNet.Shared;
@@ -125,11 +126,11 @@ public sealed class MiaoNetSession
         try
         {
             await winner;
-            end = winner == reading ? reading.Result : new(ConnectionEndKind.Closed, null, null);
+            end = winner == reading ? NormalizeEnd(reading.Result) : new(ConnectionEndKind.Closed, null, null);
         }
         catch (Exception e)
         {
-            end = new(ConnectionEndKind.Error, null, e);
+            end = CreateErrorEnd(e);
         }
 
         Transport.Abort();
@@ -147,8 +148,21 @@ public sealed class MiaoNetSession
         await Task.WhenAll(reading, sending).ConfigureAwait(
             ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
         if (reading.IsCompletedSuccessfully && reading.Result.Kind is ConnectionEndKind.RemoteDisconnect or ConnectionEndKind.Error)
-            return reading.Result;
+            return NormalizeEnd(reading.Result);
         return end;
+    }
+
+    private static ConnectionEnd NormalizeEnd(ConnectionEnd end)
+        => end.Kind == ConnectionEndKind.Error && end.Error is not null
+            ? CreateErrorEnd(end.Error)
+            : end;
+
+    private static ConnectionEnd CreateErrorEnd(Exception error)
+    {
+        SocketException? socketError = error as SocketException ?? error.InnerException as SocketException;
+        return socketError?.SocketErrorCode is SocketError.ConnectionReset or SocketError.ConnectionAborted
+            ? new(ConnectionEndKind.ConnectionAborted, null, error)
+            : new(ConnectionEndKind.Error, null, error);
     }
 
     private async Task<ConnectionEnd> ReadLoopAsync(TimeSpan idleTimeout, CancellationToken token)

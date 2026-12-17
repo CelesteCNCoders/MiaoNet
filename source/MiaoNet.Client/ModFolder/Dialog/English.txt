@@ -167,7 +167,7 @@ miaonet_connection_status_no_name= Please set name first
 miaonet_connection_status_connect_failed_with_reason= Connect failed. (0)
 miaonet_connection_status_connect_timeout= Connection timed out
 miaonet_connection_status_idle_timeout= Disconnected after no data was received from the server
-miaonet_connection_status_connection_aborted= Connection aborted
+miaonet_connection_status_connection_aborted= Connection was forcibly closed
 miaonet_connection_status_ssl_error= Connection SSL Error：(0) ((1))
 miaonet_connection_status_revocation_check_failed= Connection establishment failed. Failed to check certificate revocation status.
 

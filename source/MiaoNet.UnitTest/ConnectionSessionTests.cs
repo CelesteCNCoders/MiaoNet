@@ -89,6 +89,29 @@ public sealed class ConnectionSessionTests
     }
 
     [TestMethod]
+    public async Task ResetConnection_EndsSessionAsAborted()
+    {
+        using TcpListener listener = new(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        TaskCompletionSource resetPeer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task serverTask = ServeOneClientAsync(
+            listener,
+            afterInitial: (_, _) => resetPeer.Task,
+            resetAfterInitial: true
+        );
+
+        using var lifetime = MiaoNetSessionLifetime.Start(OptionsFor(port));
+        await lifetime.Established.WaitAsync(Bound);
+        resetPeer.SetResult();
+        ConnectionEnd end = await lifetime.Completion.WaitAsync(Bound);
+
+        Assert.AreEqual(ConnectionEndKind.ConnectionAborted, end.Kind);
+        Assert.IsNotNull(end.Error);
+        await serverTask.WaitAsync(Bound);
+    }
+
+    [TestMethod]
     public async Task RemoteDisconnect_PreservesServerMessage()
     {
         using TcpListener listener = new(IPAddress.Loopback, 0);
@@ -338,7 +361,8 @@ public sealed class ConnectionSessionTests
         TcpListener listener,
         PacketDisconnected? disconnect = null,
         HandshakeAckData? ack = null,
-        Func<SslStream, CancellationToken, Task>? afterInitial = null
+        Func<SslStream, CancellationToken, Task>? afterInitial = null,
+        bool resetAfterInitial = false
     )
     {
         using CancellationTokenSource timeout = new(Bound);
@@ -413,6 +437,12 @@ public sealed class ConnectionSessionTests
 
         if (afterInitial is not null)
             await afterInitial(ssl, token);
+        if (resetAfterInitial)
+        {
+            client.Client.LingerState = new LingerOption(true, 0);
+            client.Client.Close();
+            return;
+        }
         await DrainAsync(ssl, token);
     }
 
