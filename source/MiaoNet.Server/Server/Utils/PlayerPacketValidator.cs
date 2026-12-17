@@ -4,11 +4,9 @@ namespace MiaoNet.Server;
 
 internal static class PlayerPacketValidator
 {
-    internal const int MaxFollowersCount = 12;
-
     internal static bool HasValidFollowerCount(PlayerState state)
         => state.FollowerInfos is not null
-            && state.FollowerInfos.Length <= MaxFollowersCount;
+            && state.FollowerInfos.Length <= PlayerLimits.MaxFollowersCount;
 
     internal static bool HasValidFollowerCount(PlayerStateDelta delta)
     {
@@ -18,6 +16,6 @@ internal static class PlayerPacketValidator
                 ? delta.FollowerDeltas.Length
                 : 0;
 
-        return count <= MaxFollowersCount;
+        return count <= PlayerLimits.MaxFollowersCount;
     }
 }

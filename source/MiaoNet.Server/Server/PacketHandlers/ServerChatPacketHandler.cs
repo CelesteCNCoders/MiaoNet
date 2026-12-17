@@ -35,13 +35,8 @@ internal sealed class ServerChatPacketHandler : IServerPacketHandler
 
     private void HandlePacket(ServerPlayer player, PacketEnvelope envelope, PacketSendChatMessage packet)
     {
-        if (packet.Content.Length > 64)
+        if (IsChatMessageTooLong(player, packet.Content))
         {
-            logger.LogWarning(AppEvents.GameChat, "{player} sent an oversized chat message.", player.Info);
-            player.Endpoint.Disconnect(
-                DisconnectReason.Kicked,
-                kickReasons.CurrentValue.Get(player.LanguageCode).ChatTooLong
-            );
             return;
         }
         if (!chatChannelsById.TryGetValue(packet.ChatChannelID, out var chatChannel) || !chatChannel.CanSend)
@@ -89,6 +84,9 @@ internal sealed class ServerChatPacketHandler : IServerPacketHandler
         PacketSendPrivateChatMessage request
     )
     {
+        if (IsChatMessageTooLong(player, request.Content))
+            return;
+
         if (serverState.Players.TryGetValue(request.TargetPlayerID, out var target))
         {
             logger.LogInformation(
@@ -117,5 +115,18 @@ internal sealed class ServerChatPacketHandler : IServerPacketHandler
                 new PacketSendPrivateChatMessageResponse(DateTime.UtcNow, PacketSendPrivateChatMessageResponse.SendResult.NoSuchPlayer)
             );
         }
+    }
+
+    private bool IsChatMessageTooLong(ServerPlayer player, string content)
+    {
+        if (content.Length <= PlayerLimits.MaxChatMessageLength)
+            return false;
+
+        logger.LogWarning(AppEvents.GameChat, "{player} sent an oversized chat message.", player.Info);
+        player.Endpoint.Disconnect(
+            DisconnectReason.Kicked,
+            kickReasons.CurrentValue.Get(player.LanguageCode).ChatTooLong
+        );
+        return true;
     }
 }

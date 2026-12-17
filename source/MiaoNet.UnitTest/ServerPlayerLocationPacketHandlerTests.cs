@@ -210,7 +210,7 @@ public sealed class ServerPlayerLocationPacketHandlerTests
         ServerChannel channel = new(0, new ChannelInfo("main"));
         ServerPlayer sender = CreatePlayer(channel, 1, PlayerLocation.Empty, null, out _);
         PlayerState invalidState = CreatePlayerState(default);
-        invalidState.FollowerInfos = new FollowerInfo[PlayerPacketValidator.MaxFollowersCount + 1];
+        invalidState.FollowerInfos = new FollowerInfo[PlayerLimits.MaxFollowersCount + 1];
         PlayerLocation target = new("map", AreaMode.Normal, "room");
 
         CreateDispatcher().DispatchPacket(sender, default, new PacketPlayerLocationChanged(target, invalidState));

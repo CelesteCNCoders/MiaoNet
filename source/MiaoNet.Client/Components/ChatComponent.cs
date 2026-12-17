@@ -61,6 +61,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
         dummyOverlay = new();
         cmdParser = new(MiaoNetCommand.Commands);
         inputBox = new InputBox(textRenderer, new ChatCompletionProvider(context, cmdParser));
+        inputBox.MaxTextLength = PlayerLimits.MaxChatMessageLength;
         inputBox.EmptyTabPressed += sendTarget.Cycle;
         chatMessageBox = new(textRenderer);
         ChatMessageBoxSetup();

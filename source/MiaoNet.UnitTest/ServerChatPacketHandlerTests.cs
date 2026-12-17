@@ -77,7 +77,35 @@ public sealed class ServerChatPacketHandlerTests
         );
         ServerPlayer sender = ServerTestSession.CreatePlayer(state.Channels[ChannelInfo.MainChannelID], 1);
         state.AddPlayer(sender);
-        Dispatch(handler, sender, default, new PacketSendChatMessage(ServerChatChannel.PublicID, new string('x', 65)));
+        Dispatch(
+            handler,
+            sender,
+            default,
+            new PacketSendChatMessage(ServerChatChannel.PublicID, new string('x', PlayerLimits.MaxChatMessageLength + 1))
+        );
+        Assert.IsFalse(sender.Endpoint.TryQueuePacket(new PacketPing()));
+    }
+
+    [TestMethod]
+    public void OversizedPrivateMessageRequestsDisconnect()
+    {
+        using ServerState state = new();
+        ServerPacketBroadcaster broadcaster = new();
+        ServerChatPacketHandler handler = new(
+            NullLogger<ServerChatPacketHandler>.Instance,
+            state,
+            ServerChatChannel.CreateDefaultChannels(),
+            broadcaster,
+            ServerTestOptions.KickReasons
+        );
+        ServerPlayer sender = ServerTestSession.CreatePlayer(state.Channels[ChannelInfo.MainChannelID], 1);
+        state.AddPlayer(sender);
+        Dispatch(
+            handler,
+            sender,
+            PacketEnvelope.FromRequest(7),
+            new PacketSendPrivateChatMessage(2, new string('x', PlayerLimits.MaxChatMessageLength + 1))
+        );
         Assert.IsFalse(sender.Endpoint.TryQueuePacket(new PacketPing()));
     }
 

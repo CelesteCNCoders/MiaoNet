@@ -11,8 +11,7 @@ namespace Celeste.Mod.MiaoNet;
 /// </summary>
 public sealed partial class MainComponent : MiaoNetComponent
 {
-    private const int MaxFollowersCount = 12;
-    private const float SendFireworksCooldown = 0.5f;
+    private const float SendFireworksCooldown = PlayerLimits.FireworksTokenIntervalMilliseconds / 1000f;
     private float sendFireworksTimer;
 
     private readonly TokenBucket teleportBucket = new(4f, 3);
@@ -242,7 +241,7 @@ public sealed partial class MainComponent : MiaoNetComponent
         FollowerInfoDelta[]? followerDeltas = null;
 
         List<Follower> currentFollowers = sendFollowers ? player.Leader.Followers : [];
-        followerInitials = FetchFollowerInitialsIfNeeded(selfState.FollowerInfos, player.Leader.Entity, currentFollowers, MaxFollowersCount);
+        followerInitials = FetchFollowerInitialsIfNeeded(selfState.FollowerInfos, player.Leader.Entity, currentFollowers, PlayerLimits.MaxFollowersCount);
         if (followerInitials is not null)
         {
             flags |= FFlags.HasFollowerInitials;
@@ -250,7 +249,7 @@ public sealed partial class MainComponent : MiaoNetComponent
         else if (currentFollowers.Count > 0)
         {
             flags |= FFlags.HasFollowerDeltas;
-            followerDeltas = FetchFollowerDeltas(player.Leader.Entity.Position, player.Leader.Followers, MaxFollowersCount);
+            followerDeltas = FetchFollowerDeltas(player.Leader.Entity.Position, player.Leader.Followers, PlayerLimits.MaxFollowersCount);
         }
         SafeGuard.Assert(!(flags.HasFlag(FFlags.HasFollowerInitials) && flags.HasFlag(FFlags.HasFollowerDeltas)));
 
@@ -446,7 +445,7 @@ public sealed partial class MainComponent : MiaoNetComponent
             Dashes = (byte)player.Dashes,
             DeltaTime = Engine.DeltaTime,
             PlayerSpriteMode = player.Sprite.Mode,
-            FollowerInfos = FetchFollowerInitials(player.Leader.Entity, player.Leader.Followers, MaxFollowersCount),
+            FollowerInfos = FetchFollowerInitials(player.Leader.Entity, player.Leader.Followers, PlayerLimits.MaxFollowersCount),
             WindDirection = player.windDirection,
             HoldableInfo = player.Holding is not null ? FetchHoldableInfo(player.Holding, new()) : new(),
             StateFlags = stateFlags

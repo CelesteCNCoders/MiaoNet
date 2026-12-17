@@ -30,7 +30,10 @@ public sealed class ServerPlayer
 
     internal ServerPlayer(ServerChannel channel, int id, PlayerInfo info, LanguageCode languageCode, IPlayerEndpoint endpoint)
     {
-        fireworksTokenBucket = new(500, 500 * 3);
+        fireworksTokenBucket = new(
+            PlayerLimits.FireworksTokenIntervalMilliseconds,
+            PlayerLimits.FireworksBurstCapacity
+        );
         Channel = channel;
         ID = id;
         Info = info;
