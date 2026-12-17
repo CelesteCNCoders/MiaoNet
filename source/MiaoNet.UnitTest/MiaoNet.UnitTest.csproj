@@ -32,6 +32,7 @@
     <Compile Include="..\MiaoNet.ClientShared\Session\*.cs" LinkBase="0-Shared/Session" />
     <Compile Include="..\MiaoNet.ClientShared\Request\*.cs" LinkBase="0-Shared/Request" />
     <Compile Include="..\MiaoNet.ClientShared\BestEffortCleanup.cs" LinkBase="0-Shared" />
+    <Compile Include="..\MiaoNet.ClientShared\Avatar\*.cs" LinkBase="0-Shared/Avatar" />
     <Compile Include="..\MiaoNet.ClientShared\ClientPacketDispatcher.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.ClientShared\SR.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.ClientShared\MiaoServerConnection.cs" LinkBase="0-Shared" />
