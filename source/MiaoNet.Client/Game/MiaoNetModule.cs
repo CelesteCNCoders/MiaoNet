@@ -68,7 +68,7 @@ public sealed class MiaoNetModule : EverestModule
             IL.Monocle.Engine.RenderCore += Engine_RenderCore;
             Everest.Events.Level.OnExit += Level_OnExit;
             Everest.Events.Level.OnLoadLevel += Level_OnLoadLevel;
-            IL.Celeste.Level.Update += Level_Update;
+            On.Monocle.Engine.OnSceneTransition += Engine_OnSceneTransition;
             SpriteIDTracker.Load();
             IL.Celeste.Leader.GainFollower += Leader_GainFollower;
             On.Celeste.Overworld.Begin += Overworld_Begin;
@@ -109,7 +109,7 @@ public sealed class MiaoNetModule : EverestModule
         IL.Monocle.Engine.RenderCore -= Engine_RenderCore;
         Everest.Events.Level.OnExit -= Level_OnExit;
         Everest.Events.Level.OnLoadLevel -= Level_OnLoadLevel;
-        IL.Celeste.Level.Update -= Level_Update;
+        On.Monocle.Engine.OnSceneTransition -= Engine_OnSceneTransition;
         SpriteIDTracker.Unload();
         IL.Celeste.Leader.GainFollower -= Leader_GainFollower;
         On.Celeste.Overworld.Begin -= Overworld_Begin;
@@ -334,25 +334,11 @@ public sealed class MiaoNetModule : EverestModule
         cur.EmitDelegate(static () => Instance.miaoNetContext?.Render());
     }
 
-    private static void Level_Update(ILContext il)
+    private static void Engine_OnSceneTransition(On.Monocle.Engine.orig_OnSceneTransition orig, Engine self, Scene from, Scene to)
     {
-        // TODO will there be a mod that opens debug map else where?
-        ILCursor cur = new(il);
-        cur.GotoNext(MoveType.After,
-            ins => ins.MatchLdarg0(),
-            ins => ins.MatchLdfld<Level>(nameof(Level.Session)),
-            ins => ins.MatchLdfld<Session>(nameof(Session.Area)),
-            ins => ins.MatchLdcI4(1),
-            ins => ins.MatchNewobj<Editor.MapEditor>(),
-            ins => ins.MatchCall<Engine>($"set_{nameof(Engine.Scene)}")
-        );
-        cur.EmitLdarg0();
-        cur.EmitDelegate(
-            static (Level level) => PlayerLocationChanged?.Invoke(
-                new PlayerLocation(level.Session.Area, string.Empty),
-                false
-            )
-        );
+        orig(self, from, to);
+        if (to is Editor.MapEditor mapEditor)
+            PlayerLocationChanged?.Invoke(new PlayerLocation(mapEditor.mapData.Area, string.Empty), false);
     }
 
     private static void Level_OnLoadLevel(Level level, Player.IntroTypes playerIntro, bool isFromLoader)
