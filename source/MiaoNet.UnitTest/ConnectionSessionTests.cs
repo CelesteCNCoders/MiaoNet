@@ -23,7 +23,7 @@ public sealed class ConnectionSessionTests
         => new(
             "127.0.0.1",
             port,
-            new HandshakeData(0, false, [], []),
+            new HandshakeData("Test Client", 0, false, [], []),
             CheckRevocation: false,
             ConnectTimeout: connectTimeout ?? TimeSpan.FromSeconds(5),
             IdleTimeout: idleTimeout ?? TimeSpan.FromSeconds(30)

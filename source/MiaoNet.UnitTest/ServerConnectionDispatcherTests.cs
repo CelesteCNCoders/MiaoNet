@@ -107,7 +107,7 @@ public sealed class ServerConnectionDispatcherTests
     private static HandshakeResult CreateHandshakeResult()
     {
         PlayerInfo player = new(1, "test", string.Empty, string.Empty, Color.White);
-        HandshakeData handshake = new(LanguageCode.English, false, [], []);
+        HandshakeData handshake = new("Test Client", LanguageCode.English, false, [], []);
         HandshakeAckData ack = new(AuthenticationResultType.Success, null, null);
         return new(player, handshake, ack);
     }

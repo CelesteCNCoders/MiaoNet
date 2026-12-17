@@ -46,7 +46,7 @@ public sealed class MockInstance : IAsyncDisposable
     {
         PlayerInfo playerInfo = new(-1, Name, string.Empty, string.Empty, Color.White);
         byte[] authData = RefBinarySerialization.Serialize(playerInfo);
-        HandshakeData handshakeData = new(0, false, authData, []);
+        HandshakeData handshakeData = new("MiaoNet Mock Client", 0, false, authData, []);
 
         ClientConnectionOptions options = new(
             HostName,

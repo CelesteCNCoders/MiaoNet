@@ -67,7 +67,7 @@ partial class MiaoNetContext
         byte[] authenticationData = authenticationCode is not null
             ? Encoding.UTF8.GetBytes(authenticationCode)
             : tokenData!.ToArray();
-        HandshakeData handshakeData = new(language, authenticationCode is not null, authenticationData, []);
+        HandshakeData handshakeData = new("Celeste Mod dev", language, authenticationCode is not null, authenticationData, []);
 #else
         string? name = settings.Name;
         if (string.IsNullOrEmpty(name))
@@ -82,7 +82,7 @@ partial class MiaoNetContext
         }
         var color = settings.Color is null ? Color.White : Calc.HexToColor(settings.Color);
         PlayerInfo playerInfo = new(-1, name, settings.Prefix ?? "", settings.AvatarUrl ?? "", color);
-        HandshakeData handshakeData = new(language, false, RefBinarySerialization.Serialize(playerInfo), []);
+        HandshakeData handshakeData = new("Celeste Mod dev", language, false, RefBinarySerialization.Serialize(playerInfo), []);
 #endif
         ClientConnectionOptions options = new(
             TargetServer,
