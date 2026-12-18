@@ -10,7 +10,8 @@ public sealed class ChatMessageListView
 
 
     private ChatMessageManager chatMessageManager;
-    private readonly IScalelessTextRenderer textRenderer;
+    private readonly ITextRenderer textRenderer;
+    private readonly ChatUIConfig config;
 
     private bool active;
 
@@ -58,28 +59,33 @@ public sealed class ChatMessageListView
     }
 
 
-    public ChatMessageListView(ChatMessageManager chatMessageManager, IScalelessTextRenderer textRenderer)
+    public ChatMessageListView(ChatMessageManager chatMessageManager, ITextRenderer textRenderer, ChatUIConfig config)
     {
         this.chatMessageManager = chatMessageManager;
         this.textRenderer = textRenderer;
+        this.config = config;
     }
 
-    private float ClampScrollValue(float value)
+    private float GetMessageHeight(ChatItem item)
+        => item.GetHeight(textRenderer, config, MessageYPadding);
+
+    private float GetBaseY()
     {
-        // can we avoid recalculating these?
         const float Margin = 16f;
         const float Padding = 8f;
-        const float MessageYPadding = 8f;
+        float lineHeight = textRenderer.LineHeight * config.Scale;
+        float inputBoxTopY = Engine.Height - Margin - lineHeight - Padding * 2f;
+        float tabViewTopY = inputBoxTopY - lineHeight - Padding * 2f;
+        return active ? tabViewTopY : inputBoxTopY;
+    }
 
-        float messageLineHeight = (textRenderer.LineHeight + 2 * MessageYPadding);
-        float totalMessagesHeight = chatLog.Count * messageLineHeight;
+    private float GetViewportHeight()
+        => (active ? ActiveHeight : IdleHeight) * GetBaseY();
 
-        float lineHeight = textRenderer.LineHeight;
-        float baseY = Engine.Height - Margin - lineHeight * 1.5f - Padding;
-        float maxHeightV = (active ? ActiveHeight : IdleHeight) * baseY;
-        maxHeightV = (int)(maxHeightV / messageLineHeight) * messageLineHeight;
-
-        return Math.Clamp(value, 0f, Math.Max(totalMessagesHeight - maxHeightV, 0f));
+    private float GetScrollLimit()
+    {
+        float contentHeight = chatLog.Sum(GetMessageHeight);
+        return Math.Max(contentHeight - GetViewportHeight(), 0f);
     }
 
     public void Activate()
@@ -111,7 +117,7 @@ public sealed class ChatMessageListView
             scrollDelta -= KeyboardScrollSpeed * Engine.RawDeltaTime;
 
         targetScroll += scrollDelta;
-        targetScroll = ClampScrollValue(targetScroll);
+        targetScroll = Math.Clamp(targetScroll, 0f, GetScrollLimit());
         float maxMove = Math.Max(Math.Abs(targetScroll - scroll), 8f) * 8f * Engine.RawDeltaTime;
         scroll = Calc.Approach(scroll, targetScroll, maxMove);
 
@@ -158,67 +164,42 @@ public sealed class ChatMessageListView
         //     return;
 
         const float Margin = 16f;
-        const float Padding = 8f;
 
-        float inputBoxTopY = Engine.Height - Margin - textRenderer.LineHeight - Padding * 2f;
-        float tabViewTopY = inputBoxTopY - textRenderer.LineHeight - Padding * 2f;
-
-        float lineHeight = textRenderer.LineHeight;
-        float messageLineHeight = lineHeight + 2 * MessageYPadding;
-
-        float baseY = active ? tabViewTopY : inputBoxTopY;
+        float scale = config.Scale;
+        float baseY = GetBaseY();
         Vector2 baseLoc = new Vector2(Margin, baseY);
 
-        float curY = baseLoc.Y;
-        int firstVisibleMessageIndex = chatLog.Count - 1;
-
+        float viewportTop = baseLoc.Y;
+        float viewportBottom = baseLoc.Y - GetViewportHeight();
+        float itemBottom = baseLoc.Y;
         if (active)
         {
-            curY += scroll;
-
-            for (int i = chatLog.Count - 1; i >= 0; i--)
+            float remainingScroll = scroll;
+            for (int i = chatLog.Count - 1; i >= 0 && remainingScroll > 0f; i--)
             {
-                if (curY > baseLoc.Y)
-                {
-                    curY -= messageLineHeight;
-                    continue;
-                }
-                firstVisibleMessageIndex = i;
-                break;
+                float height = GetMessageHeight(chatLog[i]);
+                float offset = Math.Min(remainingScroll, height);
+                itemBottom += offset;
+                remainingScroll -= offset;
             }
         }
 
-        if (firstVisibleMessageIndex + 1 < chatLog.Count)
+        for (int i = chatLog.Count - 1; i >= 0; i--)
         {
-            float pCurY = curY + messageLineHeight;
-            float alpha = 1f - (pCurY - baseLoc.Y) / messageLineHeight;
-            DrawSingleMessage(chatLog[firstVisibleMessageIndex + 1], baseLoc.X, pCurY, alpha);
-        }
-
-        float maxHeightV = (active ? ActiveHeight : IdleHeight) * baseY;
-        maxHeightV = (int)(maxHeightV / messageLineHeight) * messageLineHeight;
-        int nextInvisibleMessageIndex = -1;
-        for (int i = firstVisibleMessageIndex; i >= 0; i--)
-        {
-            if (curY < baseLoc.Y - maxHeightV)
+            ChatItem item = chatLog[i];
+            float height = GetMessageHeight(item);
+            float itemTop = itemBottom - height;
+            float visibleHeight = Math.Max(0f, Math.Min(itemBottom, viewportTop) - Math.Max(itemTop, viewportBottom));
+            if (visibleHeight > 0f)
             {
-                nextInvisibleMessageIndex = i;
-                break;
+                float alpha = Math.Clamp(visibleHeight / height, 0f, 1f);
+                DrawSingleMessage(item, baseLoc.X, itemBottom, alpha, scale);
             }
-
-            if (!DrawSingleMessage(chatLog[i], baseLoc.X, curY, 1f))
-                break;
-
-            curY -= messageLineHeight;
-        }
-        if (nextInvisibleMessageIndex > 0)
-        {
-            float alpha = 1f - (baseLoc.Y - maxHeightV - curY) / messageLineHeight;
-            DrawSingleMessage(chatLog[nextInvisibleMessageIndex], baseLoc.X, curY, alpha);
+            itemBottom = itemTop;
         }
     }
 
-    private bool DrawSingleMessage(ChatItem chatItem, float x, float curY, float alpha)
+    private bool DrawSingleMessage(ChatItem chatItem, float x, float curY, float alpha, float scale)
     {
         var state = getOrInitViewState(chatItem);
         float fade = state.FadeOut;
@@ -227,7 +208,7 @@ public sealed class ChatMessageListView
         else if (fade == 0f)
             return false;
         fade *= alpha;
-        chatItem.render(x, curY, fade, BackgroundOpacity, TextOpacity, MessageYPadding, textRenderer,
+        chatItem.render(x, curY, fade, BackgroundOpacity, TextOpacity, MessageYPadding, textRenderer, config,
             FancyFoldCounter, counterAnimClock,
             1f - state.CounterPopTimer / FoldCounter.PopDuration);
         return true;

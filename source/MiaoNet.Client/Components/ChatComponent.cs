@@ -44,7 +44,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
 
     private readonly ChatMessageFactory chatMessageFactory;
 
-    private readonly ScalelessChatTextRenderer textRenderer;
+    private readonly ChatUIConfig chatUIConfig = new();
 
     private string lastInput = string.Empty;
     private readonly List<string> inputHistory;
@@ -57,14 +57,13 @@ public sealed partial class ChatComponent : MiaoNetComponent
         : base(context)
     {
         inputHistory = new();
-        float scale = MiaoNetModule.Settings.ChatUIScaleValue;
-        textRenderer = new ScalelessChatTextRenderer(scale, MiaoNetFont.ENZhsLineHeight * scale);
+        var textRenderer = new ChatTextRenderer();
         dummyOverlay = new();
         cmdParser = new(MiaoNetCommand.Commands);
         chatMessageFactory = new(context);
-        inputBox = new InputBox(textRenderer, new ChatCompletionProvider(context, cmdParser));
+        inputBox = new InputBox(textRenderer, new ChatCompletionProvider(context, cmdParser), chatUIConfig);
         inputBox.EmptyTabPressed += sendTarget.Cycle;
-        chatMessageBox = new(textRenderer);
+        chatMessageBox = new(textRenderer, chatUIConfig);
         ChatMessageBoxSetup();
 
         context.ClientInitialized += Context_ClientInitialized;
@@ -97,9 +96,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
         chatMessageBox.ChatMessageListView.ActiveHeight = settings.ActiveChatHeightValue;
         chatMessageBox.FoldWindowSeconds = settings.FoldWindowSeconds;
         chatMessageBox.ChatMessageListView.FancyFoldCounter = settings.FancyFoldCounter;
-        float scale = settings.ChatUIScaleValue;
-        textRenderer.Scale = scale;
-        textRenderer.LineHeight = MiaoNetFont.ENZhsLineHeight * scale;
+        chatUIConfig.Scale = settings.ChatUIScaleValue;
     }
 
     private void Context_PlayerJoined(OnlinePlayer player)
