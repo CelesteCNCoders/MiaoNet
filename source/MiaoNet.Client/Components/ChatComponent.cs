@@ -67,25 +67,6 @@ public sealed partial class ChatComponent : MiaoNetComponent
         context.PlayerJoined += Context_PlayerJoined;
         context.PlayerLeft += Context_PlayerLeft;
         context.SelfChannelMoveFailed += Context_SelfChannelMoveFailed;
-
-        var settings = MiaoNetModule.Settings;
-        MiaoNetModule.Settings.SettingsChanged += Settings_SettingsChanged;
-        Settings_SettingsChanged(settings, SettingsCategory.VisualsUI);
-    }
-
-    private void Settings_SettingsChanged(MiaoNetModuleSettings settings, SettingsCategory category)
-    {
-        if (category is not SettingsCategory.VisualsUI)
-            return;
-        chatMessageBox.ChatMessageListView.MessageYPadding = settings.ChatMessagePadding;
-        chatMessageBox.ChatMessageListView.BackgroundOpacity = settings.ChatBackgroundOpacityValue;
-        chatMessageBox.ChatMessageListView.TextOpacity = settings.ChatTextOpacityValue;
-        chatMessageBox.ChatMessageListView.ShowDuration = settings.ChatDisplayDuration;
-        chatMessageBox.ChatMessageListView.NewMessagesShowing = settings.NewMessagesShowing;
-        chatMessageBox.ChatMessageListView.IdleHeight = settings.IdleChatHeightValue;
-        chatMessageBox.ChatMessageListView.ActiveHeight = settings.ActiveChatHeightValue;
-        chatMessageBox.FoldWindowSeconds = settings.FoldWindowSeconds;
-        chatMessageBox.ChatMessageListView.FancyFoldCounter = settings.FancyFoldCounter;
     }
 
     private void Context_PlayerJoined(OnlinePlayer player)
@@ -117,8 +98,8 @@ public sealed partial class ChatComponent : MiaoNetComponent
 
     private void Context_ChatMessageReceived(OnlinePlayer? player, PacketChatMessage packet)
     {
-        var chatDisabled = MiaoNetModule.Settings.LiveMode;
-        if (chatDisabled && packet.Type is not ChatMessageType.Server and not ChatMessageType.ServerChat)
+        var settings = MiaoNetModule.Settings;
+        if (settings.LiveMode && packet.Type is not ChatMessageType.Server and not ChatMessageType.ServerChat)
             return;
 
         ReceivedChatMessage received = chatMessageFactory.CreateReceived(player, packet);
@@ -128,7 +109,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
 
             string? foldKey = null;
             ChatText? foldedText = null;
-            if (MiaoNetModule.Settings.MessageFolding)
+            if (settings.MessageFolding)
                 (foldKey, foldedText) = chatMessageFactory.CreateFoldInfo(player, packet, received.Content);
 
             chatMessageBox.AddChatMessage(packet.DateTime, received.Text, channelID, foldKey, foldedText);

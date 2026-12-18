@@ -14,12 +14,6 @@ internal sealed class ChatMessageBox
 
     public int? ActiveChannelId => chatMessageManager.ActiveChannelId;
 
-    public double FoldWindowSeconds
-    {
-        get => chatMessageManager.FoldWindowSeconds;
-        set => chatMessageManager.FoldWindowSeconds = value;
-    }
-
     public ChatMessageBox()
     {
         chatMessageManager = new();
@@ -62,21 +56,20 @@ internal sealed class ChatMessageBox
 
     public void Activate()
     {
-        ChatMessageListView.Activate();
         active = true;
     }
 
     public void Deactivate()
     {
-        ChatMessageListView.Deactivate();
+        ChatMessageListView.ResetScroll();
         active = false;
     }
 
-    public void Update() => ChatMessageListView.Update();
+    public void Update() => ChatMessageListView.Update(active);
 
     public void Render(float scale)
     {
-        ChatMessageListView.Render(scale);
+        ChatMessageListView.Render(active, scale);
         if (active)
             ChatTabListView.Render(scale);
     }

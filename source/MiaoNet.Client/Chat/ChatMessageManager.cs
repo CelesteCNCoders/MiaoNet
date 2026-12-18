@@ -62,9 +62,6 @@ internal sealed class ChatMessageManager
 
     public List<ChatItem> ActiveChatLog => activeTabIndex < 0 ? GetGlobalView() : GetActiveChannelView();
 
-    // messages sharing a fold key within this window (compared on message timestamps) fold together
-    public double FoldWindowSeconds { get; set; } = 10f;
-
     public void AddChannel(int id, string title, bool enabledInGlobal = true)
     {
         if (channelsById.ContainsKey(id))
@@ -120,7 +117,7 @@ internal sealed class ChatMessageManager
         }
 
         if (foldEntries.TryGetValue(foldKey, out var entry)
-            && (dateTime - entry.LastTime).TotalSeconds <= FoldWindowSeconds)
+            && (dateTime - entry.LastTime).TotalSeconds <= MiaoNetModule.Settings.FoldWindowSeconds)
         {
             RemoveEntry(entry.Item);
             var folded = new ChatItem(entry.FirstTime, foldedText)
@@ -219,7 +216,7 @@ internal sealed class ChatMessageManager
             return;
 
         lastPruneTime = now;
-        DateTime cutoff = now.AddSeconds(-Math.Max(FoldWindowSeconds * 6, 120));
+        DateTime cutoff = now.AddSeconds(-Math.Max(MiaoNetModule.Settings.FoldWindowSeconds * 6, 120));
         foreach (var pair in foldEntries.Where(p => p.Value.LastTime < cutoff).ToList())
             foldEntries.Remove(pair.Key);
     }
