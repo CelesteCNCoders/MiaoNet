@@ -5,6 +5,10 @@ namespace Celeste.Mod.MiaoNet;
 [Tracked]
 public sealed class GhostFollower : MiaoNetGhostEntity
 {
+    // Offset relative to the player in the last applied complete frame.
+    // Interpolated frames update only Position so each sample starts from the same offset.
+    internal Vector2 FrameOffset { get; set; }
+
     private readonly bool spriteFallbacked;
     private readonly Sprite sprite;
     private readonly BloomPoint? bloomPoint;
@@ -13,6 +17,7 @@ public sealed class GhostFollower : MiaoNetGhostEntity
     public GhostFollower(MiaoNetGhost ghost, Vector2 offset, FollowerType type, string spriteID)
         : base(ghost.Position + offset)
     {
+        FrameOffset = offset;
         Tag |= ghost.Tag;
         Depth = Depths.Player + 1;
 

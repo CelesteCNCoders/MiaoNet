@@ -1,3 +1,6 @@
+// Extend dash freeze frames while testing their remote presentation.
+// #define FREEZE_FRAME_TEST
+
 using System.Diagnostics;
 using FMOD.Studio;
 using MiaoNet.Shared;
@@ -66,6 +69,10 @@ public sealed class MiaoNetModule : EverestModule
             Everest.Events.Level.OnCreatePauseMenuButtons += Level_OnCreatePauseMenuButtons;
             IL.Monocle.Engine.Update += Engine_Update;
             IL.Monocle.Engine.RenderCore += Engine_RenderCore;
+#if FREEZE_FRAME_TEST
+            IL.Celeste.Player.DashBegin += Player_DashBegin;
+            IL.Celeste.Player.RedDashBegin += Player_RedDashBegin;
+#endif
             Everest.Events.Level.OnExit += Level_OnExit;
             Everest.Events.Level.OnLoadLevel += Level_OnLoadLevel;
             IL.Celeste.Level.Update += Level_Update;
@@ -94,7 +101,9 @@ public sealed class MiaoNetModule : EverestModule
 #if DEBUG
         Engine.Instance.IsMouseVisible = true;
         if (GFX.Loaded && Engine.Scene is Level or AssetReloadHelper)
-            Task.Delay(500).ContinueWith(_ => MiaoNetContext.Connect());
+        {
+            Celeste.Instance.Components.Add(new DelayedConnectComponent(Celeste.Instance, TimeSpan.FromMilliseconds(500)));
+        }
 #endif
     }
 
@@ -105,6 +114,10 @@ public sealed class MiaoNetModule : EverestModule
         Everest.Events.Level.OnCreatePauseMenuButtons -= Level_OnCreatePauseMenuButtons;
         IL.Monocle.Engine.Update -= Engine_Update;
         IL.Monocle.Engine.RenderCore -= Engine_RenderCore;
+#if FREEZE_FRAME_TEST
+        IL.Celeste.Player.DashBegin -= Player_DashBegin;
+        IL.Celeste.Player.RedDashBegin -= Player_RedDashBegin;
+#endif
         Everest.Events.Level.OnExit -= Level_OnExit;
         Everest.Events.Level.OnLoadLevel -= Level_OnLoadLevel;
         IL.Celeste.Level.Update -= Level_Update;
@@ -332,6 +345,25 @@ public sealed class MiaoNetModule : EverestModule
         cur.EmitDelegate(static () => Instance.miaoNetContext?.Render());
     }
 
+#if FREEZE_FRAME_TEST
+    private static void Player_DashBegin(ILContext il)
+    {
+        ScalePlayerDashFreeze(il);
+    }
+
+    private static void Player_RedDashBegin(ILContext il)
+    {
+        ScalePlayerDashFreeze(il);
+    }
+
+    private static void ScalePlayerDashFreeze(ILContext il)
+    {
+        ILCursor cur = new(il);
+        cur.GotoNext(MoveType.Before, ins => ins.MatchCall("Celeste.Celeste", "Freeze"));
+        cur.EmitDelegate(static (float duration) => duration * 10f);
+    }
+#endif
+
     private static void Level_Update(ILContext il)
     {
         // TODO will there be a mod that opens debug map else where?
@@ -347,7 +379,7 @@ public sealed class MiaoNetModule : EverestModule
         cur.EmitLdarg0();
         cur.EmitDelegate(
             static (Level level) => PlayerLocationChanged?.Invoke(
-                new PlayerLocation(level.Session.Area.SID, level.Session.Area.Mode, string.Empty),
+                new PlayerLocation(level.Session.Area, string.Empty),
                 false
             )
         );
@@ -392,9 +424,7 @@ public sealed class MiaoNetModule : EverestModule
             }
             if (Settings.ConnectOnGameStart)
             {
-                Entity entity = new();
-                Alarm.Set(entity, 4f, () => { Instance.MiaoNetContext.Connect(); entity.RemoveSelf(); });
-                self.Add(entity);
+                Celeste.Instance.Components.Add(new DelayedConnectComponent(Celeste.Instance, TimeSpan.FromSeconds(4)));
             }
         }
     }
