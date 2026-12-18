@@ -116,6 +116,7 @@ partial class MiaoNetContext
             new("clear frame queues", frameBuffer.Clear),
         ];
         cleanupSteps.AddRange(componentHost.DisconnectSteps());
+        cleanupSteps.Add(new("unregister avatar emojis", AvatarLoader.Unload));
 
         List<CleanupFailure> failures = [.. BestEffortCleanup.Run(cleanupSteps, [])];
 

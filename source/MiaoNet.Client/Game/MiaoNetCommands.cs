@@ -37,5 +37,12 @@ public static class MiaoNetCommands
         var ctx = MiaoNetModule.Instance.MiaoNetContext;
         ctx.StatusComponent.ShowStatusMessage(text, spin);
     }
+
+    [Command("mn_emojis", "Log the emoji registry status.")]
+    public static void LogEmojiStatus()
+    {
+        foreach (string line in MiaoNetEmojiRegistry.GetStatusLines())
+            Engine.Commands.Log(line);
+    }
 #endif
 }
