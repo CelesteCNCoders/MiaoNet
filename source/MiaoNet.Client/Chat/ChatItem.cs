@@ -59,8 +59,7 @@ public class ChatItem
                 counterScale = FoldCounter.GetScale(RepeatCount)
                     + FoldCounter.GetPopScale(Ease.ElasticOut(Math.Clamp(counterPopProgress, 0f, 1f)));
                 counterShakeAmplitude = FoldCounter.GetShakeAmplitude(RepeatCount) * textRenderer.Scale;
-                RgbColor rgb = FoldCounter.GetColor(RepeatCount, counterAnimClock);
-                counterColor = new Color(rgb.R, rgb.G, rgb.B);
+                counterColor = FoldCounter.GetColor(RepeatCount, counterAnimClock);
             }
             // measure with pop scale and max shake so the box always covers the counter
             lineWidth += counterGapWidth + textRenderer.Measure(counterText).X * counterScale + counterShakeAmplitude;

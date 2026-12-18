@@ -1,8 +1,7 @@
 namespace Celeste.Mod.MiaoNet;
 
 // Animation math of the repeat counter shown on folded messages.
-// Free of game types so it can be unit tested; callers turn RgbColor into their own color type.
-public static class FoldCounter
+internal static class FoldCounter
 {
     public const float PopDuration = 0.5f;
     public const float MaxScale = 2.2f;
@@ -24,12 +23,12 @@ public static class FoldCounter
     public static float GetShakeAmplitude(int count)
         => count < 3 ? 0f : Math.Min(0.5f * (count - 2), MaxShakeAmplitude);
 
-    public static RgbColor GetColor(int count, float animClock)
+    public static Color GetColor(int count, float animClock)
     {
         if (count <= MaxRedCount)
         {
             float redness = Math.Clamp((count - 2) / (float)(MaxRedCount - 2), 0f, 1f);
-            return new RgbColor(1f, 1f - redness, 1f - redness);
+            return new Color(1f, 1f - redness, 1f - redness);
         }
 
         float hue = animClock / RainbowCyclePeriod % 1f;
@@ -39,7 +38,7 @@ public static class FoldCounter
     }
 
     // hue in [0, 1] wraps around, saturation and value in [0, 1]
-    public static RgbColor HsvToRgb(float hue, float saturation, float value)
+    private static Color HsvToRgb(float hue, float saturation, float value)
     {
         hue -= MathF.Floor(hue);
         float chroma = value * saturation;
@@ -48,14 +47,12 @@ public static class FoldCounter
 
         return MathF.Floor(hue * 6f) switch
         {
-            0 => new RgbColor(chroma + min, second + min, min),
-            1 => new RgbColor(second + min, chroma + min, min),
-            2 => new RgbColor(min, chroma + min, second + min),
-            3 => new RgbColor(min, second + min, chroma + min),
-            4 => new RgbColor(second + min, min, chroma + min),
-            _ => new RgbColor(chroma + min, min, second + min),
+            0 => new Color(chroma + min, second + min, min),
+            1 => new Color(second + min, chroma + min, min),
+            2 => new Color(min, chroma + min, second + min),
+            3 => new Color(min, second + min, chroma + min),
+            4 => new Color(second + min, min, chroma + min),
+            _ => new Color(chroma + min, min, second + min),
         };
     }
 }
-
-public readonly record struct RgbColor(float R, float G, float B);
