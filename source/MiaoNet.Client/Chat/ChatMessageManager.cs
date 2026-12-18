@@ -1,20 +1,6 @@
+using MiaoNet.Shared;
+
 namespace Celeste.Mod.MiaoNet;
-
-internal sealed class ChatChannelTab
-{
-    public int Id { get; }
-
-    public string Title { get; }
-
-    public bool EnabledInGlobal { get; internal set; }
-
-    public ChatChannelTab(int id, string title, bool enabledInGlobal = true)
-    {
-        Id = id;
-        Title = title;
-        EnabledInGlobal = enabledInGlobal;
-    }
-}
 
 internal sealed class ChatMessageManager
 {
@@ -37,8 +23,8 @@ internal sealed class ChatMessageManager
 
     private int activeTabIndex = -1;
     private readonly List<ChatLogEntry> entries = new();
-    private readonly List<ChatChannelTab> channels = new();
-    private readonly Dictionary<int, ChatChannelTab> channelsById = new();
+    private readonly List<ChatChannelInfo> channels = new();
+    private readonly Dictionary<int, bool> globalFilters = new();
     private readonly Dictionary<string, FoldEntry> foldEntries = new();
 
     private int revision;
@@ -52,9 +38,9 @@ internal sealed class ChatMessageManager
 
     public int ActiveTabIndex => activeTabIndex;
 
-    public int? ActiveChannelId => activeTabIndex < 0 ? null : channels[activeTabIndex].Id;
+    public int? ActiveChannelId => activeTabIndex < 0 ? null : channels[activeTabIndex].ID;
 
-    public IReadOnlyList<ChatChannelTab> Channels => channels;
+    public IReadOnlyList<ChatChannelInfo> Channels => channels;
 
     public List<ChatItem> AllChatLog => GetAllView();
 
@@ -62,26 +48,24 @@ internal sealed class ChatMessageManager
 
     public List<ChatItem> ActiveChatLog => activeTabIndex < 0 ? GetGlobalView() : GetActiveChannelView();
 
-    public void AddChannel(int id, string title, bool enabledInGlobal = true)
+    public void AddChannel(ChatChannelInfo channel, bool enabledInGlobal)
     {
-        if (channelsById.ContainsKey(id))
+        if (!globalFilters.TryAdd(channel.ID, enabledInGlobal))
             return;
 
-        var tab = new ChatChannelTab(id, title, enabledInGlobal);
-        channels.Add(tab);
-        channelsById[id] = tab;
+        channels.Add(channel);
         revision++;
     }
 
+    public bool IsChannelEnabledInGlobal(int channelId)
+        => globalFilters.GetValueOrDefault(channelId, true);
+
     public void SetChannelEnabledInGlobal(int channelId, bool enabled)
     {
-        if (!channelsById.TryGetValue(channelId, out var channel))
+        if (!globalFilters.TryGetValue(channelId, out bool current) || current == enabled)
             return;
 
-        if (channel.EnabledInGlobal == enabled)
-            return;
-
-        channel.EnabledInGlobal = enabled;
+        globalFilters[channelId] = enabled;
         revision++;
     }
 
@@ -177,9 +161,7 @@ internal sealed class ChatMessageManager
             globalViewCache.Clear();
             foreach (var entry in entries)
             {
-                if (entry.ChannelId is null
-                    || !channelsById.TryGetValue(entry.ChannelId.Value, out var channel)
-                    || channel.EnabledInGlobal)
+                if (entry.ChannelId is null || IsChannelEnabledInGlobal(entry.ChannelId.Value))
                 {
                     globalViewCache.Add(entry.Item);
                 }
@@ -194,7 +176,7 @@ internal sealed class ChatMessageManager
         if (activeViewRevision != revision || activeViewCachedTabIndex != activeTabIndex)
         {
             activeViewCache.Clear();
-            int targetChannelId = channels[activeTabIndex].Id;
+            int targetChannelId = channels[activeTabIndex].ID;
             foreach (var entry in entries)
             {
                 if (entry.ChannelId is null || entry.ChannelId.Value == targetChannelId)
@@ -229,7 +211,7 @@ internal sealed class ChatMessageManager
     {
         CleanHistory();
         channels.Clear();
-        channelsById.Clear();
+        globalFilters.Clear();
         activeTabIndex = -1;
     }
 

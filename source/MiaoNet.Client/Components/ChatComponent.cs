@@ -346,13 +346,10 @@ public sealed partial class ChatComponent : MiaoNetComponent
                 return;
             }
 
-            var tab = messages.Channels[index];
-            if (context.ClientState is { } state && state.TryGetChatChannel(tab.Id, out var channel))
-            {
-                bool enabled = !tab.EnabledInGlobal;
-                SetChannelEnabledInGlobal(channel, enabled);
-                Audio.Play(enabled ? SFX.ui_main_button_toggle_on : SFX.ui_main_button_toggle_off);
-            }
+            var channel = messages.Channels[index];
+            bool enabled = !messages.IsChannelEnabledInGlobal(channel.ID);
+            SetChannelEnabledInGlobal(channel, enabled);
+            Audio.Play(enabled ? SFX.ui_main_button_toggle_on : SFX.ui_main_button_toggle_off);
         }
     }
 
@@ -370,7 +367,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
         foreach (var channel in state.ChatChannels)
         {
             bool enabled = filters.GetValueOrDefault(channel.Key, true);
-            messages.AddChannel(channel.ID, channel.DisplayName, enabled);
+            messages.AddChannel(channel, enabled);
         }
         sendTarget.SetChannels(state.ChatChannels);
     }

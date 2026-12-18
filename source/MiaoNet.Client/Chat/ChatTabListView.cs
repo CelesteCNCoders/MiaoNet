@@ -27,8 +27,8 @@ internal sealed class ChatTabListView(ChatMessageManager messages)
         for (int i = -1; i < channels.Count; i++)
         {
             bool isChannelTab = i >= 0;
-            string title = isChannelTab ? channels[i].Title : InitialTabTitle;
-            bool enabledInGlobal = !isChannelTab || channels[i].EnabledInGlobal;
+            string title = isChannelTab ? channels[i].DisplayName : InitialTabTitle;
+            bool enabledInGlobal = !isChannelTab || messages.IsChannelEnabledInGlobal(channels[i].ID);
 
             float textWidth = MiaoNetFont.Measure(title).X * scale;
             float checkboxArea = isChannelTab ? checkboxSize + checkboxGap : 0f;
