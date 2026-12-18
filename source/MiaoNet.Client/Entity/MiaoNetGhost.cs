@@ -23,7 +23,14 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
                     return;
 
                 if (ghost.inFreezeFrames)
+                {
+                    if (ghost.needsFreezeFrameHairSync && !ghost.inFreezeFramesUpdatePending)
+                    {
+                        AfterUpdate();
+                        ghost.needsFreezeFrameHairSync = false;
+                    }
                     return;
+                }
 
                 if (ghost.OnlinePlayer.IsPaused)
                 {
@@ -60,6 +67,7 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
     private int lastDashedDashes;
     private bool dashing;
     private float lastDashDirection;
+    private bool needsFreezeFrameHairSync;
     private Vector2 pendingDashBurstPosition;
     private bool pendingDashBurst;
     private float flashTimer;
@@ -215,12 +223,13 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
         {
             if (!inFreezeFramesUpdatePending)
                 return;
-
-            inFreezeFramesUpdatePending = false;
         }
 
         if (OnlinePlayer.IsPaused)
             return;
+
+        if (inFreezeFrames)
+            inFreezeFramesUpdatePending = false;
 
         base.Update();
 
@@ -658,9 +667,15 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
     public void UpdateInFreezeFrames(bool inFreezeFrames)
     {
         if (inFreezeFrames && !this.inFreezeFrames)
+        {
             inFreezeFramesUpdatePending = true;
+            needsFreezeFrameHairSync = true;
+        }
         else if (!inFreezeFrames)
+        {
             inFreezeFramesUpdatePending = false;
+            needsFreezeFrameHairSync = false;
+        }
 
         this.inFreezeFrames = inFreezeFrames;
     }
