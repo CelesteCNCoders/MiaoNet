@@ -15,13 +15,11 @@ public abstract class MiaoNetComponent
     {
         get
         {
-            SafeGuard.Assert(HasState);
-            return context.ClientState!;
+            var state = context.ClientState;
+            SafeGuard.Assert(state is not null);
+            return state!;
         }
     }
-
-    protected PooledStringManager PooledStringManager
-        => context.PooledStringManager!;
 
     protected bool HasState => context.ClientState is not null;
 
