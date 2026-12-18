@@ -410,7 +410,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
     public override void OnDisconnected()
     {
         if (active)
-            Deactivate();
+            Deactivate(releaseFocus: false);
         ChatMessageBoxSetup();
         inputHistory.Clear();
         historyIndex = 0;
@@ -444,7 +444,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
         context.HasComponentFocus = true;
     }
 
-    private void Deactivate()
+    private void Deactivate(bool releaseFocus = true)
     {
         active = false;
         sendTarget.ClearTemporaryTarget();
@@ -460,7 +460,8 @@ public sealed partial class ChatComponent : MiaoNetComponent
             level.CompletelyRemove(dummyOverlay);
             level.AllowHudHide = previousAllowHudHide;
         }
-        context.HasComponentFocus = false;
+        if (releaseFocus)
+            context.HasComponentFocus = false;
     }
 
     private ChatChannelInfo? GetSendTargetIndicator()
