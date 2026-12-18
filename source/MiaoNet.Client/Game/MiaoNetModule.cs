@@ -1,3 +1,6 @@
+// Extend dash freeze frames while testing their remote presentation.
+// #define FREEZE_FRAME_TEST
+
 using System.Diagnostics;
 using FMOD.Studio;
 using MiaoNet.Shared;
@@ -65,7 +68,12 @@ public sealed class MiaoNetModule : EverestModule
         {
             Everest.Events.Level.OnCreatePauseMenuButtons += Level_OnCreatePauseMenuButtons;
             IL.Monocle.Engine.Update += Engine_Update;
+            On.Monocle.Engine.Update += Engine_UpdateAfter;
             IL.Monocle.Engine.RenderCore += Engine_RenderCore;
+#if FREEZE_FRAME_TEST
+            IL.Celeste.Player.DashBegin += Player_DashBegin;
+            IL.Celeste.Player.RedDashBegin += Player_RedDashBegin;
+#endif
             Everest.Events.Level.OnExit += Level_OnExit;
             Everest.Events.Level.OnLoadLevel += Level_OnLoadLevel;
             IL.Celeste.Level.Update += Level_Update;
@@ -78,7 +86,6 @@ public sealed class MiaoNetModule : EverestModule
             On.Celeste.PlayerCollider.Check += PlayerCollider_Check;
             On.Celeste.Player.TransitionTo += Player_TransitionTo;
             IL.Celeste.LanguageSelectUI.SetNextLanguage += LanguageSelectUI_SetNextLanguage;
-            Everest.Events.Level.OnAfterUpdate += Level_OnAfterUpdate;
         }
         using (new DetourConfigContext(RootBeforeAllConfig).Use())
         {
@@ -94,7 +101,9 @@ public sealed class MiaoNetModule : EverestModule
 #if DEBUG
         Engine.Instance.IsMouseVisible = true;
         if (GFX.Loaded && Engine.Scene is Level or AssetReloadHelper)
-            Task.Delay(500).ContinueWith(_ => MiaoNetContext.Connect());
+        {
+            Celeste.Instance.Components.Add(new DelayedConnectComponent(Celeste.Instance, TimeSpan.FromMilliseconds(500)));
+        }
 #endif
     }
 
@@ -104,7 +113,12 @@ public sealed class MiaoNetModule : EverestModule
         ClientRC.Stop();
         Everest.Events.Level.OnCreatePauseMenuButtons -= Level_OnCreatePauseMenuButtons;
         IL.Monocle.Engine.Update -= Engine_Update;
+        On.Monocle.Engine.Update -= Engine_UpdateAfter;
         IL.Monocle.Engine.RenderCore -= Engine_RenderCore;
+#if FREEZE_FRAME_TEST
+        IL.Celeste.Player.DashBegin -= Player_DashBegin;
+        IL.Celeste.Player.RedDashBegin -= Player_RedDashBegin;
+#endif
         Everest.Events.Level.OnExit -= Level_OnExit;
         Everest.Events.Level.OnLoadLevel -= Level_OnLoadLevel;
         IL.Celeste.Level.Update -= Level_Update;
@@ -118,7 +132,6 @@ public sealed class MiaoNetModule : EverestModule
         On.Celeste.PlayerCollider.Check -= PlayerCollider_Check;
         On.Celeste.Player.TransitionTo -= Player_TransitionTo;
         IL.Celeste.LanguageSelectUI.SetNextLanguage -= LanguageSelectUI_SetNextLanguage;
-        Everest.Events.Level.OnAfterUpdate -= Level_OnAfterUpdate;
 
         On.Celeste.PlayerSprite.ctor -= PlayerSprite_ctor;
 
@@ -206,10 +219,22 @@ public sealed class MiaoNetModule : EverestModule
         });
     }
 
-    private static void Level_OnAfterUpdate(Level level)
+    private static void UpdateGhostHairs(Scene? scene)
     {
+        if (scene is not Level level)
+            return;
+
         foreach (MiaoNetGhost.GhostHair hair in level.Tracker.GetComponents<MiaoNetGhost.GhostHair>().Cast<MiaoNetGhost.GhostHair>())
             hair.AltAfterUpdate();
+    }
+
+    private static void UpdateMiaoNetEntities(Scene? scene)
+    {
+        if (scene is null)
+            return;
+
+        foreach (MiaoNetEntity entity in scene.Tracker.GetEntities<MiaoNetEntity>().Cast<MiaoNetEntity>())
+            entity.Update();
     }
 
     // do not dispose schinese textures
@@ -303,17 +328,17 @@ public sealed class MiaoNetModule : EverestModule
         // update components
         cur.GotoNext(MoveType.After, ins => ins.MatchCall("Monocle.MInput", "Update"));
         cur.EmitDelegate(static () => Instance.miaoNetContext?.Update());
+        cur.EmitDelegate(static () =>
+        {
+            // DashAssistFreeze skips Scene.Update, so update MiaoNetEntity manually
+            if (Engine.DashAssistFreeze)
+                UpdateMiaoNetEntities(Engine.Scene);
+        });
 
         // update entities even in freeze frames
         cur.GotoNext(MoveType.After, ins => ins.MatchStsfld<Engine>("FreezeTimer"));
         cur.EmitLdarg0();
-        cur.EmitDelegate(static (Engine engine) =>
-        {
-            if (engine.scene is null)
-                return;
-            foreach (var entity in engine.scene.Tracker.GetEntities<MiaoNetEntity>())
-                entity.Update();
-        });
+        cur.EmitDelegate(static (Engine engine) => UpdateMiaoNetEntities(engine.scene));
 
         cur.GotoNext(MoveType.After, ins => ins.MatchCall<Game>("Update"));
         cur.EmitDelegate(static () =>
@@ -324,6 +349,12 @@ public sealed class MiaoNetModule : EverestModule
         });
     }
 
+    private static void Engine_UpdateAfter(On.Monocle.Engine.orig_Update orig, Engine self, GameTime gameTime)
+    {
+        orig(self, gameTime);
+        UpdateGhostHairs(Engine.Scene);
+    }
+
     private static void Engine_RenderCore(ILContext il)
     {
         ILCursor cur = new(il);
@@ -331,6 +362,25 @@ public sealed class MiaoNetModule : EverestModule
         cur.GotoNext(ins => ins.MatchRet());
         cur.EmitDelegate(static () => Instance.miaoNetContext?.Render());
     }
+
+#if FREEZE_FRAME_TEST
+    private static void Player_DashBegin(ILContext il)
+    {
+        ScalePlayerDashFreeze(il);
+    }
+
+    private static void Player_RedDashBegin(ILContext il)
+    {
+        ScalePlayerDashFreeze(il);
+    }
+
+    private static void ScalePlayerDashFreeze(ILContext il)
+    {
+        ILCursor cur = new(il);
+        cur.GotoNext(MoveType.Before, ins => ins.MatchCall("Celeste.Celeste", "Freeze"));
+        cur.EmitDelegate(static (float duration) => duration * 10f);
+    }
+#endif
 
     private static void Level_Update(ILContext il)
     {
@@ -347,7 +397,7 @@ public sealed class MiaoNetModule : EverestModule
         cur.EmitLdarg0();
         cur.EmitDelegate(
             static (Level level) => PlayerLocationChanged?.Invoke(
-                new PlayerLocation(level.Session.Area.SID, level.Session.Area.Mode, string.Empty),
+                new PlayerLocation(level.Session.Area, string.Empty),
                 false
             )
         );
@@ -392,9 +442,7 @@ public sealed class MiaoNetModule : EverestModule
             }
             if (Settings.ConnectOnGameStart)
             {
-                Entity entity = new();
-                Alarm.Set(entity, 4f, () => { Instance.MiaoNetContext.Connect(); entity.RemoveSelf(); });
-                self.Add(entity);
+                Celeste.Instance.Components.Add(new DelayedConnectComponent(Celeste.Instance, TimeSpan.FromSeconds(4)));
             }
         }
     }

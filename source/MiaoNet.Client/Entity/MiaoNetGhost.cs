@@ -22,6 +22,16 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
                 if (ghost.dead)
                     return;
 
+                if (ghost.inFreezeFrames)
+                {
+                    if (ghost.needsFreezeFrameHairSync && !ghost.inFreezeFramesUpdatePending)
+                    {
+                        AfterUpdate();
+                        ghost.needsFreezeFrameHairSync = false;
+                    }
+                    return;
+                }
+
                 if (ghost.OnlinePlayer.IsPaused)
                 {
                     bool simulateMotion = SimulateMotion;
@@ -57,10 +67,15 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
     private int lastDashedDashes;
     private bool dashing;
     private float lastDashDirection;
+    private bool needsFreezeFrameHairSync;
+    private Vector2 pendingDashBurstPosition;
+    private bool pendingDashBurst;
     private float flashTimer;
     private bool respawning;
     private float deadEase;
     private bool dead;
+    private bool inFreezeFrames;
+    private bool inFreezeFramesUpdatePending;
     private bool starFlying;
     private bool ducking;
     private bool tired;
@@ -204,9 +219,17 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
                 Scene.Add(e);
         }
 
+        if (inFreezeFrames)
+        {
+            if (!inFreezeFramesUpdatePending)
+                return;
+        }
 
         if (OnlinePlayer.IsPaused)
             return;
+
+        if (inFreezeFrames)
+            inFreezeFramesUpdatePending = false;
 
         base.Update();
 
@@ -395,6 +418,13 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
     {
         Level level = SceneAs<Level>();
 
+        if (pendingDashBurst && !inFreezeFrames)
+        {
+            float alpha = MiaoNetModule.Settings.PlayerOpacityValue;
+            level.Displacement.AddBurst(pendingDashBurstPosition, 0.4f, 8f, 64f, 0.5f * alpha, Ease.QuadOut);
+            pendingDashBurst = false;
+        }
+
         if (dashesChanged)
         {
             this.dashes = dashes;
@@ -417,8 +447,8 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
             {
                 if (!level.Paused)
                 {
-                    float alpha = MiaoNetModule.Settings.PlayerOpacityValue;
-                    level.Displacement.AddBurst(Center, 0.4f, 8f, 64f, 0.5f * alpha, Ease.QuadOut);
+                    pendingDashBurstPosition = Center;
+                    pendingDashBurst = true;
                 }
                 AddTrail(this.dashes);
             }
@@ -632,6 +662,22 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
     public void UpdateWind(Vector2 wind)
     {
         windDirection = wind;
+    }
+
+    public void UpdateInFreezeFrames(bool inFreezeFrames)
+    {
+        if (inFreezeFrames && !this.inFreezeFrames)
+        {
+            inFreezeFramesUpdatePending = true;
+            needsFreezeFrameHairSync = true;
+        }
+        else if (!inFreezeFrames)
+        {
+            inFreezeFramesUpdatePending = false;
+            needsFreezeFrameHairSync = false;
+        }
+
+        this.inFreezeFrames = inFreezeFrames;
     }
 
     [MemberNotNull(nameof(hitbox))]
