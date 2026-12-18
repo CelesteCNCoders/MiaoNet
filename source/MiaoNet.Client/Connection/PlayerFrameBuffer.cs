@@ -2,22 +2,62 @@ using MiaoNet.Shared;
 
 namespace Celeste.Mod.MiaoNet;
 
+internal readonly struct InterpolatedFrame
+{
+    private readonly float progress;
+    private readonly FollowerInfoDelta[]? followers;
+
+    public Vector2 Position { get; }
+
+    public InterpolatedFrame(Vector2 start, PlayerStateDelta next, float progress)
+    {
+        this.progress = progress;
+        Position = Lerp(start, next.Position, progress);
+        // A new follower list has no index correspondence with the current one.
+        followers = next.HasFollowerDeltas ? next.FollowerDeltas : null;
+    }
+
+    public Vector2 GetFollowerOffset(int index, Vector2 start)
+        => followers is null ? start : Lerp(start, followers[index].Offset, progress);
+
+    private static Vector2 Lerp(Vector2 start, Vector2 end, float t)
+        => new(float.Lerp(start.X, end.X, t), float.Lerp(start.Y, end.Y, t));
+}
+
 /// <summary>
-/// Buffers remote player frames between packet handling and the per-frame consumption in
-/// <see cref="MiaoNetContext.Update"/>. The backlog threshold keeps a lagging queue from
-/// growing without bound: once it exceeds the threshold, every queued frame is consumed
-/// in one update to catch up.
+/// Plays complete deltas in order and samples player and follower positions between them.
 /// </summary>
 internal sealed class PlayerFrameBuffer
 {
-    private const int FrameQueueBacklogThreshold = 6;
+    // Shared by sender and playback for interpolation testing.
+    internal const float FrameInterval = 1f / 60f;
+    // Allow one interpolation target and one early arrival without speeding up.
+    private const int TargetFrames = 2;
+    private const float CatchUpWindow = 0.2f;
+    private const float MaxPlaybackRate = 2f;
+    private const float FastForwardThreshold = 0.5f;
+    private const float MinTeleportDistance = 32f;
+    private const float MaxMovementPerFrame = 800f * FrameInterval;
+    private const float MaxInterpolationDistance = MaxMovementPerFrame > MinTeleportDistance ? MaxMovementPerFrame : MinTeleportDistance;
 
-    private readonly Dictionary<int, Queue<PlayerStateDelta>> frameQueues = new();
+    private sealed class Playback
+    {
+        public readonly Queue<PlayerStateDelta> Pending = new();
+        public Vector2? Start;
+        public float Elapsed;
+    }
+
+    private readonly Dictionary<int, Playback> frameQueues = new();
 
     public event Action<OnlinePlayer, PlayerStateDelta>? FrameTick;
+    public event Action<OnlinePlayer, InterpolatedFrame>? InterpolatedFrameTick;
 
     public void Enqueue(int playerID, PlayerStateDelta delta)
-        => GetFrameQueue(playerID).Enqueue(delta);
+    {
+        if (!frameQueues.TryGetValue(playerID, out Playback? playback))
+            frameQueues[playerID] = playback = new();
+        playback.Pending.Enqueue(delta);
+    }
 
     public void Remove(int playerID)
         => frameQueues.Remove(playerID);
@@ -25,40 +65,62 @@ internal sealed class PlayerFrameBuffer
     public void Clear()
         => frameQueues.Clear();
 
-    public void Consume(ClientState state)
+    public void Consume(ClientState state, float deltaTime, bool interpolate = true)
     {
-        if (frameQueues.Count == 0)
-            return;
-
-        foreach (var pair in frameQueues)
+        foreach (var (id, playback) in frameQueues)
         {
-            var queue = pair.Value;
-            if (queue.Count == 0)
+            var queue = playback.Pending;
+            if (queue.Count == 0 || !state.TryGetPlayer(id, out OnlinePlayer? player))
                 continue;
 
-            if (!state.TryGetPlayer(pair.Key, out OnlinePlayer? player))
-                continue;
+            bool starting = playback.Start is null;
+            if (starting)
+                PlayNext(player, playback);
 
-            int consumeCount = queue.Count > FrameQueueBacklogThreshold ? queue.Count : 1;
-            if (consumeCount > 1)
+            float excess = (queue.Count - TargetFrames) * FrameInterval - playback.Elapsed;
+            if (excess > FastForwardThreshold)
             {
-                Logger.Debug(
-                    LT.MiaoNetSync,
-                    $"Frame queue backlog for {player.Info}: {queue.Count} frames queued, consuming {consumeCount} this frame to catch up."
-                );
+                Logger.Debug(LT.MiaoNetSync, $"Frame backlog for {player.Info}: advancing {queue.Count - TargetFrames} frames.");
+                while (queue.Count > TargetFrames)
+                    PlayNext(player, playback);
+                playback.Elapsed = 0f;
+                continue;
             }
-            for (int i = 0; i < consumeCount && queue.TryDequeue(out PlayerStateDelta? delta); i++)
-                FrameTick?.Invoke(player, delta!);
+
+            if (starting)
+                continue;
+
+            float rate = Math.Clamp(1f + excess / CatchUpWindow, 1f, MaxPlaybackRate);
+            playback.Elapsed += deltaTime * rate;
+            while (playback.Elapsed >= FrameInterval && queue.Count > 0)
+            {
+                playback.Elapsed -= FrameInterval;
+                PlayNext(player, playback);
+            }
+
+            if (!queue.TryPeek(out var next))
+            {
+                playback.Elapsed = 0f;
+                continue;
+            }
+
+            if (interpolate && playback.Elapsed > 0f && playback.Start is Vector2 start)
+            {
+                float dx = next.Position.X - start.X;
+                float dy = next.Position.Y - start.Y;
+                if (dx * dx + dy * dy > MaxInterpolationDistance * MaxInterpolationDistance)
+                    continue;
+
+                float t = playback.Elapsed / FrameInterval;
+                InterpolatedFrameTick?.Invoke(player, new(start, next, t));
+            }
         }
     }
 
-    private Queue<PlayerStateDelta> GetFrameQueue(int playerID)
+    private void PlayNext(OnlinePlayer player, Playback playback)
     {
-        if (!frameQueues.TryGetValue(playerID, out Queue<PlayerStateDelta>? queue))
-        {
-            queue = new();
-            frameQueues[playerID] = queue;
-        }
-        return queue;
+        var delta = playback.Pending.Dequeue();
+        playback.Start = delta.Position;
+        FrameTick?.Invoke(player, delta);
     }
 }

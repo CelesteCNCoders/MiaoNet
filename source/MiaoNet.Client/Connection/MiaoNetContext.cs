@@ -168,7 +168,7 @@ public sealed partial class MiaoNetContext
             if (!ReferenceEquals(connectionState, connected))
                 return;
 
-            frameBuffer.Consume(connected.ClientState);
+            frameBuffer.Consume(connected.ClientState, Engine.RawDeltaTime, MiaoNetModule.Settings.EnableFrameInterpolation);
 
             if (!ReferenceEquals(connectionState, connected))
                 return;

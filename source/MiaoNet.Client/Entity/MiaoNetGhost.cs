@@ -488,7 +488,17 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
             FollowerInfoDelta delta = deltas[i];
             var gf = followers[i];
             gf.UpdateSprite(delta.AnimationID, delta.AnimationFrame);
-            gf.Position = Position + delta.Offset;
+            gf.FrameOffset = delta.Offset;
+            gf.Position = Position + gf.FrameOffset;
+        }
+    }
+
+    internal void InterpolateFollowers(InterpolatedFrame frame)
+    {
+        for (int i = 0; i < followers.Count; i++)
+        {
+            var follower = followers[i];
+            follower.Position = Position + frame.GetFollowerOffset(i, follower.FrameOffset);
         }
     }
 

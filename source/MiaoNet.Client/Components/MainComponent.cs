@@ -35,6 +35,7 @@ public sealed partial class MainComponent : MiaoNetComponent
 
         context.PacketProcessor.PlayerLeft += Context_PlayerLeft;
         context.FrameBuffer.FrameTick += Context_FrameTick;
+        context.FrameBuffer.InterpolatedFrameTick += Context_InterpolatedFrameTick;
         context.PacketProcessor.PlayerLocationChanged += Context_PlayerLocationChanged;
         context.PacketProcessor.PlayerLocationChangeResponded += Context_PlayerLocationChangeResponded;
         context.PacketProcessor.PlayerLiveStateNotification += Context_PlayerLiveStateNotification;
@@ -172,7 +173,7 @@ public sealed partial class MainComponent : MiaoNetComponent
             SendPlayerFrame(player, selfState, settings.FollowersSyncMode.HasSend, inFreezeFrames: false);
             inFreezeFramesSent = false;
         }
-        else if (!settings.GroupPhotoMode || level.OnInterval(1f / 2f))
+        else if (settings.GroupPhotoMode ? level.OnInterval(1f / 2f) : level.OnRawInterval(PlayerFrameBuffer.FrameInterval))
         {
             SendPlayerFrame(player, selfState, settings.FollowersSyncMode.HasSend, inFreezeFrames: false);
         }
@@ -583,21 +584,28 @@ public sealed partial class MainComponent : MiaoNetComponent
         }
     }
 
-    private void Context_FrameTick(OnlinePlayer player, PlayerStateDelta delta)
+    private void Context_InterpolatedFrameTick(OnlinePlayer player, InterpolatedFrame frame)
     {
-        if (Engine.Scene is not Level level)
+        if (Engine.Scene is not Level || !ghosts.TryGetValue(player.ID, out MiaoNetGhost? ghost))
             return;
-        ApplyFrame(level, player.ID, delta);
+
+        ApplyPosition(ghost, frame.Position);
+        ghost.InterpolateFollowers(frame);
     }
 
-    private void ApplyFrame(Level level, int playerID, PlayerStateDelta delta)
+    private static void ApplyPosition(MiaoNetGhost ghost, Vector2 position)
     {
-        if (!ghosts.TryGetValue(playerID, out MiaoNetGhost? ghost))
+        if (!ghost.BeingHeldLocally)
+            ghost.Position = position;
+    }
+
+    private void Context_FrameTick(OnlinePlayer player, PlayerStateDelta delta)
+    {
+        int playerID = player.ID;
+        if (Engine.Scene is not Level level || !ghosts.TryGetValue(playerID, out MiaoNetGhost? ghost))
             return;
 
-        if (!ghost.BeingHeldLocally)
-            ghost.Position = delta.Position;
-
+        ApplyPosition(ghost, delta.Position);
         // hmmm can we avoid these tons of updates?
 
         ghost.UpdateInFreezeFrames(delta.StateFlags.HasFlag(PlayerStateFlags.InFreezeFrames));
