@@ -238,6 +238,7 @@ miaonet_commands_chat_description= 设置默认发送的聊天频道。
 miaonet_commands_chat_s0_name= 频道
 miaonet_commands_chat_s0_description= 可发送的聊天频道标识或名称。
 
+miaonet_commands_emote_unavailable= 当前不在地图内或玩家不存在
 miaonet_commands_teleport_notice= 
 	使用传送指令默认会保存你的当前游戏进度并将存档切换至一个临时存档。
 	你可以在选项中找到 "传送指令临时存档" 项更改这个行为。

@@ -182,7 +182,7 @@ partial class MiaoNetCommand
         else
             success = c.SendEmote(text);
         if (!success)
-            return NeedInMap;
+            return Dialog.Clean("miaonet_commands_emote_unavailable");
         return null;
     }
 

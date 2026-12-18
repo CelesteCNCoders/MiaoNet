@@ -243,6 +243,7 @@ miaonet_commands_chat_description= Set the default chat channel to send messages
 miaonet_commands_chat_s0_name= Channel
 miaonet_commands_chat_s0_description= Key or name of a sendable chat channel.
 
+miaonet_commands_emote_unavailable= Not in a map or player does not exist
 miaonet_commands_teleport_notice=
 	By default, using the Teleport command saves your current progress and switches to a temporary save file.
 	You can change this behavior in the settings under "Teleport Command Temporary Save".
