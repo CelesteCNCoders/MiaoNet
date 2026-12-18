@@ -14,7 +14,7 @@ public sealed partial class PlayerSessionData
             Value = value;
         }
 
-#if MIAO_CLIENT
+#if MIAO_MOD_CLIENT
         public static implicit operator EntityID(StringIntPair pair)
             => new(pair.Key, pair.Value);
 
@@ -58,7 +58,7 @@ public sealed partial class PlayerSessionData
             NoRefills = noRefills;
         }
 
-#if MIAO_CLIENT
+#if MIAO_MOD_CLIENT
         public static implicit operator Celeste.PlayerInventory(PlayerInventory inv)
             => new(inv.Dashes, inv.DreamDash, inv.Backpack, inv.NoRefills);
 

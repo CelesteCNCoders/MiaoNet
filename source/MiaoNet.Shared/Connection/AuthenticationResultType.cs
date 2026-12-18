@@ -7,5 +7,6 @@ public enum AuthenticationResultType
     LoginExpired,
     InvalidTokenData,
     InternalServerError,
-    InvalidPlayerName
+    InvalidPlayerName,
+    AlreadyLoggedIn
 }

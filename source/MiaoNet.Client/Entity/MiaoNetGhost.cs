@@ -159,7 +159,6 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
         pDashColorBaseA = (pDashA.Color, pDashA.Color2);
         pDashColorBaseB = (pDashB.Color, pDashB.Color2);
 
-        OnUpdatePaused(player.IsPaused);
         OnUpdateWatching(player.GlobalFlags.HasFlag(PlayerGlobalFlags.Watching));
 
         selfHoldable = new(1f / 5f)
@@ -175,6 +174,7 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
             }
         };
         Add(selfHoldable);
+        OnUpdatePaused(player.IsPaused);
 
         var playerCollider = new PlayerCollider(OnPlayer);
         Add(playerCollider);
@@ -656,6 +656,16 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
     {
         if (paused)
         {
+            selfHoldable.Holder?.Drop();
+            selfHoldable.RemoveSelf();
+        }
+        else if (selfHoldable.Entity is null)
+        {
+            Add(selfHoldable);
+        }
+
+        if (paused)
+        {
             if (idleHover is null)
             {
                 playerHair.Active = false;
@@ -694,7 +704,9 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
 
     private void UpdateCollidable()
     {
-        Collidable = !dead && Interactions && MiaoNetModule.Settings.PlayerInteractions && !OnlinePlayer.IsPaused;
+        // Changing OldInteractionBehavior does not trigger this callback, so it does not take effect immediately.
+        Collidable = !dead && Interactions && MiaoNetModule.Settings.PlayerInteractions
+            && (!OnlinePlayer.IsPaused || MiaoNetModule.Settings.OldInteractionBehavior);
     }
 
     private void PrepareHoldableSprite(HoldableType type)
