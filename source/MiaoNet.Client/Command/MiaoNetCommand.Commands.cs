@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Runtime.InteropServices;
 using Celeste.Mod.ChatInputBox;
+using MiaoNet.ClientShared;
 using MiaoNet.Shared;
 
 namespace Celeste.Mod.MiaoNet;
@@ -106,6 +107,13 @@ partial class MiaoNetCommand
                 onExecute: new ExecuteHandler(Locate)
             ),
             new MiaoNetCommand(
+                name: "mod-share",
+                aliases: ["ms"],
+                segments: [],
+                captureRestSegments: false,
+                onExecute: new ExecuteHandler(ModShare)
+            ),
+            new MiaoNetCommand(
                 name: "here",
                 aliases: null,
                 segments: [CommandSegmentType.HereScope],
@@ -153,7 +161,6 @@ partial class MiaoNetCommand
     private static string PlayerIsSelf => Dialog.Clean("miaonet_command_status_player_is_self");
     private static string PlayerNotFound => Dialog.Clean("miaonet_command_status_player_not_found");
     private static string PlayerNotInMap => Dialog.Clean("miaonet_command_status_player_not_in_map");
-    private static string PlayerMapMissing => Dialog.Clean("miaonet_command_status_player_map_missing");
     private static string NoAvailablePlayer => Dialog.Clean("miaonet_command_status_no_available_player");
     private static string NeedInMap => Dialog.Clean("miaonet_command_status_need_in_level");
     private static string CommandHelpTitle => Dialog.Clean("miaonet_command_help_title");
@@ -224,7 +231,7 @@ partial class MiaoNetCommand
             return PFormat.Format(Dialog.Get("miaonet_commands_teleport_failed_exceed_limit"));
         }
 
-        string? error = EnsurePlayerInExistedMap(player!, out AreaData? area);
+        string? error = EnsurePlayerInExistedMap(context, player!, out AreaData? area);
         if (error is not null)
             return error;
 
@@ -261,7 +268,7 @@ partial class MiaoNetCommand
             return PFormat.Format(Dialog.Get("miaonet_commands_teleport_failed_exceed_limit"));
         }
 
-        string? error = EnsurePlayerInExistedMap(player!, out AreaData? area);
+        string? error = EnsurePlayerInExistedMap(context, player!, out AreaData? area);
         if (error is not null)
             return error;
 
@@ -270,10 +277,25 @@ partial class MiaoNetCommand
 
         context.TipMessage(PFormat.Format(Dialog.Get("miaonet_commands_teleport_tip"), player.Info.Name));
 
-        context.Request(new PacketTeleportRequest(player.ID), OnResponse);
+        context.Request(new PacketTeleportRequest(player.ID), OnCompleted);
 
-        void OnResponse(PacketTeleportResponse response)
+        void OnCompleted(RequestResult<PacketTeleportResponse> result)
         {
+            if (result.Kind is RequestResultKind.ConnectionEnded)
+                return;
+
+            if (!result.TryGetResponse(out var response))
+            {
+                string reasonKey = result.Kind switch
+                {
+                    RequestResultKind.TimedOut => "miaonet_commands_teleport_timeout",
+                    RequestResultKind.Canceled => "miaonet_commands_teleport_canceled",
+                    _ => RequestFailureReasonKey(result.Kind),
+                };
+                context.TipErrorMessage(Dialog.Get(reasonKey));
+                return;
+            }
+
             if (response.IsFailed)
             {
                 context.TipErrorMessage(
@@ -486,10 +508,19 @@ partial class MiaoNetCommand
         if (error is not null)
             return error;
 
-        context.Request(new PacketSendPrivateChatMessage(player!.ID, content), OnResponse);
+        context.Request(new PacketSendPrivateChatMessage(player!.ID, content), OnCompleted);
 
-        void OnResponse(PacketSendPrivateChatMessageResponse response)
+        void OnCompleted(RequestResult<PacketSendPrivateChatMessageResponse> result)
         {
+            if (result.Kind is RequestResultKind.ConnectionEnded)
+                return;
+
+            if (!result.TryGetResponse(out var response))
+            {
+                context.TipErrorMessage(Dialog.Get(RequestFailureReasonKey(result.Kind)));
+                return;
+            }
+
             switch (response.Result)
             {
             case PacketSendPrivateChatMessageResponse.SendResult.Success:
@@ -507,6 +538,14 @@ partial class MiaoNetCommand
 
         return null;
     }
+
+    private static string RequestFailureReasonKey(RequestResultKind kind)
+        => kind switch
+        {
+            RequestResultKind.TimedOut => "miaonet_commands_request_timeout",
+            RequestResultKind.Canceled => "miaonet_commands_request_canceled",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+        };
 
     private static string? Clear(Context context)
     {
@@ -548,8 +587,9 @@ partial class MiaoNetCommand
 
         string side = loc.Map.AreaModeCharacter.ToString();
         var area = AreaData.Get(loc.Map.Sid);
-        if (area is null)
+        if (area is null || area.Mode.Length <= (int)loc.Map.AreaMode)
         {
+            context.MiaoNetContext.ModShareManager.Remember(player);
             string sid = MiaoNetModule.Settings.LiveMode ? "*" : loc.Map.Sid;
             string m = PFormat.Format(Dialog.Get("miaonet_commands_locate_message_map_missing"), player.Info.Name, sid, side);
             context.TipMessage(m);
@@ -598,7 +638,7 @@ partial class MiaoNetCommand
             _ => players.Where(_ => false)
         };
 
-        context.AddLocalChat(MiaoNetChatText.CreateHereResult(scope, players.ToArray(), miaoNetContext.ShowAvatar));
+        context.AddLocalChat(MiaoNetChatText.CreateHereResult(scope, players.ToArray(), state.ShowAvatar));
         return null;
     }
 
@@ -608,7 +648,7 @@ partial class MiaoNetCommand
         if (error is not null)
             return error;
 
-        error = EnsurePlayerInExistedMap(player!, out AreaData? othersArea);
+        error = EnsurePlayerInExistedMap(context, player!, out AreaData? othersArea);
         if (error is not null)
             return error;
 
@@ -666,6 +706,53 @@ partial class MiaoNetCommand
         return null;
     }
 
+    private static string? ModShare(Context context)
+    {
+        ModShareManager manager = context.MiaoNetContext.ModShareManager;
+        if (!manager.TargetPlayerID.HasValue)
+            return Dialog.Get("miaonet_commands_mod_share_no_target");
+
+        context.Request(new PacketModShareRequest(
+            manager.TargetPlayerID.Value,
+            manager.TargetMap,
+            GameLanguage.GetLanguageCode(Dialog.Language.Id)
+        ), OnCompleted);
+
+        void OnCompleted(RequestResult<PacketModShareResponse> result)
+        {
+            if (result.Kind is RequestResultKind.ConnectionEnded)
+                return;
+            if (!result.TryGetResponse(out var response))
+            {
+                context.TipErrorMessage(Dialog.Get(RequestFailureReasonKey(result.Kind)));
+                return;
+            }
+
+            switch (response.Status)
+            {
+            case PacketModShareResponse.Result.Success:
+                manager.AddRecommendation(response.ModID, response.ModName, response.ModVersion);
+                context.TipMessage(Dialog.Get("miaonet_commands_mod_share_queued"));
+                break;
+            case PacketModShareResponse.Result.NoSuchPlayer:
+            case PacketModShareResponse.Result.NotInMap:
+            case PacketModShareResponse.Result.MapChanged:
+                context.TipErrorMessage(Dialog.Get("miaonet_commands_mod_share_target_invalid"));
+                break;
+            case PacketModShareResponse.Result.NoModInfo:
+                context.TipErrorMessage(Dialog.Get("miaonet_commands_mod_share_no_info"));
+                break;
+            case PacketModShareResponse.Result.OtherDoesNotRespond:
+                context.TipErrorMessage(Dialog.Get("miaonet_commands_mod_share_no_response"));
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(response.Status), response.Status, null);
+            }
+        }
+
+        return null;
+    }
+
     #region helpers
 
     private static string? GetSameChannelPlayer(Context context, string playerName, out OnlinePlayer? player, bool allowSelf = false)
@@ -712,7 +799,7 @@ partial class MiaoNetCommand
         return null;
     }
 
-    private static string? EnsurePlayerInExistedMap(OnlinePlayer player, out AreaData? othersArea)
+    private static string? EnsurePlayerInExistedMap(Context context, OnlinePlayer player, out AreaData? othersArea)
     {
         othersArea = null;
 
@@ -723,7 +810,10 @@ partial class MiaoNetCommand
         bool liveMode = MiaoNetModule.Settings.LiveMode;
         var area = AreaData.Get(loc.Map.Sid);
         if (area is null || area.Mode.Length <= (int)loc.Map.AreaMode)
-            return PFormat.Format(PlayerMapMissing, player.Info.Name, liveMode ? "*" : loc.Map.Sid);
+        {
+            context.MiaoNetContext.ModShareManager.Remember(player);
+            return PFormat.Format(Dialog.Get("miaonet_command_status_player_map_missing"), player.Info.Name);
+        }
 
         othersArea = area;
         return null;

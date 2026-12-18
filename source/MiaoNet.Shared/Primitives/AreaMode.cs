@@ -2,7 +2,7 @@ namespace MiaoNet.Shared;
 
 public enum AreaMode
 {
-    Normal,
-    BSide,
-    CSide
+    Normal = 0,
+    BSide = 1,
+    CSide = 2
 }

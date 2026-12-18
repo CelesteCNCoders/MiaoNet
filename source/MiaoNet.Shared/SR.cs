@@ -44,4 +44,8 @@ internal static class SR
         = "The packet envelope has no sender id, but the sender id was requested.";
     public const string EnvelopeHasNoRequestID
         = "The packet envelope has no request id, but the request id was requested.";
+    public const string InvalidModShareResult = "Invalid mod share result.";
+    public const string InvalidModShareRecommendation = "Invalid mod share recommendation.";
+    public const string InvalidModInfoResult = "Invalid mod info result.";
+    public const string InvalidModInfoRecommendation = "Invalid mod info recommendation.";
 }
