@@ -8,7 +8,9 @@ public sealed class ServerPlayer
 {
     private readonly TokenBucket fireworksTokenBucket;
 
-    public ServerChannel Channel { get; set; }
+    internal IPlayerEndpoint Endpoint { get; }
+
+    public ServerChannel Channel { get; internal set; }
 
     public int ID { get; }
 
@@ -16,21 +18,21 @@ public sealed class ServerPlayer
 
     public override string ToString() => $"{Info}(id: {ID})";
 
-    public PlayerLocation Location { get; set; }
+    public PlayerLocation Location { get; internal set; }
 
-    public PlayerState? State { get; set; }
+    public PlayerState? State { get; internal set; }
 
-    public PlayerGraphicsInfo? GraphicsInfo { get; set; }
+    public PlayerGraphicsInfo? GraphicsInfo { get; internal set; }
 
-    public PlayerGlobalFlags GlobalFlags { get; set; }
+    public PlayerGlobalFlags GlobalFlags { get; internal set; }
 
-    public ServerPlayer(ServerChannel channel, int id, PlayerInfo info)
+    internal ServerPlayer(ServerChannel channel, int id, PlayerInfo info, IPlayerEndpoint endpoint)
     {
         fireworksTokenBucket = new(500, 500 * 3);
-
         Channel = channel;
         ID = id;
         Info = info;
+        Endpoint = endpoint;
         Location = PlayerLocation.Empty;
     }
 
