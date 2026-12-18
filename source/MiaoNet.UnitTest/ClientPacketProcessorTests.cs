@@ -52,7 +52,7 @@ public sealed class ClientPacketProcessorTests
         var first = CreateDelta(PlayerStateDelta.FrameFlags.HasDetachedHoldables);
         first.DetachedHoldables = [new(1, HoldableType.Theo, new(10, 10), 255)];
         PlayerStateDelta next = new(new(400, 0), "idle", 0, Vector2.One, PlayerStateDelta.FrameFlags.HasDetachedHoldables, default);
-        next.DetachedHoldables = [new(1, HoldableType.Theo, new(14, 8), 255)];
+        next.DetachedHoldables = [new(1, HoldableType.Theo, new(13, 8), 255)];
         List<Vector2> samples = new();
         buffer.InterpolatedFrameTick += (_, frame) =>
         {
