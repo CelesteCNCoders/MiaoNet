@@ -1,10 +1,7 @@
 namespace Celeste.Mod.MiaoNet;
 
-public class ChatTabListView
+internal sealed class ChatTabListView(ChatMessageManager messages)
 {
-    private readonly ChatMessageManager chatMessageManager;
-    private readonly IScalelessTextRenderer textRenderer;
-
     public string InitialTabTitle { get; set; } = string.Empty;
 
     /// <summary>
@@ -13,25 +10,17 @@ public class ChatTabListView
     /// </summary>
     public int? FocusedTabIndex { get; set; }
 
-    private int activeTabIndex => chatMessageManager.ActiveTabIndex;
-
-    public ChatTabListView(ChatMessageManager chatMessageManager, IScalelessTextRenderer textRenderer)
-    {
-        this.chatMessageManager = chatMessageManager;
-        this.textRenderer = textRenderer;
-    }
-
-    public void Render()
+    public void Render(float scale)
     {
         const float Margin = 16f;
         const float Padding = 8f;
 
-        float lineHeight = textRenderer.LineHeight;
+        float lineHeight = MiaoNetFont.ENZhsLineHeight * scale;
         float inputBoxTopY = Engine.Height - Margin - lineHeight - Padding * 2f;
         Vector2 baseLoc = new Vector2(Margin, inputBoxTopY - Padding);
         float curX = baseLoc.X;
 
-        var channels = chatMessageManager.Channels;
+        var channels = messages.Channels;
         float checkboxSize = MathF.Max(8f, MathF.Floor(lineHeight * 0.52f));
         float checkboxGap = MathF.Max(4f, MathF.Floor(lineHeight * 0.22f));
 
@@ -41,10 +30,10 @@ public class ChatTabListView
             string title = isChannelTab ? channels[i].Title : InitialTabTitle;
             bool enabledInGlobal = !isChannelTab || channels[i].EnabledInGlobal;
 
-            float textWidth = textRenderer.Measure(title).X;
+            float textWidth = MiaoNetFont.Measure(title).X * scale;
             float checkboxArea = isChannelTab ? checkboxSize + checkboxGap : 0f;
             float tabWidth = checkboxArea + textWidth + 2f * Padding;
-            bool isActive = i == activeTabIndex;
+            bool isActive = i == messages.ActiveTabIndex;
             bool isFocused = FocusedTabIndex == i;
 
             float tabX = MathF.Floor(curX);
@@ -78,10 +67,11 @@ public class ChatTabListView
                 contentX += checkboxArea;
             }
 
-            textRenderer.Draw(
+            MiaoNetFont.Draw(
                 title,
                 new Vector2(contentX, baseLoc.Y),
-                new Vector2(0f, 1f),
+                Vector2.UnitY,
+                Vector2.One * scale,
                 Color.White * textAlpha
             );
 

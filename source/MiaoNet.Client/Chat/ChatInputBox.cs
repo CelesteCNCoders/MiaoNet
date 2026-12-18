@@ -7,7 +7,6 @@ internal sealed class ChatInputBox
 {
     public const float CaretBlinkInterval = 0.5f;
 
-    private readonly IScalelessTextRenderer textRenderer;
     private readonly ChatCompletionProvider completionProvider;
 
     private readonly TextBuffer buffer;
@@ -55,9 +54,8 @@ internal sealed class ChatInputBox
         downButton.SetRepeat(0.4f, 0.05f);
     }
 
-    public ChatInputBox(IScalelessTextRenderer textRenderer, ChatCompletionProvider completionProvider)
+    public ChatInputBox(ChatCompletionProvider completionProvider)
     {
-        this.textRenderer = textRenderer;
         this.completionProvider = completionProvider;
 
         buffer = new();
@@ -242,7 +240,7 @@ internal sealed class ChatInputBox
         {
             // TODO need we support surrogate pair?
 
-            if (textRenderer.CanRender(chr) && Text.Length < MaxTextLength)
+            if (MiaoNetFont.CanRender(chr) && Text.Length < MaxTextLength)
             {
                 buffer.InputChar(chr);
                 operated = true;
@@ -271,9 +269,7 @@ internal sealed class ChatInputBox
         suppressCompletions = true;
     }
 
-    public void Render() => Render(null, Color.White);
-
-    public void Render(string? prefix, Color prefixColor)
+    public void Render(float scale, string? prefix, Color prefixColor)
     {
         const float Margin = 16f;
         const float Padding = 8f;
@@ -281,7 +277,9 @@ internal sealed class ChatInputBox
         Vector2 baseLoc = new Vector2(Margin, Engine.Height - Margin);
         Vector2 textBaseLoc = baseLoc + new Vector2(Padding, -Padding);
 
-        float height = textRenderer.LineHeight + 2 * Padding;
+        Vector2 fontScale = Vector2.One * scale;
+        float lineHeight = MiaoNetFont.ENZhsLineHeight * scale;
+        float height = lineHeight + 2 * Padding;
         Draw.Rect(
             position: baseLoc - Vector2.UnitY * height,
             width: Engine.Width - 2 * Margin,
@@ -291,37 +289,35 @@ internal sealed class ChatInputBox
 
         if (!string.IsNullOrEmpty(prefix))
         {
-            textRenderer.Draw(prefix, textBaseLoc, Vector2.UnitY, prefixColor);
-            textBaseLoc.X += textRenderer.Measure(prefix).X + Padding;
+            MiaoNetFont.Draw(prefix, textBaseLoc, Vector2.UnitY, fontScale, prefixColor);
+            textBaseLoc.X += MiaoNetFont.Measure(prefix).X * scale + Padding;
         }
 
         Vector2 pos = textBaseLoc;
-        Vector2 sizeBeforeCaret = textRenderer.Measure(buffer.TextBeforeCaret);
-        Vector2 sizeAfterCaret = textRenderer.Measure(buffer.TextAfterCaret);
-        textRenderer.Draw(buffer.TextBeforeCaret, pos, justify: new Vector2(0f, 1f), color: Color.White);
+        Vector2 sizeBeforeCaret = MiaoNetFont.Measure(buffer.TextBeforeCaret) * scale;
+        MiaoNetFont.Draw(buffer.TextBeforeCaret, pos, Vector2.UnitY, fontScale, Color.White);
         pos.X += sizeBeforeCaret.X;
 
         Vector2 sizeImeEditing = Vector2.Zero;
         if (imeEditingText is not null)
         {
-            sizeImeEditing = textRenderer.Measure(imeEditingText);
-            textRenderer.Draw(imeEditingText, pos, justify: new Vector2(0f, 1f), color: Color.Gray);
+            sizeImeEditing = MiaoNetFont.Measure(imeEditingText) * scale;
+            MiaoNetFont.Draw(imeEditingText, pos, Vector2.UnitY, fontScale, Color.Gray);
             pos.X += sizeImeEditing.X;
         }
-        textRenderer.Draw(buffer.TextAfterCaret, pos, justify: new Vector2(0f, 1f), color: Color.White);
-        pos.X += sizeAfterCaret.X;
+        MiaoNetFont.Draw(buffer.TextAfterCaret, pos, Vector2.UnitY, fontScale, Color.White);
 
         if (showCaret && !inputPaused)
         {
             float width = sizeBeforeCaret.X;
             if (imeEditingText is not null)
             {
-                Vector2 sizeBeforeImeStart = textRenderer.Measure(imeEditingText.Substring(0, Math.Min(imeEditingStart, imeEditingText.Length)));
+                Vector2 sizeBeforeImeStart = MiaoNetFont.Measure(imeEditingText.Substring(0, Math.Min(imeEditingStart, imeEditingText.Length))) * scale;
                 width += sizeBeforeImeStart.X;
             }
 
             Vector2 fromLoc = textBaseLoc + new Vector2(width, 0f);
-            Vector2 toLoc = fromLoc - new Vector2(0f, textRenderer.LineHeight);
+            Vector2 toLoc = fromLoc - new Vector2(0f, lineHeight);
 
             Draw.Line(fromLoc, toLoc, Color.White, 2f);
         }
@@ -347,13 +343,13 @@ internal sealed class ChatInputBox
         if (!inputPaused && HasCompletions)
         {
             const float CompletionsPadding = 4f;
-            Vector2 cBaseLoc = textBaseLoc + new Vector2(sizeBeforeCaret.X, -textRenderer.LineHeight - Padding);
+            Vector2 cBaseLoc = textBaseLoc + new Vector2(sizeBeforeCaret.X, -lineHeight - Padding);
             Vector2 cTextBaseLoc = cBaseLoc + new Vector2(CompletionsPadding, -CompletionsPadding);
             float width = 0f;
-            float totalHeight = textRenderer.LineHeight * completions.Count;
+            float totalHeight = lineHeight * completions.Count;
             foreach (var item in completions)
             {
-                Vector2 size = textRenderer.Measure(item.Display);
+                Vector2 size = MiaoNetFont.Measure(item.Display) * scale;
                 width = Math.Max(width, size.X);
             }
             float cX = cBaseLoc.X;
@@ -371,14 +367,14 @@ internal sealed class ChatInputBox
                 if (selected)
                 {
                     float sX = cBaseLoc.X;
-                    float sY = curY - textRenderer.LineHeight;
+                    float sY = curY - lineHeight;
                     float sW = cW;
-                    float sH = textRenderer.LineHeight;
+                    float sH = lineHeight;
                     Draw.Rect(sX, sY, sW, sH, Color.Wheat * (0x22 / 255f));
                     Draw.Rect(sX - 3f, sY, 3f, sH, Color.Wheat);
                 }
-                textRenderer.Draw(completions[i].Display, new Vector2(cTextBaseLoc.X, curY), Vector2.UnitY, c);
-                curY -= textRenderer.LineHeight;
+                MiaoNetFont.Draw(completions[i].Display, new Vector2(cTextBaseLoc.X, curY), Vector2.UnitY, fontScale, c);
+                curY -= lineHeight;
             }
         }
     }

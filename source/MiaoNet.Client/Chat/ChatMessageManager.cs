@@ -1,6 +1,6 @@
 namespace Celeste.Mod.MiaoNet;
 
-public sealed class ChatChannelTab
+internal sealed class ChatChannelTab
 {
     public int Id { get; }
 
@@ -16,7 +16,7 @@ public sealed class ChatChannelTab
     }
 }
 
-public class ChatMessageManager
+internal sealed class ChatMessageManager
 {
     private readonly record struct ChatLogEntry(ChatItem Item, int? ChannelId);
 

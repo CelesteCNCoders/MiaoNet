@@ -43,8 +43,6 @@ public sealed partial class ChatComponent : MiaoNetComponent
 
     private readonly ChatMessageFactory chatMessageFactory;
 
-    private readonly ScalelessChatTextRenderer textRenderer;
-
     private string lastInput = string.Empty;
     private readonly List<string> inputHistory;
     private int historyIndex;
@@ -56,14 +54,12 @@ public sealed partial class ChatComponent : MiaoNetComponent
         : base(context)
     {
         inputHistory = new();
-        float scale = MiaoNetModule.Settings.ChatUIScaleValue;
-        textRenderer = new ScalelessChatTextRenderer(scale, MiaoNetFont.ENZhsLineHeight * scale);
         dummyOverlay = new();
         cmdParser = new(MiaoNetCommand.Commands);
         chatMessageFactory = new(context);
-        inputBox = new(textRenderer, new ChatCompletionProvider(context, cmdParser));
+        inputBox = new(new ChatCompletionProvider(context, cmdParser));
         inputBox.EmptyTabPressed += sendTarget.Cycle;
-        chatMessageBox = new(textRenderer);
+        chatMessageBox = new();
         ChatMessageBoxSetup();
 
         context.ClientInitialized += Context_ClientInitialized;
@@ -90,9 +86,6 @@ public sealed partial class ChatComponent : MiaoNetComponent
         chatMessageBox.ChatMessageListView.ActiveHeight = settings.ActiveChatHeightValue;
         chatMessageBox.FoldWindowSeconds = settings.FoldWindowSeconds;
         chatMessageBox.ChatMessageListView.FancyFoldCounter = settings.FancyFoldCounter;
-        float scale = settings.ChatUIScaleValue;
-        textRenderer.Scale = scale;
-        textRenderer.LineHeight = MiaoNetFont.ENZhsLineHeight * scale;
     }
 
     private void Context_PlayerJoined(OnlinePlayer player)
@@ -472,11 +465,12 @@ public sealed partial class ChatComponent : MiaoNetComponent
 
     public override void Render()
     {
-        chatMessageBox.Render();
+        float scale = MiaoNetModule.Settings.ChatUIScaleValue;
+        chatMessageBox.Render(scale);
         if (active)
         {
             var indicator = GetSendTargetIndicator();
-            inputBox.Render(indicator?.DisplayName, indicator?.Color ?? Color.White);
+            inputBox.Render(scale, indicator?.DisplayName, indicator?.Color ?? Color.White);
         }
     }
 }

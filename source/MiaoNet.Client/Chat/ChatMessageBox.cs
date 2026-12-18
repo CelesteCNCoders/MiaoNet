@@ -1,6 +1,6 @@
 namespace Celeste.Mod.MiaoNet;
 
-public class ChatMessageBox
+internal sealed class ChatMessageBox
 {
     private readonly ChatMessageManager chatMessageManager;
     public ChatMessageListView ChatMessageListView;
@@ -20,11 +20,11 @@ public class ChatMessageBox
         set => chatMessageManager.FoldWindowSeconds = value;
     }
 
-    public ChatMessageBox(IScalelessTextRenderer textRenderer)
+    public ChatMessageBox()
     {
         chatMessageManager = new();
-        ChatMessageListView = new ChatMessageListView(chatMessageManager, textRenderer);
-        ChatTabListView = new ChatTabListView(chatMessageManager, textRenderer);
+        ChatMessageListView = new ChatMessageListView(chatMessageManager);
+        ChatTabListView = new ChatTabListView(chatMessageManager);
     }
 
     public void AddChatMessage(ChatText message, int? channelId = null)
@@ -74,10 +74,10 @@ public class ChatMessageBox
 
     public void Update() => ChatMessageListView.Update();
 
-    public void Render()
+    public void Render(float scale)
     {
-        ChatMessageListView.Render();
+        ChatMessageListView.Render(scale);
         if (active)
-            ChatTabListView.Render();
+            ChatTabListView.Render(scale);
     }
 }
