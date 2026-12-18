@@ -346,15 +346,8 @@ public static class MenuMiaoNetOptions
         menu.Add(item);
         item.AddDescription(menu, Dialog.Clean("miaonet_options_fireworks_tip"));
 
-        item = new TextMenu.Button(
-            Dialog.Get("miaonet_options_open_emotes_file")
-        ).Pressed(MiaoNetModule.Instance.OpenEmotesFile);
-        menu.Add(item);
-        item.AddDescription(menu, Dialog.Clean("miaonet_options_open_emotes_file_tip"));
-
-        item = new TextMenu.Button(
-            Dialog.Get("miaonet_options_reload_emote_settings")
-        ).Pressed(MiaoNetModule.Instance.LoadEmotes);
+        item = new TextMenu.Button(Dialog.Get("miaonet_options_emote_editor"))
+            .Pressed(() => OpenEmoteEditor(menu));
         menu.Add(item);
 
         #endregion
@@ -407,6 +400,58 @@ public static class MenuMiaoNetOptions
         #endregion
 
         AddKeyBindingsSection(menu, inGame);
+    }
+
+    private static void OpenEmoteEditor(TextMenu settingsMenu)
+    {
+        var scene = settingsMenu.Scene;
+        bool settingsMenuWasVisible = settingsMenu.Visible;
+        float settingsMenuX = settingsMenu.X;
+        settingsMenu.Focused = false;
+
+        void ReturnToSettings()
+        {
+            Audio.Play(SFX.ui_main_button_back);
+            settingsMenu.Visible = settingsMenuWasVisible;
+            TweenMenuX(
+                settingsMenu,
+                settingsMenuX - Engine.Width,
+                settingsMenuX,
+                () => settingsMenu.Focused = true
+            );
+        }
+
+        var editorMenu = new MiaoNetEmoteEditorMenu(ReturnToSettings);
+        void LeaveToPauseMenu()
+        {
+            editorMenu.FlyOut(() => settingsMenu.OnPause?.Invoke());
+        }
+
+        void CloseEditor()
+        {
+            editorMenu.FlyOut();
+            ReturnToSettings();
+        }
+
+        editorMenu.OnESC = editorMenu.OnCancel = CloseEditor;
+        editorMenu.OnPause = settingsMenu.OnPause is null ? CloseEditor : LeaveToPauseMenu;
+        scene.Add(editorMenu);
+        editorMenu.FlyIn();
+        TweenMenuX(
+            settingsMenu,
+            settingsMenuX,
+            settingsMenuX - Engine.Width,
+            () => settingsMenu.Visible = false
+        );
+    }
+
+    private static void TweenMenuX(TextMenu menu, float fromX, float toX, Action onComplete)
+    {
+        menu.X = fromX;
+        Tween.Set(menu, Tween.TweenMode.Oneshot, 0.25f, Ease.QuadInOut, t =>
+        {
+            menu.X = MathHelper.Lerp(fromX, toX, t.Eased);
+        }).OnComplete = _ => onComplete();
     }
 
     public static void AddKeyBindingsSection(TextMenu menu, bool _)

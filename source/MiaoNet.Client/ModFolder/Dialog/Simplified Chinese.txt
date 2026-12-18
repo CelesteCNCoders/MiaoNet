@@ -76,11 +76,9 @@ miaonet_options_fireworks_tip=
 	是否开启烟花功能。
 	开启后可以发送烟花以及接收来自其他玩家的烟花。
 	此选项不会被保存。
-miaonet_options_open_emotes_file= 打开表情文件
-miaonet_options_open_emotes_file_tip= 
-	使用默认打开方式打开本 Mod 的表情文件，
-	有需要时请选择文本编辑器作为打开方式。
-miaonet_options_reload_emote_settings= 重载表情设置
+miaonet_options_emote_editor= 编辑表情
+miaonet_options_emote_editor_placeholder= 表情编辑器尚未实现。
+miaonet_options_emote_editor_back= 返回
 miaonet_options_key_bindings= 按键设置
 
 miaonet_options_behaviours= 行为

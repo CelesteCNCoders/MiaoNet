@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using FMOD.Studio;
 using MiaoNet.Shared;
 using Microsoft.Xna.Framework.Graphics;
@@ -155,7 +154,7 @@ public sealed class MiaoNetModule : EverestModule
         base.LoadSettings();
         try
         {
-            LoadEmotes();
+            MigrateEmotesToSettings();
         }
         catch (Exception e)
         {
@@ -164,47 +163,21 @@ public sealed class MiaoNetModule : EverestModule
         }
     }
 
-    public override void SaveSettings()
+    private void MigrateEmotesToSettings()
     {
-        base.SaveSettings();
-        try
-        {
-            SaveEmotes();
-        }
-        catch (Exception e)
-        {
-            Logger.Error(LT.MiaoNet, "Error occurred while saving extra settings.");
-            Logger.LogDetailed(e);
-        }
-    }
-
-    public void LoadEmotes()
-    {
-        string path = GetEmotesFilePath();
-        if (!File.Exists(path))
+        string legacyPath = GetEmotesFilePath();
+        if (!File.Exists(legacyPath))
             return;
-        ((MiaoNetModuleSettings)_Settings).Emotes = new(File.ReadAllLines(path));
-    }
 
-    private void SaveEmotes()
-    {
-        File.WriteAllLines(GetEmotesFilePath(), ((MiaoNetModuleSettings)_Settings).Emotes);
+        List<string> emotes = [.. File.ReadAllLines(legacyPath)];
+        var settings = (MiaoNetModuleSettings)_Settings;
+        settings.Emotes = emotes;
+        base.SaveSettings();
+        File.Delete(legacyPath);
     }
 
     private static string GetEmotesFilePath()
         => Path.Combine(Everest.PathSettings, "MiaoNet-Emotes.txt");
-
-    public void OpenEmotesFile()
-    {
-        string path = GetEmotesFilePath();
-        if (!File.Exists(path))
-            SaveEmotes();
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = path,
-            UseShellExecute = true
-        });
-    }
 
     private static void Level_OnAfterUpdate(Level level)
     {
