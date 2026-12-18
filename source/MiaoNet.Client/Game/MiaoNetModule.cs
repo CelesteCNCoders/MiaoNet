@@ -68,6 +68,7 @@ public sealed class MiaoNetModule : EverestModule
         {
             Everest.Events.Level.OnCreatePauseMenuButtons += Level_OnCreatePauseMenuButtons;
             IL.Monocle.Engine.Update += Engine_Update;
+            On.Monocle.Engine.Update += Engine_UpdateAfter;
             IL.Monocle.Engine.RenderCore += Engine_RenderCore;
 #if FREEZE_FRAME_TEST
             IL.Celeste.Player.DashBegin += Player_DashBegin;
@@ -85,7 +86,6 @@ public sealed class MiaoNetModule : EverestModule
             On.Celeste.PlayerCollider.Check += PlayerCollider_Check;
             On.Celeste.Player.TransitionTo += Player_TransitionTo;
             IL.Celeste.LanguageSelectUI.SetNextLanguage += LanguageSelectUI_SetNextLanguage;
-            Everest.Events.Level.OnAfterUpdate += Level_OnAfterUpdate;
         }
         using (new DetourConfigContext(RootBeforeAllConfig).Use())
         {
@@ -113,6 +113,7 @@ public sealed class MiaoNetModule : EverestModule
         ClientRC.Stop();
         Everest.Events.Level.OnCreatePauseMenuButtons -= Level_OnCreatePauseMenuButtons;
         IL.Monocle.Engine.Update -= Engine_Update;
+        On.Monocle.Engine.Update -= Engine_UpdateAfter;
         IL.Monocle.Engine.RenderCore -= Engine_RenderCore;
 #if FREEZE_FRAME_TEST
         IL.Celeste.Player.DashBegin -= Player_DashBegin;
@@ -131,7 +132,6 @@ public sealed class MiaoNetModule : EverestModule
         On.Celeste.PlayerCollider.Check -= PlayerCollider_Check;
         On.Celeste.Player.TransitionTo -= Player_TransitionTo;
         IL.Celeste.LanguageSelectUI.SetNextLanguage -= LanguageSelectUI_SetNextLanguage;
-        Everest.Events.Level.OnAfterUpdate -= Level_OnAfterUpdate;
 
         On.Celeste.PlayerSprite.ctor -= PlayerSprite_ctor;
 
@@ -219,10 +219,22 @@ public sealed class MiaoNetModule : EverestModule
         });
     }
 
-    private static void Level_OnAfterUpdate(Level level)
+    private static void UpdateGhostHairs(Scene? scene)
     {
+        if (scene is not Level level)
+            return;
+
         foreach (MiaoNetGhost.GhostHair hair in level.Tracker.GetComponents<MiaoNetGhost.GhostHair>().Cast<MiaoNetGhost.GhostHair>())
             hair.AltAfterUpdate();
+    }
+
+    private static void UpdateMiaoNetEntities(Scene? scene)
+    {
+        if (scene is null)
+            return;
+
+        foreach (MiaoNetEntity entity in scene.Tracker.GetEntities<MiaoNetEntity>().Cast<MiaoNetEntity>())
+            entity.Update();
     }
 
     // do not dispose schinese textures
@@ -316,17 +328,17 @@ public sealed class MiaoNetModule : EverestModule
         // update components
         cur.GotoNext(MoveType.After, ins => ins.MatchCall("Monocle.MInput", "Update"));
         cur.EmitDelegate(static () => Instance.miaoNetContext?.Update());
+        cur.EmitDelegate(static () =>
+        {
+            // DashAssistFreeze skips Scene.Update, so update MiaoNetEntity manually
+            if (Engine.DashAssistFreeze)
+                UpdateMiaoNetEntities(Engine.Scene);
+        });
 
         // update entities even in freeze frames
         cur.GotoNext(MoveType.After, ins => ins.MatchStsfld<Engine>("FreezeTimer"));
         cur.EmitLdarg0();
-        cur.EmitDelegate(static (Engine engine) =>
-        {
-            if (engine.scene is null)
-                return;
-            foreach (var entity in engine.scene.Tracker.GetEntities<MiaoNetEntity>())
-                entity.Update();
-        });
+        cur.EmitDelegate(static (Engine engine) => UpdateMiaoNetEntities(engine.scene));
 
         cur.GotoNext(MoveType.After, ins => ins.MatchCall<Game>("Update"));
         cur.EmitDelegate(static () =>
@@ -335,6 +347,12 @@ public sealed class MiaoNetModule : EverestModule
             if (ctx is not null && ctx.ChatComponent.Active)
                 Engine.Commands.Open = false;
         });
+    }
+
+    private static void Engine_UpdateAfter(On.Monocle.Engine.orig_Update orig, Engine self, GameTime gameTime)
+    {
+        orig(self, gameTime);
+        UpdateGhostHairs(Engine.Scene);
     }
 
     private static void Engine_RenderCore(ILContext il)
