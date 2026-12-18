@@ -10,6 +10,22 @@ namespace MiaoNet.UnitTest;
 public sealed class ServerStatusSnapshotTests
 {
     [TestMethod]
+    public void ConfiguredTickRateInitializesServerState()
+    {
+        ServiceCollection services = new();
+        services.AddLogging();
+        services.AddOptions();
+        services.Configure<MiaoServerOptions>(options => options.TickRate = 5);
+        services.AddSingleton<NetworkListenerFactory>(_ => _ => new UnusedListener());
+        services.AddSingleton<IMiaoAuthenticator>(new TestAuthenticator());
+        services.AddMiaoServer();
+        using var provider = services.BuildServiceProvider();
+
+        var administration = provider.GetRequiredService<IServerAdministration>();
+        Assert.AreEqual(5, administration.GetStatusSnapshot().TickRate);
+    }
+
+    [TestMethod]
     public void StatusJsonKeepsCapturedMembershipAndLocationAfterPlayersMove()
     {
         ServiceCollection services = new();

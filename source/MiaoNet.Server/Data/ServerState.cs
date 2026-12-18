@@ -10,6 +10,8 @@ public sealed class ServerState : IPlayerScope, IDisposable
 {
     internal ReaderWriterLockSlim StateLock { get; } = new();
 
+    internal int TickRate { get; set; }
+
     private int nextPlayerID;
     private int nextChannelID;
 
@@ -22,8 +24,12 @@ public sealed class ServerState : IPlayerScope, IDisposable
 
     public ImmutableDictionary<int, ServerChannel> Channels => channels;
 
-    public ServerState()
+    public ServerState(int tickRate = PacketTickRate.Default)
     {
+        if (!PacketTickRate.IsValid(tickRate))
+            throw new ArgumentOutOfRangeException(nameof(tickRate), tickRate, "Frame rate must be between 1 and 60 Hz.");
+
+        TickRate = tickRate;
         nextPlayerID = nextChannelID = 0;
 
         players = ImmutableDictionary<int, ServerPlayer>.Empty;

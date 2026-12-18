@@ -58,6 +58,17 @@ public partial class MiaoHttpService
         await JsonSerializer.SerializeAsync(context.Response.OutputStream, response, jsonSerializerOptions);
     }
 
+    private Task TickRate(NameValueCollection query, HttpListenerContext context)
+    {
+        if (context.Request.HttpMethod != "PUT")
+            context.Response.StatusCode = (int)HttpStatusCode.MethodNotAllowed;
+        else if (!int.TryParse(query["rate"], CultureInfo.InvariantCulture, out int rate) || !administration.TrySetTickRate(rate))
+            context.Response.StatusCode = (int)HttpStatusCode.BadRequest;
+        else
+            context.Response.StatusCode = (int)HttpStatusCode.NoContent;
+        return Task.CompletedTask;
+    }
+
     private Task Announce(NameValueCollection query, HttpListenerContext context)
     {
         string? message = query["msg"];

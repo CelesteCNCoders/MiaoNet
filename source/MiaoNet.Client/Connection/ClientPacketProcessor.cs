@@ -56,6 +56,7 @@ internal sealed class ClientPacketProcessor
     {
         r.Register<PacketPlayerJoined>(HandlePacket);
         r.Register<PacketPlayerLeft>(HandlePacket);
+        r.Register<PacketTickRate>(HandlePacket);
         r.Register<PacketPlayerFrame>(HandlePacket);
         r.Register<PacketPlayerLocationChangedNotification>(HandlePacket);
         r.Register<PacketPlayerLocationChangedResponse>(HandlePacket);
@@ -116,6 +117,12 @@ internal sealed class ClientPacketProcessor
         }
         frameBuffer.Enqueue(player.ID, packet.StateDelta);
         PlayerFrameNotification?.Invoke(player, packet);
+    }
+
+    private static void HandlePacket(ClientState state, PacketEnvelope envelope, PacketTickRate packet)
+    {
+        state.TickRate = packet.TickRate;
+        Logger.Info(LT.MiaoNetConnection, $"Server changed client frame tick rate to {packet.TickRate} Hz.");
     }
 
     private void HandlePacket(ClientState state, PacketEnvelope envelope, PacketPlayerLocationChangedNotification packet)

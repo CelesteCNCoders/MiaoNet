@@ -38,11 +38,14 @@ public sealed class ClientState
     public PlayerPresenceMessage PlayerPresenceMessage { get; }
 
     public bool ShowAvatar { get; }
+    public int TickRate { get; internal set; }
+    public float FrameInterval => 1f / TickRate;
 
     public event Action? SelfLocationChanged;
 
     public ClientState(PacketClientInitial clientInitial, bool showAvatar)
     {
+        TickRate = clientInitial.TickRate;
         PlayerPresenceMessage = clientInitial.PlayerPresenceMessage;
         ShowAvatar = showAvatar;
         players = new();

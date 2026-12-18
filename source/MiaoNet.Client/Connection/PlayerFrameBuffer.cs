@@ -5,16 +5,18 @@ namespace Celeste.Mod.MiaoNet;
 internal readonly struct InterpolatedFrame
 {
     private readonly float progress;
+    private readonly float maxDistance;
     private readonly FollowerInfoDelta[]? followers;
 
     public Vector2 Position { get; }
     public bool InterpolatePlayer { get; }
     public DetachedHoldableInfo[] DetachedHoldables { get; }
 
-    public InterpolatedFrame(Vector2 start, PlayerStateDelta next, float progress, bool interpolatePlayer)
+    public InterpolatedFrame(Vector2 start, PlayerStateDelta next, float progress, float maxDistance)
     {
         this.progress = progress;
-        InterpolatePlayer = interpolatePlayer;
+        this.maxDistance = maxDistance;
+        InterpolatePlayer = CanInterpolate(start, next.Position);
         DetachedHoldables = next.DetachedHoldables;
         Position = Lerp(start, next.Position, progress).Round();
         // A new follower list has no index correspondence with the current one.
@@ -25,7 +27,14 @@ internal readonly struct InterpolatedFrame
         => followers is null ? start : Lerp(start, followers[index].Offset, progress).Round();
 
     public Vector2 GetDetachedPosition(Vector2 start, Vector2 end)
-        => PlayerFrameBuffer.CanInterpolate(start, end) ? Lerp(start, end, progress).Round() : start;
+        => CanInterpolate(start, end) ? Lerp(start, end, progress).Round() : start;
+
+    private bool CanInterpolate(Vector2 start, Vector2 end)
+    {
+        float dx = end.X - start.X;
+        float dy = end.Y - start.Y;
+        return dx * dx + dy * dy <= maxDistance * maxDistance;
+    }
 
     private static Vector2 Lerp(Vector2 start, Vector2 end, float t)
         => new(float.Lerp(start.X, end.X, t), float.Lerp(start.Y, end.Y, t));
@@ -36,22 +45,19 @@ internal readonly struct InterpolatedFrame
 /// </summary>
 internal sealed class PlayerFrameBuffer
 {
-    // Shared by sender and playback for interpolation testing.
-    internal const float FrameInterval = 1f / 60f;
     // Allow one interpolation target and one early arrival without speeding up.
     private const int TargetFrames = 2;
     private const float CatchUpWindow = 0.2f;
     private const float MaxPlaybackRate = 2f;
     private const float FastForwardThreshold = 0.5f;
     private const float MinTeleportDistance = 32f;
-    private const float MaxMovementPerFrame = 800f * FrameInterval;
-    private const float MaxInterpolationDistance = MaxMovementPerFrame > MinTeleportDistance ? MaxMovementPerFrame : MinTeleportDistance;
+    private const float MaxSpeed = 800f;
 
     private sealed class Playback
     {
         public readonly Queue<PlayerStateDelta> Pending = new();
         public Vector2? Start;
-        public float Elapsed;
+        public float Progress;
     }
 
     private readonly Dictionary<int, Playback> frameQueues = new();
@@ -74,6 +80,8 @@ internal sealed class PlayerFrameBuffer
 
     public void Consume(ClientState state, float deltaTime, bool interpolate = true)
     {
+        float interval = state.FrameInterval;
+        float maxDistance = Math.Max(MinTeleportDistance, MaxSpeed * interval);
         foreach (var (id, playback) in frameQueues)
         {
             var queue = playback.Pending;
@@ -84,13 +92,13 @@ internal sealed class PlayerFrameBuffer
             if (starting)
                 PlayNext(player, playback);
 
-            float excess = (queue.Count - TargetFrames) * FrameInterval - playback.Elapsed;
+            float excess = (queue.Count - TargetFrames - playback.Progress) * interval;
             if (excess > FastForwardThreshold)
             {
                 Logger.Debug(LT.MiaoNetSync, $"Frame backlog for {player.Info}: advancing {queue.Count - TargetFrames} frames.");
                 while (queue.Count > TargetFrames)
                     PlayNext(player, playback);
-                playback.Elapsed = 0f;
+                playback.Progress = 0f;
                 continue;
             }
 
@@ -98,33 +106,26 @@ internal sealed class PlayerFrameBuffer
                 continue;
 
             float rate = Math.Clamp(1f + excess / CatchUpWindow, 1f, MaxPlaybackRate);
-            playback.Elapsed += deltaTime * rate;
-            while (playback.Elapsed >= FrameInterval && queue.Count > 0)
+            playback.Progress += deltaTime * rate / interval;
+            while (playback.Progress >= 1f && queue.Count > 0)
             {
-                playback.Elapsed -= FrameInterval;
+                playback.Progress -= 1f;
                 PlayNext(player, playback);
             }
 
             if (!queue.TryPeek(out var next))
             {
-                playback.Elapsed = 0f;
+                playback.Progress = 0f;
                 continue;
             }
 
-            if (interpolate && playback.Elapsed > 0f && playback.Start is Vector2 start)
+            if (interpolate && playback.Progress > 0f && playback.Start is Vector2 start)
             {
-                bool interpolatePlayer = CanInterpolate(start, next.Position);
-                if (interpolatePlayer || next.DetachedHoldables.Length > 0)
-                    InterpolatedFrameTick?.Invoke(player, new(start, next, playback.Elapsed / FrameInterval, interpolatePlayer));
+                InterpolatedFrame sample = new(start, next, playback.Progress, maxDistance);
+                if (sample.InterpolatePlayer || next.DetachedHoldables.Length > 0)
+                    InterpolatedFrameTick?.Invoke(player, sample);
             }
         }
-    }
-
-    internal static bool CanInterpolate(Vector2 start, Vector2 end)
-    {
-        float dx = end.X - start.X;
-        float dy = end.Y - start.Y;
-        return dx * dx + dy * dy <= MaxInterpolationDistance * MaxInterpolationDistance;
     }
 
     private void PlayNext(OnlinePlayer player, Playback playback)

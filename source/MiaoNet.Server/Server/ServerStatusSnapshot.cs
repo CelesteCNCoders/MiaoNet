@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace MiaoNet.Server;
 
-public sealed record ServerStatusSnapshot(int PlayersCount, ImmutableArray<ServerStatusSnapshot.Channel> Channels)
+public sealed record ServerStatusSnapshot(int PlayersCount, int TickRate, ImmutableArray<ServerStatusSnapshot.Channel> Channels)
 {
     public sealed record Channel(int ID, string Name, bool IsPrivate, ImmutableArray<Player> Players);
 

@@ -2,6 +2,7 @@ namespace MiaoNet.Shared;
 
 internal static class SR
 {
+    public const string InvalidTickRate = "Tick rate must be between 1 and 60 Hz.";
     public const string MissingPooledString
         = "A pooled string(id {0}) is missing but doesn't contain value.";
     public const string PooledStringValueNotMatch

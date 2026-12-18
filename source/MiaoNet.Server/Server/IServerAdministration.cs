@@ -10,5 +10,7 @@ public interface IServerAdministration
 
     ServerStatusSnapshot GetStatusSnapshot();
 
+    bool TrySetTickRate(int tickRate);
+
     void Announce(string message);
 }

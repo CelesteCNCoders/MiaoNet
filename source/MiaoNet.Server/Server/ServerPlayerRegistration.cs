@@ -85,7 +85,8 @@ internal sealed class ServerPlayerRegistration
             chatInfos,
             playerInfos,
             new(strings.PlayerJoined, strings.PlayerLeft),
-            strings.PlayerJoinMessage
+            strings.PlayerJoinMessage,
+            state.TickRate
         );
     }
 

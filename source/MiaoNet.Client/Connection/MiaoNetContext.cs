@@ -186,6 +186,7 @@ public sealed partial class MiaoNetContext
     private void OnInitialized(ConnectingState connecting, MiaoNetSession session)
     {
         PacketClientInitial packetClientInitial = session.Initial;
+        Logger.Info(LT.MiaoNetConnection, $"Server set client frame tick rate to {packetClientInitial.TickRate} Hz.");
 #if USE_CELEMIAO_AUTH
         MiaoNetModule.Settings.LastName = packetClientInitial.SelfPlayerInfo.Name;
         byte[]? refreshedAuthenticationData = session.HandshakeAck.AuthenticationData;

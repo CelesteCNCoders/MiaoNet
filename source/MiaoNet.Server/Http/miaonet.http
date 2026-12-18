@@ -9,6 +9,11 @@ GET http://{{host}}/status
 
 ###
 
+# set player frame rate (Hz)
+PUT http://{{host}}/tickrate?rate=10
+
+###
+
 # kick player (by cid)
 @cid=1
 @reason=Reason here.

@@ -2,12 +2,36 @@ using System.Buffers;
 using MiaoNet.Server;
 using MiaoNet.Shared;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MiaoNet.UnitTest;
 
 [TestClass]
 public sealed class ServerPlayerRegistrationTests
 {
+    [TestMethod]
+    public void TickRateReachesOnlinePlayersAndSubsequentRegistrations()
+    {
+        using ServerState state = new();
+        ServerAdministration admin = new(state, new(), NullLogger<ServerAdministration>.Instance);
+        state.AddPlayer(CreateRecipient(state.MainChannel, 1, out var online));
+        Assert.IsTrue(admin.TrySetTickRate(5));
+        Assert.IsFalse(admin.TrySetTickRate(0));
+        Assert.IsFalse(admin.TrySetTickRate(61));
+        Assert.IsTrue(admin.TrySetTickRate(5));
+        Assert.AreEqual(5, ((PacketTickRate)online.Packets.Single()).TickRate);
+        Assert.AreEqual(5, admin.GetStatusSnapshot().TickRate);
+
+        var registration = CreateRegistration(state);
+        var player = CreateRecipient(state.MainChannel, 2, out var joining);
+        ServerConnectionLifecycle lifecycle = new(() => registration.RemoveAndNotify(player), () => { });
+        registration.Register(player, LanguageCode.English, lifecycle);
+        var initial = (PacketClientInitial)joining.Packets.Single();
+        var bytes = RefBinarySerialization.Serialize(initial);
+        Assert.AreEqual(5, RefBinarySerialization.Deserialize<PacketClientInitial>(bytes).TickRate);
+        lifecycle.Finish();
+    }
+
     [TestMethod]
     public void RegistrationQueuesInitialSnapshotBeforePublicJoinNotification()
     {

@@ -9,6 +9,7 @@ public sealed class MockInstance : IAsyncDisposable
     private const int Port = 21473;
 
     private Vector2 position;
+    private volatile int tickRate;
 
     public readonly string Name;
 
@@ -34,11 +35,12 @@ public sealed class MockInstance : IAsyncDisposable
     {
         while (!token.IsCancellationRequested)
         {
-            position = new(position.X + Random.Shared.Next(0, 30) / 60f, position.Y);
+            float interval = 1f / tickRate;
+            position = new(position.X + Random.Shared.Next(0, 30) * interval, position.Y);
             PlayerStateDelta d = new(position, "idle", 0, Vector2.One, PlayerStateDelta.FrameFlags.None, PlayerStateFlags.FacingLeft);
             connection.TryQueuePacket(new PacketPlayerFrame(d));
 
-            await Task.Delay((int)(1f / 60f * 1000f), token);
+            await Task.Delay((int)Math.Ceiling(interval * 1000f), token);
         }
     }
 
@@ -82,6 +84,7 @@ public sealed class MockInstance : IAsyncDisposable
             )
         );
 
+        tickRate = connection.Initial.TickRate;
         Task frameTask = FrameLoop(connection, token);
         Task receivingTask = HandlePacketsAsync(connection, token);
 
@@ -99,6 +102,8 @@ public sealed class MockInstance : IAsyncDisposable
     {
         await foreach (EnvelopedPacket frame in connection.ReadPacketsAsync(token))
         {
+            if (frame.Packet is PacketTickRate update)
+                tickRate = update.TickRate;
             if (frame.Packet is not PacketBeTeleportedRequest teleportRequest)
                 continue;
 

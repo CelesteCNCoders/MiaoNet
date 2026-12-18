@@ -46,6 +46,22 @@ public sealed class ClientPacketProcessorTests
     }
 
     [TestMethod]
+    public void TickRateChangePreservesInterpolationProgress()
+    {
+        var (state, remote, buffer, processor) = CreateClient();
+        buffer.Enqueue(remote.ID, CreateDelta(default));
+        buffer.Enqueue(remote.ID, new(new(80, 0), "idle", 0, Vector2.One, default, default));
+        buffer.Consume(state, 0f);
+        buffer.Consume(state, state.FrameInterval / 4);
+        var bytes = RefBinarySerialization.Serialize(new PacketTickRate(5));
+        processor.Dispatch(state, new(default, RefBinarySerialization.Deserialize<PacketTickRate>(bytes)));
+        List<Vector2> samples = new();
+        buffer.InterpolatedFrameTick += (_, frame) => samples.Add(frame.Position);
+        buffer.Consume(state, 0.05f);
+        CollectionAssert.AreEqual(new[] { new Vector2(40, 0) }, samples);
+    }
+
+    [TestMethod]
     public void DetachedMovementContinuesAcrossPlayerTeleport()
     {
         var (state, remote, buffer, _) = CreateClient();
@@ -62,7 +78,7 @@ public sealed class ClientPacketProcessorTests
         buffer.Enqueue(remote.ID, first);
         buffer.Enqueue(remote.ID, next);
         buffer.Consume(state, 0f);
-        buffer.Consume(state, PlayerFrameBuffer.FrameInterval / 2);
+        buffer.Consume(state, state.FrameInterval / 2);
         CollectionAssert.AreEqual(new[] { new Vector2(12, 9) }, samples);
     }
 
@@ -88,9 +104,9 @@ public sealed class ClientPacketProcessorTests
         Assert.AreSame(baseline, remote.State);
         Assert.AreEqual("moving", remote.State!.FollowerInfos[0].AnimationID.Value);
         buffer.Consume(state, 0f);
-        buffer.Consume(state, PlayerFrameBuffer.FrameInterval / 2);
+        buffer.Consume(state, state.FrameInterval / 2);
         Assert.AreEqual("idle", ghostState.FollowerInfos[0].AnimationID.Value);
-        buffer.Consume(state, PlayerFrameBuffer.FrameInterval / 2);
+        buffer.Consume(state, state.FrameInterval / 2);
         Assert.AreEqual("moving", ghostState.FollowerInfos[0].AnimationID.Value);
     }
 
@@ -108,7 +124,7 @@ public sealed class ClientPacketProcessorTests
 
         processor.Dispatch(state, new(envelope, new PacketPlayerFrame(CreateDelta(PlayerStateDelta.FrameFlags.None))));
         processor.Dispatch(state, new(envelope, new PacketPlayerLocationChangedNotification(location, nextState)));
-        buffer.Consume(state, PlayerFrameBuffer.FrameInterval);
+        buffer.Consume(state, state.FrameInterval);
 
         Assert.AreSame(nextState, remote.State);
         Assert.IsEmpty(played);
@@ -128,11 +144,11 @@ public sealed class ClientPacketProcessorTests
         buffer.Consume(state, 0f);
         buffer.Consume(state, 1f);
         buffer.Enqueue(remote.ID, second);
-        buffer.Consume(state, PlayerFrameBuffer.FrameInterval / 2);
+        buffer.Consume(state, state.FrameInterval / 2);
         CollectionAssert.AreEqual(new[] { first }, played);
         CollectionAssert.AreEqual(new[] { new Vector2(8, -2) }, samples);
 
-        buffer.Consume(state, PlayerFrameBuffer.FrameInterval / 2);
+        buffer.Consume(state, state.FrameInterval / 2);
         buffer.Consume(state, 1f);
         CollectionAssert.AreEqual(new[] { first, second }, played);
         Assert.HasCount(1, samples);
@@ -153,7 +169,7 @@ public sealed class ClientPacketProcessorTests
         buffer.Enqueue(remote.ID, first);
         buffer.Enqueue(remote.ID, next);
         buffer.Consume(state, 0f);
-        buffer.Consume(state, PlayerFrameBuffer.FrameInterval / 2);
+        buffer.Consume(state, state.FrameInterval / 2);
 
         Assert.HasCount(1, samples);
         Assert.AreEqual(new Vector2(2, 2), samples[0].Position);
@@ -172,12 +188,12 @@ public sealed class ClientPacketProcessorTests
             buffer.Enqueue(remote.ID, new(new(x, 0), "idle", 0, Vector2.One, default, default));
 
         buffer.Consume(state, 0f, interpolate: false);
-        buffer.Consume(state, PlayerFrameBuffer.FrameInterval / 2, interpolate: false);
+        buffer.Consume(state, state.FrameInterval / 2, interpolate: false);
         CollectionAssert.AreEqual(new float[] { 0 }, played);
         Assert.IsEmpty(samples);
-        buffer.Consume(state, PlayerFrameBuffer.FrameInterval / 2, interpolate: false);
+        buffer.Consume(state, state.FrameInterval / 2, interpolate: false);
         CollectionAssert.AreEqual(new float[] { 0, 4 }, played);
-        buffer.Consume(state, PlayerFrameBuffer.FrameInterval / 2, interpolate: true);
+        buffer.Consume(state, state.FrameInterval / 2, interpolate: true);
         CollectionAssert.AreEqual(new float[] { 6 }, samples);
     }
 
@@ -190,13 +206,13 @@ public sealed class ClientPacketProcessorTests
         buffer.FrameTick += (_, frame) => played.Add(frame.Position.X);
         buffer.InterpolatedFrameTick += (_, frame) => position = frame.Position.X;
         for (int i = 0; i <= 3; i++)
-            buffer.Enqueue(remote.ID, new(new(i, 0), "idle", 0, Vector2.One, default, default));
+            buffer.Enqueue(remote.ID, new(new(i * 32, 0), "idle", 0, Vector2.One, default, default));
 
         buffer.Consume(state, 0f);
-        buffer.Consume(state, PlayerFrameBuffer.FrameInterval / 4);
-        Assert.IsTrue(position > 0.25f && position <= 0.5f);
+        buffer.Consume(state, state.FrameInterval / 4);
+        Assert.IsTrue(position > 8f && position <= 16f);
         buffer.Consume(state, 1f);
-        CollectionAssert.AreEqual(new float[] { 0, 1, 2, 3 }, played);
+        CollectionAssert.AreEqual(new float[] { 0, 32, 64, 96 }, played);
     }
 
     [TestMethod]
@@ -207,14 +223,14 @@ public sealed class ClientPacketProcessorTests
         List<float> samples = new();
         buffer.FrameTick += (_, frame) => played.Add(frame.Position.X);
         buffer.InterpolatedFrameTick += (_, frame) => samples.Add(frame.Position.X);
-        var positions = Enumerable.Range(0, 64).Select(i => (float)i).ToArray();
+        var positions = Enumerable.Range(0, 64).Select(i => i * 2f).ToArray();
         foreach (float x in positions)
             buffer.Enqueue(remote.ID, new(new(x, 0), "idle", 0, Vector2.One, default, default));
 
         buffer.Consume(state, 0f);
         Assert.IsTrue(played.Count > 1 && played.Count < positions.Length);
-        buffer.Consume(state, PlayerFrameBuffer.FrameInterval / 2);
-        CollectionAssert.AreEqual(new[] { played[^1] + 0.5f }, samples);
+        buffer.Consume(state, state.FrameInterval / 2);
+        CollectionAssert.AreEqual(new[] { played[^1] + 1f }, samples);
         buffer.Consume(state, 1f);
         CollectionAssert.AreEqual(positions, played);
     }
@@ -232,13 +248,13 @@ public sealed class ClientPacketProcessorTests
         buffer.Enqueue(remote.ID, new(new(208, -96), "run", 0, Vector2.One, default, default));
 
         buffer.Consume(state, 0f);
-        buffer.Consume(state, PlayerFrameBuffer.FrameInterval / 2);
+        buffer.Consume(state, state.FrameInterval / 2);
         Assert.IsEmpty(samples);
         CollectionAssert.AreEqual(new[] { Vector2.Zero }, played);
 
-        buffer.Consume(state, PlayerFrameBuffer.FrameInterval / 2);
+        buffer.Consume(state, state.FrameInterval / 2);
         CollectionAssert.AreEqual(new[] { Vector2.Zero, new Vector2(200, -100) }, played);
-        buffer.Consume(state, PlayerFrameBuffer.FrameInterval / 2);
+        buffer.Consume(state, state.FrameInterval / 2);
         CollectionAssert.AreEqual(new[] { new Vector2(204, -98) }, samples);
     }
 
@@ -261,9 +277,9 @@ public sealed class ClientPacketProcessorTests
         buffer.Enqueue(remote.ID, second);
         buffer.Enqueue(remote.ID, replacement);
         buffer.Consume(state, 0f);
-        buffer.Consume(state, PlayerFrameBuffer.FrameInterval / 2);
-        buffer.Consume(state, PlayerFrameBuffer.FrameInterval / 2);
-        buffer.Consume(state, PlayerFrameBuffer.FrameInterval / 2);
+        buffer.Consume(state, state.FrameInterval / 2);
+        buffer.Consume(state, state.FrameInterval / 2);
+        buffer.Consume(state, state.FrameInterval / 2);
         CollectionAssert.AreEqual(new[] { new Vector2(-6, 4), new Vector2(-8, 6) }, samples);
     }
 

@@ -174,7 +174,9 @@ public sealed partial class MainComponent : MiaoNetComponent
             SendPlayerFrame(player, selfState, settings.FollowersSyncMode.HasSend, inFreezeFrames: false);
             inFreezeFramesSent = false;
         }
-        else if (settings.GroupPhotoMode ? level.OnInterval(1f / 2f) : level.OnRawInterval(PlayerFrameBuffer.FrameInterval))
+        else if (settings.GroupPhotoMode
+            ? level.OnInterval(Math.Max(0.5f, ClientState.FrameInterval))
+            : level.OnRawInterval(ClientState.FrameInterval))
         {
             SendPlayerFrame(player, selfState, settings.FollowersSyncMode.HasSend, inFreezeFrames: false);
         }
