@@ -2,7 +2,6 @@ using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Runtime.InteropServices;
-using Celeste.Mod.ChatInputBox;
 using MiaoNet.Shared;
 
 namespace Celeste.Mod.MiaoNet;

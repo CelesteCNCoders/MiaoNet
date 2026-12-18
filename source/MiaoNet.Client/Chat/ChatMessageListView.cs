@@ -1,100 +1,66 @@
-using System.Globalization;
 using Microsoft.Xna.Framework.Input;
 
-namespace Celeste.Mod.ChatInputBox;
+namespace Celeste.Mod.MiaoNet;
 
-public sealed class ChatMessageListView
+internal sealed class ChatMessageListView(ChatMessageManager chatMessageManager)
 {
     private record struct ChatMessageViewState(float ShowTimer, float FadeOut = 1f, float CounterPopTimer = 0f);
     private readonly Dictionary<ChatItem, ChatMessageViewState> viewStates = new();
-
-
-    private ChatMessageManager chatMessageManager;
-    private readonly IScalelessTextRenderer textRenderer;
-
-    private bool active;
 
     private float lastMouseScrollWheelValue;
     private float targetScroll;
     private float scroll;
 
-    private List<ChatItem> chatLog => active || NewMessagesShowing == NewMessageShowingMode.WithTab
-        ? chatMessageManager.ActiveChatLog
-        : NewMessagesShowing == NewMessageShowingMode.ShowAll
-            ? chatMessageManager.GlobalChatLog
-            : [];
-    private List<ChatItem> fullChatLog => chatMessageManager.AllChatLog;
-
-
-    public float BackgroundOpacity { get; set; } = 0.5f;
-
-    public float TextOpacity { get; set; } = 1f;
-
-    public float IdleHeight { get; set; } = 0.2f;
-
-    public float ActiveHeight { get; set; } = 0.8f;
-
-    public float ShowDuration { get; set; } = 8f;
-
-    public NewMessageShowingMode NewMessagesShowing { get; set; } = NewMessageShowingMode.ShowAll;
-
-    public bool FancyFoldCounter { get; set; } = true;
+    private IReadOnlyList<ChatItem> GetChatLog(bool active)
+        => active ? chatMessageManager.ActiveChatLog : MiaoNetModule.Settings.NewMessagesShowing switch
+        {
+            NewMessageShowingMode.WithTab => chatMessageManager.ActiveChatLog,
+            NewMessageShowingMode.HideAll => [],
+            _ => chatMessageManager.GlobalChatLog
+        };
 
     // drives the rainbow color of the fold counter
     private float counterAnimClock;
-
-    public float MessageYPadding { get; set; } = 8f;
 
     private ChatMessageViewState getOrInitViewState(ChatItem key)
     {
         if (!viewStates.TryGetValue(key, out var viewState))
         {
             // a freshly folded line appears with its counter pop animation playing
+            int showDuration = MiaoNetModule.Settings.ChatDisplayDuration;
             viewState = key.RepeatCount > 1
-                ? new(ShowDuration, CounterPopTimer: FoldCounter.PopDuration)
-                : new(ShowDuration);
+                ? new(showDuration, CounterPopTimer: FoldCounter.PopDuration)
+                : new(showDuration);
         }
         return viewState;
     }
 
-
-    public ChatMessageListView(ChatMessageManager chatMessageManager, IScalelessTextRenderer textRenderer)
+    private float ClampScrollValue(float value, bool active)
     {
-        this.chatMessageManager = chatMessageManager;
-        this.textRenderer = textRenderer;
-    }
-
-    private float ClampScrollValue(float value)
-    {
+        var settings = MiaoNetModule.Settings;
         // can we avoid recalculating these?
         const float Margin = 16f;
         const float Padding = 8f;
         const float MessageYPadding = 8f;
 
-        float messageLineHeight = (textRenderer.LineHeight + 2 * MessageYPadding);
-        float totalMessagesHeight = chatLog.Count * messageLineHeight;
+        float lineHeight = MiaoNetFont.ENZhsLineHeight * settings.ChatUIScaleValue;
+        float messageLineHeight = lineHeight + 2 * MessageYPadding;
+        float totalMessagesHeight = GetChatLog(active).Count * messageLineHeight;
 
-        float lineHeight = textRenderer.LineHeight;
         float baseY = Engine.Height - Margin - lineHeight * 1.5f - Padding;
-        float maxHeightV = (active ? ActiveHeight : IdleHeight) * baseY;
+        float maxHeightV = (active ? settings.ActiveChatHeightValue : settings.IdleChatHeightValue) * baseY;
         maxHeightV = (int)(maxHeightV / messageLineHeight) * messageLineHeight;
 
         return Math.Clamp(value, 0f, Math.Max(totalMessagesHeight - maxHeightV, 0f));
     }
 
-    public void Activate()
+    public void ResetScroll()
     {
-        active = true;
-    }
-
-    public void Deactivate()
-    {
-        active = false;
         targetScroll = 0f;
         scroll = 0f;
     }
 
-    public void Update()
+    public void Update(bool active)
     {
         counterAnimClock += Engine.RawDeltaTime;
 
@@ -111,10 +77,11 @@ public sealed class ChatMessageListView
             scrollDelta -= KeyboardScrollSpeed * Engine.RawDeltaTime;
 
         targetScroll += scrollDelta;
-        targetScroll = ClampScrollValue(targetScroll);
+        targetScroll = ClampScrollValue(targetScroll, active);
         float maxMove = Math.Max(Math.Abs(targetScroll - scroll), 8f) * 8f * Engine.RawDeltaTime;
         scroll = Calc.Approach(scroll, targetScroll, maxMove);
 
+        var fullChatLog = chatMessageManager.AllChatLog;
         for (int i = fullChatLog.Count - 1; i >= 0; i--)
         {
             var item = fullChatLog[i];
@@ -152,19 +119,21 @@ public sealed class ChatMessageListView
         }
     }
 
-    public void Render()
+    public void Render(bool active, float scale)
     {
-        // if (showingChatLog.Count == 0)
-        //     return;
+        var chatLog = GetChatLog(active);
+        if (chatLog.Count == 0)
+            return;
 
+        var settings = MiaoNetModule.Settings;
         const float Margin = 16f;
         const float Padding = 8f;
 
-        float inputBoxTopY = Engine.Height - Margin - textRenderer.LineHeight - Padding * 2f;
-        float tabViewTopY = inputBoxTopY - textRenderer.LineHeight - Padding * 2f;
+        float lineHeight = MiaoNetFont.ENZhsLineHeight * scale;
+        float inputBoxTopY = Engine.Height - Margin - lineHeight - Padding * 2f;
+        float tabViewTopY = inputBoxTopY - lineHeight - Padding * 2f;
 
-        float lineHeight = textRenderer.LineHeight;
-        float messageLineHeight = lineHeight + 2 * MessageYPadding;
+        float messageLineHeight = lineHeight + 2 * settings.ChatMessagePadding;
 
         float baseY = active ? tabViewTopY : inputBoxTopY;
         Vector2 baseLoc = new Vector2(Margin, baseY);
@@ -195,7 +164,7 @@ public sealed class ChatMessageListView
             DrawSingleMessage(chatLog[firstVisibleMessageIndex + 1], baseLoc.X, pCurY, alpha);
         }
 
-        float maxHeightV = (active ? ActiveHeight : IdleHeight) * baseY;
+        float maxHeightV = (active ? settings.ActiveChatHeightValue : settings.IdleChatHeightValue) * baseY;
         maxHeightV = (int)(maxHeightV / messageLineHeight) * messageLineHeight;
         int nextInvisibleMessageIndex = -1;
         for (int i = firstVisibleMessageIndex; i >= 0; i--)
@@ -216,22 +185,19 @@ public sealed class ChatMessageListView
             float alpha = 1f - (baseLoc.Y - maxHeightV - curY) / messageLineHeight;
             DrawSingleMessage(chatLog[nextInvisibleMessageIndex], baseLoc.X, curY, alpha);
         }
-    }
 
-    private bool DrawSingleMessage(ChatItem chatItem, float x, float curY, float alpha)
-    {
-        var state = getOrInitViewState(chatItem);
-        float fade = state.FadeOut;
-        if (active)
-            fade = 1f;
-        else if (fade == 0f)
-            return false;
-        fade *= alpha;
-        chatItem.render(x, curY, fade, BackgroundOpacity, TextOpacity, MessageYPadding, textRenderer,
-            FancyFoldCounter, counterAnimClock,
-            1f - state.CounterPopTimer / FoldCounter.PopDuration);
-        return true;
+        bool DrawSingleMessage(ChatItem item, float x, float y, float alpha)
+        {
+            var state = getOrInitViewState(item);
+            float fade = active ? 1f : state.FadeOut;
+            if (fade == 0f)
+                return false;
 
+            item.Render(x, y, fade * alpha, settings.ChatBackgroundOpacityValue, settings.ChatTextOpacityValue,
+                settings.ChatMessagePadding, scale, settings.FancyFoldCounter, counterAnimClock,
+                1f - state.CounterPopTimer / FoldCounter.PopDuration);
+            return true;
+        }
     }
 
     public void CleanUp()
