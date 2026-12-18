@@ -91,7 +91,7 @@ internal sealed class ChatMessageManager
     public void CycleTabBackward()
         => CycleTab(1);
 
-    public void CycleTab(int offset)
+    private void CycleTab(int offset)
     {
         int totalTabs = channels.Count + 1;
         activeTabIndex = (((activeTabIndex + 1 + offset) % totalTabs) + totalTabs) % totalTabs - 1;
@@ -99,12 +99,15 @@ internal sealed class ChatMessageManager
 
     public void SelectGlobalTab() => activeTabIndex = -1;
 
+    public void AddLocalChat(ChatText text)
+        => AppendEntry(new ChatItem(text), null);
+
     // Add to all tabs when channelId == null (system/announcement/private/local messages).
     // With a foldKey, a repeat within FoldWindowSeconds replaces the old line at the bottom
     // with foldedText and a bumped RepeatCount.
     public void AddChatMessage(
-        ChatItem message,
         DateTime dateTime,
+        ChatText text,
         int? channelId,
         string? foldKey = null,
         ChatText? foldedText = null
@@ -112,7 +115,7 @@ internal sealed class ChatMessageManager
     {
         if (foldKey is null || foldedText is null)
         {
-            AppendEntry(message, channelId);
+            AppendEntry(new ChatItem(dateTime, text), channelId);
             return;
         }
 
@@ -130,6 +133,7 @@ internal sealed class ChatMessageManager
             return;
         }
 
+        var message = new ChatItem(dateTime, text);
         AppendEntry(message, channelId);
         PruneFoldEntries(dateTime);
         foldEntries[foldKey] = new FoldEntry(message, dateTime);
@@ -223,12 +227,10 @@ internal sealed class ChatMessageManager
 
     public void CleanUp()
     {
-        entries.Clear();
+        CleanHistory();
         channels.Clear();
         channelsById.Clear();
-        foldEntries.Clear();
         activeTabIndex = -1;
-        revision++;
     }
 
     public void CleanHistory()
