@@ -20,7 +20,8 @@ public sealed class ChatCompletionProvider : ICompletionProvider
 
     public IEnumerable<Completion>? GetCompletions(string input)
     {
-        if (context.ClientState is null)
+        ClientState? state = context.ClientState;
+        if (state is null)
             return null;
 
         string emojiApplied = Emoji.Apply(input);
@@ -31,18 +32,18 @@ public sealed class ChatCompletionProvider : ICompletionProvider
         if (completions is not null)
             return completions;
 
-        completions = GetMentionCompletions(input);
+        completions = GetMentionCompletions(state, input);
         if (completions is not null)
             return completions;
 
-        completions = GetCommandCompletions(emojiApplied);
+        completions = GetCommandCompletions(state, emojiApplied);
         if (completions is not null)
             return completions;
 
         return null;
     }
 
-    private IEnumerable<Completion>? GetMentionCompletions(string input)
+    private IEnumerable<Completion>? GetMentionCompletions(ClientState state, string input)
     {
         int atIndex = ChatFreeTextScanner.FindTrailingMentionStart(input);
         if (atIndex == -1)
@@ -50,7 +51,6 @@ public sealed class ChatCompletionProvider : ICompletionProvider
 
         string partial = input[(atIndex + 1)..];
         int remove = partial.Length;
-        var state = context.ClientState!;
         return from p in state.AllPlayers
                let name = p.Info.Name
                where name.Contains(partial, sc)
@@ -74,7 +74,7 @@ public sealed class ChatCompletionProvider : ICompletionProvider
                select new Completion(e, $"{(char)(Emoji.Get(e) + Emoji.Start)} {e}", remove, ':', shouldCloseMenu: true);
     }
 
-    private IEnumerable<Completion>? GetCommandCompletions(string input)
+    private IEnumerable<Completion>? GetCommandCompletions(ClientState state, string input)
     {
         if (!input.StartsWith('/'))
             return null;
@@ -97,7 +97,6 @@ public sealed class ChatCompletionProvider : ICompletionProvider
                 var segType = matchedCommand.Segments[ind];
                 string part = ind >= segments.Count ? string.Empty : segments[ind];
                 int remove = part.Length;
-                var state = context.ClientState!;
                 switch (segType)
                 {
                 case CommandSegmentType.Player:
@@ -105,7 +104,10 @@ public sealed class ChatCompletionProvider : ICompletionProvider
                 case CommandSegmentType.PlayerSameChannel:
                     return GetPlayerNameCompletions(state.SelfChannel.Players, part);
                 case CommandSegmentType.PlayerSameMap:
-                    return GetPlayerNameCompletions(state.SelfChannel.Players.Where(p => p.ShouldSyncFrom(state.Self)), part);
+                    return GetPlayerNameCompletions(state.SelfChannel.Players.Where(p =>
+                        !state.Self.Location.IsEmpty
+                        && !p.Location.IsInDebugMap
+                        && p.Location.Map == state.Self.Location.Map), part);
                 case CommandSegmentType.Channel:
                     return from pair in state.Channels
                            let c = pair.Value
