@@ -10,6 +10,7 @@
 ```json
 {
   "PlayersCount": 2,
+  "TickRate": 60,
   "Channels": [
     {
       "ID": 0,
@@ -28,6 +29,12 @@
 ```
 
 `Location` 的内容不透明, 不建议尝试解析它.
+
+## `/tickrate`
+
+服务端启动时从 `MiaoServer:Network:TickRate` 读取客户端常规玩家发帧频率，范围为 1 到 60 Hz，默认值为 60。配置不热重载，服务端重启后生效。运行期间可使用 `PUT /tickrate?rate=5` 即时调整；`rate` 必须是 1 到 60 之间的整数。即时调整对在线和后续加入的客户端生效，可通过 `/status` 的 `TickRate` 查看。冻结开始和结束时客户端仍会立即发帧。
+
+成功返回 `204 No Content`，参数缺失或无效返回 `400 Bad Request`，其他请求方法返回 `405 Method Not Allowed`。
 
 ## `/player`
 

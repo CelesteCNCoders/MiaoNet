@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
@@ -7,25 +6,33 @@ using MiaoNet.Shared;
 namespace MiaoNet.Server;
 
 [DebuggerDisplay("Players count = {players.Count}, Channels count = {channels.Count}")]
-public sealed class ServerState : IPlayerScope
+public sealed class ServerState : IPlayerScope, IDisposable
 {
+    internal ReaderWriterLockSlim StateLock { get; } = new();
+
+    internal int TickRate { get; set; }
+
     private int nextPlayerID;
     private int nextChannelID;
 
-    private ImmutableDictionary<int, MiaoClientConnection> players;
+    private ImmutableDictionary<int, ServerPlayer> players;
     private ImmutableDictionary<int, ServerChannel> channels;
 
-    public ImmutableDictionary<int, MiaoClientConnection> Players => players;
+    public ImmutableDictionary<int, ServerPlayer> Players => players;
 
-    IEnumerable<MiaoClientConnection> IPlayerScope.Players => players.Values;
+    IEnumerable<ServerPlayer> IPlayerScope.Players => players.Values;
 
     public ImmutableDictionary<int, ServerChannel> Channels => channels;
 
-    public ServerState()
+    public ServerState(int tickRate = PacketTickRate.Default)
     {
+        if (!PacketTickRate.IsValid(tickRate))
+            throw new ArgumentOutOfRangeException(nameof(tickRate), tickRate, "Frame rate must be between 1 and 60 Hz.");
+
+        TickRate = tickRate;
         nextPlayerID = nextChannelID = 0;
 
-        players = ImmutableDictionary<int, MiaoClientConnection>.Empty;
+        players = ImmutableDictionary<int, ServerPlayer>.Empty;
         channels = ImmutableDictionary<int, ServerChannel>.Empty
             .Add(
                 ChannelInfo.MainChannelID,
@@ -33,13 +40,13 @@ public sealed class ServerState : IPlayerScope
             );
     }
 
-    public ServerPlayer CreateNewPlayer(PlayerInfo playerInfo)
-    {
-        int id = Interlocked.Increment(ref nextPlayerID);
-        ServerChannel channel = channels[ChannelInfo.MainChannelID];
-        ServerPlayer player = new(channel, id, playerInfo);
-        return player;
-    }
+    internal ServerChannel MainChannel => channels[ChannelInfo.MainChannelID];
+
+    internal int AllocatePlayerID() 
+        => Interlocked.Increment(ref nextPlayerID);
+
+    public void Dispose() 
+        => StateLock.Dispose();
 
     public ServerChannel CreateNewChannel(ChannelInfo channelInfo)
     {
@@ -62,11 +69,18 @@ public sealed class ServerState : IPlayerScope
         return false;
     }
 
-    public void AddPlayer(MiaoClientConnection connection)
+    public void AddPlayer(ServerPlayer player)
     {
-        bool result = ImmutableInterlocked.Update(ref players, (d, c) => d.Add(c.ID, c), connection);
+        ServerMap? map = player.Channel.GetMap(player.Location.Map);
+        using (new ServerMapWriteLockScope(map))
+            AddPlayerCore(player);
+    }
+
+    private void AddPlayerCore(ServerPlayer player)
+    {
+        bool result = ImmutableInterlocked.Update(ref players, (d, c) => d.Add(c.ID, c), player);
         Debug.Assert(result);
-        connection.Player.Channel.OnAddPlayer(connection);
+        player.Channel.OnAddPlayer(player);
     }
 
     public void AddChannel(ServerChannel channel)
@@ -75,22 +89,37 @@ public sealed class ServerState : IPlayerScope
         Debug.Assert(result);
     }
 
-    public void RemovePlayer(MiaoClientConnection connection)
+    public void RemovePlayer(ServerPlayer player)
     {
-        bool result = ImmutableInterlocked.Update(ref players, (d, c) => d.Remove(c.ID), connection);
-        Debug.Assert(result);
-        connection.Player.Channel.OnRemovePlayer(connection);
-        TryRemoveEmptyChannel(connection.Player.Channel);
+        ServerMap? map = player.Channel.GetMap(player.Location.Map);
+        using (new ServerMapWriteLockScope(map))
+            RemovePlayerCore(player);
     }
 
-    public void PlayerChannelMove(MiaoClientConnection connection, ServerChannel from, ServerChannel to)
+    private void RemovePlayerCore(ServerPlayer player)
+    {
+        bool result = ImmutableInterlocked.Update(ref players, (d, c) => d.Remove(c.ID), player);
+        Debug.Assert(result);
+        player.Channel.OnRemovePlayer(player);
+        TryRemoveEmptyChannel(player.Channel);
+    }
+
+    public void PlayerChannelMove(ServerPlayer player, ServerChannel from, ServerChannel to)
+    {
+        ServerMap? fromMap = from.GetMap(player.Location.Map);
+        ServerMap? toMap = to.GetMap(player.Location.Map);
+        using (new ServerMapWriteLockScope(fromMap, toMap))
+            PlayerChannelMoveCore(player, from, to);
+    }
+
+    internal void PlayerChannelMoveCore(ServerPlayer player, ServerChannel from, ServerChannel to)
     {
         Debug.Assert(channels.ContainsValue(from));
         Debug.Assert(channels.ContainsValue(to));
 
-        from.OnRemovePlayer(connection);
-        connection.Player.Channel = to;
-        to.OnAddPlayer(connection);
+        from.OnRemovePlayer(player);
+        player.Channel = to;
+        to.OnAddPlayer(player);
         TryRemoveEmptyChannel(from);
     }
 

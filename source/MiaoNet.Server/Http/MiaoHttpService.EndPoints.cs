@@ -10,8 +10,7 @@ namespace MiaoNet.Server;
 public partial class MiaoHttpService
 {
     // TODO uh, we may need to switch our connection id fully to auth id
-    // TODO don't use MiaoServerServices directly, use sth like IMiaoServerService
-    private async Task Player(NameValueCollection query, HttpListenerContext context)
+    private Task Player(NameValueCollection query, HttpListenerContext context)
     {
         switch (context.Request.HttpMethod)
         {
@@ -25,22 +24,13 @@ public partial class MiaoHttpService
             }
             if (int.TryParse(query["cid"], CultureInfo.InvariantCulture, out int cid))
             {
-                if (!miaoServerService.Players.TryGetValue(cid, out var client))
-                {
-                    context.Response.StatusCode = (int)HttpStatusCode.NotFound;
-                    break;
-                }
-                await client.DisconnectAsync(DisconnectReason.Kicked, reason);
-                context.Response.StatusCode = (int)HttpStatusCode.NoContent;
+                context.Response.StatusCode = administration.KickPlayer(cid, reason)
+                    ? (int)HttpStatusCode.NoContent : (int)HttpStatusCode.NotFound;
                 break;
             }
             else if (int.TryParse(query["aid"], CultureInfo.InvariantCulture, out int aid))
             {
-                foreach (var p in miaoServerService.Players)
-                {
-                    if (p.Value.Player.Info.AuthID == aid)
-                        await p.Value.DisconnectAsync(DisconnectReason.Kicked, reason);
-                }
+                administration.KickByAuthID(aid, reason);
                 context.Response.StatusCode = (int)HttpStatusCode.NoContent;
                 break;
             }
@@ -56,47 +46,41 @@ public partial class MiaoHttpService
             break;
         }
         }
+        return Task.CompletedTask;
     }
 
     private async Task Status(NameValueCollection query, HttpListenerContext context)
     {
         context.Response.ContentType = MediaTypeNames.Application.Json;
 
-#pragma warning disable IDE0037
-        var response = new
-        {
-            PlayersCount = miaoServerService.Players.Count,
-            Channels = miaoServerService.Channels.Select(static c => new
-            {
-                ID = c.Key,
-                Name = c.Value.Info.Name,
-                IsPrivate = c.Value.IsPrivate,
-                Players = c.Value.Players.Select(static c => new
-                {
-                    ID = c.ID,
-                    Name = c.Player.Info.Name,
-                    Location = c.Player.Location.ToString()
-                })
-            })
-        };
-#pragma warning restore IDE0037
-
+        var response = administration.GetStatusSnapshot();
         context.Response.StatusCode = (int)HttpStatusCode.OK;
         await JsonSerializer.SerializeAsync(context.Response.OutputStream, response, jsonSerializerOptions);
     }
 
-    private async Task Announce(NameValueCollection query, HttpListenerContext context)
+    private Task TickRate(NameValueCollection query, HttpListenerContext context)
+    {
+        if (context.Request.HttpMethod != "PUT")
+            context.Response.StatusCode = (int)HttpStatusCode.MethodNotAllowed;
+        else if (!int.TryParse(query["rate"], CultureInfo.InvariantCulture, out int rate) || !administration.TrySetTickRate(rate))
+            context.Response.StatusCode = (int)HttpStatusCode.BadRequest;
+        else
+            context.Response.StatusCode = (int)HttpStatusCode.NoContent;
+        return Task.CompletedTask;
+    }
+
+    private Task Announce(NameValueCollection query, HttpListenerContext context)
     {
         string? message = query["msg"];
         if (string.IsNullOrWhiteSpace(message))
         {
             context.Response.StatusCode = (int)HttpStatusCode.BadRequest;
-            return;
+            return Task.CompletedTask;
         }
 
-        await miaoServerService.BroadcastAsync(new PacketChatMessage(DateTime.UtcNow, ChatMessageType.Server, null, null, message));
-
+        administration.Announce(message);
         context.Response.StatusCode = (int)HttpStatusCode.NoContent;
+        return Task.CompletedTask;
     }
 
     private Task DoGC(NameValueCollection query, HttpListenerContext context)
@@ -114,7 +98,7 @@ public partial class MiaoHttpService
         var values = miaoMetricsService.Get();
         var ret = new
         {
-            OnlinePlayersCount = miaoServerService.Players.Count,
+            OnlinePlayersCount = administration.OnlinePlayersCount,
             Metrics = values,
             GC = new
             {

@@ -14,7 +14,7 @@ public sealed partial class MiaoHttpService : BackgroundService
     private delegate Task RequestHandler(NameValueCollection query, HttpListenerContext context);
 
     private readonly ILogger<MiaoHttpService> logger;
-    private readonly IMiaoServerService miaoServerService;
+    private readonly IServerAdministration administration;
     private readonly MiaoMetricsService miaoMetricsService;
     private readonly HttpListener httpListener;
     private readonly Dictionary<string, RequestHandler> requestHandlers;
@@ -24,12 +24,12 @@ public sealed partial class MiaoHttpService : BackgroundService
     public MiaoHttpService(
         ILogger<MiaoHttpService> logger,
         IOptions<HttpOptions> options,
-        IMiaoServerService miaoServerService,
+        IServerAdministration administration,
         MiaoMetricsService miaoMetricsService
     )
     {
         this.logger = logger;
-        this.miaoServerService = miaoServerService;
+        this.administration = administration;
         this.miaoMetricsService = miaoMetricsService;
         httpListener = new();
         httpListener.Prefixes.Add(options.Value.ListenerPrefix);
@@ -47,6 +47,7 @@ public sealed partial class MiaoHttpService : BackgroundService
             ["/player"] = Player,
             ["/announce"] = Announce,
             ["/gc"] = DoGC,
+            ["/tickrate"] = TickRate,
             ["/metrics"] = GetMetrics
         };
     }

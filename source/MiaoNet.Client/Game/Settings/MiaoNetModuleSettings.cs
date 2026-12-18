@@ -62,6 +62,9 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
 
     public bool PlayerLight { get; set; } = false;
 
+    // Config-only for now. This may appear in an advanced options menu later.
+    public bool EnableFrameInterpolation { get; set; } = true;
+
     #region UI
 
     public int PlayerListUIScale

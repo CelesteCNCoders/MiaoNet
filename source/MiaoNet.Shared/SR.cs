@@ -2,6 +2,7 @@ namespace MiaoNet.Shared;
 
 internal static class SR
 {
+    public const string InvalidTickRate = "Tick rate must be between 1 and 60 Hz.";
     public const string MissingPooledString
         = "A pooled string(id {0}) is missing but doesn't contain value.";
     public const string PooledStringValueNotMatch
@@ -44,4 +45,8 @@ internal static class SR
         = "The packet envelope has no sender id, but the sender id was requested.";
     public const string EnvelopeHasNoRequestID
         = "The packet envelope has no request id, but the request id was requested.";
+    public const string InvalidDetachedHoldableIDOrType
+        = "Invalid detached holdable ID or type.";
+    public const string InvalidDetachedHoldableTransform
+        = "Invalid detached holdable transform.";
 }

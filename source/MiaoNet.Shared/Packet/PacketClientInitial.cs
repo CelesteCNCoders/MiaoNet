@@ -83,6 +83,7 @@ public sealed class PacketClientInitial : IContextlessPacket<PacketClientInitial
     public PlayerPresenceMessage PlayerPresenceMessage { get; }
 
     public string JoinMessage { get; }
+    public int TickRate { get; }
 
     public PacketClientInitial(
         int channelID, int playerID,
@@ -91,7 +92,8 @@ public sealed class PacketClientInitial : IContextlessPacket<PacketClientInitial
         IReadOnlyCollection<ChatChannelInfo> chatChannels,
         IReadOnlyCollection<Player> players,
         PlayerPresenceMessage playerPresenceMessage,
-        string joinMessage
+        string joinMessage,
+        int tickRate = PacketTickRate.Default
     )
     {
         ChannelID = channelID;
@@ -102,6 +104,7 @@ public sealed class PacketClientInitial : IContextlessPacket<PacketClientInitial
         Players = players;
         PlayerPresenceMessage = playerPresenceMessage;
         JoinMessage = joinMessage;
+        TickRate = tickRate;
     }
 
     public static PacketClientInitial Deserialize(ref RefBinaryReader reader)
@@ -112,7 +115,8 @@ public sealed class PacketClientInitial : IContextlessPacket<PacketClientInitial
             reader.ReadArray<ChatChannelInfo>(),
             reader.ReadArray<Player>(),
             reader.Read<PlayerPresenceMessage>(),
-            reader.ReadString()
+            reader.ReadString(),
+            PacketTickRate.ReadTickRate(ref reader)
         );
 
     public void Serialize(ref RefBinaryWriter writer)
@@ -125,5 +129,6 @@ public sealed class PacketClientInitial : IContextlessPacket<PacketClientInitial
         writer.Write(Players);
         writer.Write(PlayerPresenceMessage);
         writer.Write(JoinMessage);
+        writer.Write((byte)TickRate);
     }
 }

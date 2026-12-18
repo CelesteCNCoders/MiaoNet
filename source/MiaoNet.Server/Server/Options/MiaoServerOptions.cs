@@ -1,3 +1,5 @@
+using MiaoNet.Shared;
+
 namespace MiaoNet.Server;
 
 public sealed class MiaoServerOptions
@@ -13,6 +15,8 @@ public sealed class MiaoServerOptions
     public int DisconnectTimeout { get; set; } = 3000;
 
     public int RequestTimeout { get; set; } = 10000;
+
+    public int TickRate { get; set; } = PacketTickRate.Default;
 
     public double SendBatchFrequency { get; set; } = 1.0;
 
