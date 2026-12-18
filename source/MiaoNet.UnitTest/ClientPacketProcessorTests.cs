@@ -79,6 +79,28 @@ public sealed class ClientPacketProcessorTests
     }
 
     [TestMethod]
+    public void InterpolatedPlayerAndFollowerPositionsAreRounded()
+    {
+        var (state, remote, buffer, _) = CreateClient();
+        List<InterpolatedFrame> samples = new();
+        buffer.InterpolatedFrameTick += (_, frame) => samples.Add(frame);
+        var first = CreateDelta(PlayerStateDelta.FrameFlags.HasFollowerInitials);
+        first.FollowerInitials = [new(FollowerType.Strawberry, "berry", "idle", 0, default)];
+        var next = new PlayerStateDelta(new(3, 3), "idle", 0, Vector2.One,
+            PlayerStateDelta.FrameFlags.HasFollowerDeltas, default);
+        next.FollowerDeltas = [new("idle", 0, new(3, 3))];
+
+        buffer.Enqueue(remote.ID, first);
+        buffer.Enqueue(remote.ID, next);
+        buffer.Consume(state, 0f);
+        buffer.Consume(state, PlayerFrameBuffer.FrameInterval / 2);
+
+        Assert.HasCount(1, samples);
+        Assert.AreEqual(new Vector2(2, 2), samples[0].Position);
+        Assert.AreEqual(new Vector2(2, 2), samples[0].GetFollowerOffset(0, Vector2.Zero));
+    }
+
+    [TestMethod]
     public void DisablingInterpolationPreservesCompleteFrameTiming()
     {
         var (state, remote, buffer, _) = CreateClient();

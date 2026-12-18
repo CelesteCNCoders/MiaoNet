@@ -12,13 +12,13 @@ internal readonly struct InterpolatedFrame
     public InterpolatedFrame(Vector2 start, PlayerStateDelta next, float progress)
     {
         this.progress = progress;
-        Position = Lerp(start, next.Position, progress);
+        Position = Lerp(start, next.Position, progress).Round();
         // A new follower list has no index correspondence with the current one.
         followers = next.HasFollowerDeltas ? next.FollowerDeltas : null;
     }
 
     public Vector2 GetFollowerOffset(int index, Vector2 start)
-        => followers is null ? start : Lerp(start, followers[index].Offset, progress);
+        => followers is null ? start : Lerp(start, followers[index].Offset, progress).Round();
 
     private static Vector2 Lerp(Vector2 start, Vector2 end, float t)
         => new(float.Lerp(start.X, end.X, t), float.Lerp(start.Y, end.Y, t));
