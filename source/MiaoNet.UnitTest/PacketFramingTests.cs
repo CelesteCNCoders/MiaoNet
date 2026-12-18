@@ -194,7 +194,7 @@ public sealed class PacketFramingTests
         await pipe.Writer.CompleteAsync();
         var receivedPackets = new List<IContextualPacket>();
 
-        long leftover = await MiaoClientConnection.ProcessPacketsAsync(
+        long leftover = await ServerConnectionTransport.ProcessPacketsAsync(
             pipe.Reader,
             context,
             (frame, _) =>
@@ -227,7 +227,7 @@ public sealed class PacketFramingTests
         await pipe.Writer.CompleteAsync();
         int received = 0;
 
-        long leftover = await MiaoClientConnection.ProcessPacketsAsync(
+        long leftover = await ServerConnectionTransport.ProcessPacketsAsync(
             pipe.Reader,
             context,
             (receivedPacket, bytesConsumed) =>
@@ -253,7 +253,7 @@ public sealed class PacketFramingTests
         await pipe.Writer.CompleteAsync();
         var receivedPackets = new List<IContextualPacket>();
 
-        long leftover = await MiaoClientConnection.ProcessPacketsAsync(
+        long leftover = await ServerConnectionTransport.ProcessPacketsAsync(
             pipe.Reader,
             context,
             (frame, _) =>
@@ -274,7 +274,7 @@ public sealed class PacketFramingTests
         byte[] frame = WriteFrame(new PacketPing());
         ReadOnlySequence<byte> sequence = new(frame);
 
-        bool parsed = MiaoClientConnection.TryParsePacket(ref sequence, out var packet, context);
+        bool parsed = ServerConnectionTransport.TryParsePacket(ref sequence, out var packet, context);
 
         Assert.IsTrue(parsed);
         Assert.IsInstanceOfType<PacketPing>(packet.Packet);
@@ -288,7 +288,7 @@ public sealed class PacketFramingTests
         byte[] frame = WriteFrame(new PacketPing(), PacketEnvelope.ReplyTo(16384));
         ReadOnlySequence<byte> sequence = new(frame);
 
-        bool parsed = MiaoClientConnection.TryParsePacket(ref sequence, out var packet, context);
+        bool parsed = ServerConnectionTransport.TryParsePacket(ref sequence, out var packet, context);
 
         Assert.IsTrue(parsed);
         Assert.IsTrue(packet.Envelope.IsResponse);
@@ -301,7 +301,7 @@ public sealed class PacketFramingTests
         byte[] frame = WriteFrame(new PacketPing());
         ReadOnlySequence<byte> sequence = new(frame.AsMemory(0, Connection.PacketHeaderSize - 1));
 
-        bool parsed = MiaoClientConnection.TryParsePacket(ref sequence, out var packet, context);
+        bool parsed = ServerConnectionTransport.TryParsePacket(ref sequence, out var packet, context);
 
         Assert.IsFalse(parsed);
         Assert.IsNull(packet.Packet);
@@ -313,7 +313,7 @@ public sealed class PacketFramingTests
         byte[] frame = WriteFrame(new PacketPing());
         ReadOnlySequence<byte> sequence = new(frame.AsMemory(0, frame.Length - 1));
 
-        bool parsed = MiaoClientConnection.TryParsePacket(ref sequence, out var packet, context);
+        bool parsed = ServerConnectionTransport.TryParsePacket(ref sequence, out var packet, context);
 
         Assert.IsFalse(parsed);
         Assert.IsNull(packet.Packet);
@@ -329,11 +329,11 @@ public sealed class PacketFramingTests
         frameB.CopyTo(all, frameA.Length);
         ReadOnlySequence<byte> sequence = new(all);
 
-        bool parsed1 = MiaoClientConnection.TryParsePacket(ref sequence, out var packet1, context);
+        bool parsed1 = ServerConnectionTransport.TryParsePacket(ref sequence, out var packet1, context);
         Assert.IsTrue(parsed1);
         Assert.IsInstanceOfType<PacketPing>(packet1.Packet);
 
-        bool parsed2 = MiaoClientConnection.TryParsePacket(ref sequence, out var packet2, context);
+        bool parsed2 = ServerConnectionTransport.TryParsePacket(ref sequence, out var packet2, context);
         Assert.IsTrue(parsed2);
         Assert.IsInstanceOfType<PacketPong>(packet2.Packet);
 
@@ -346,7 +346,7 @@ public sealed class PacketFramingTests
         byte[] frame = WriteFrame(new PacketSendChatMessage(default, new string('a', 5000)));
         ReadOnlySequence<byte> sequence = new(frame);
 
-        bool parsed = MiaoClientConnection.TryParsePacket(ref sequence, out var packet, context);
+        bool parsed = ServerConnectionTransport.TryParsePacket(ref sequence, out var packet, context);
 
         Assert.IsTrue(parsed);
         Assert.IsInstanceOfType<PacketSendChatMessage>(packet.Packet);
