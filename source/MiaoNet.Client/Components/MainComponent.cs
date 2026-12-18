@@ -14,6 +14,7 @@ public sealed partial class MainComponent : MiaoNetComponent
     private const int MaxFollowersCount = 12;
     private const float SendFireworksCooldown = 0.5f;
     private float sendFireworksTimer;
+    private bool inFreezeFramesSent;
 
     private readonly TokenBucket teleportBucket = new(4f, 3);
 
@@ -61,6 +62,7 @@ public sealed partial class MainComponent : MiaoNetComponent
 
     public override void OnDisconnected()
     {
+        inFreezeFramesSent = false;
         foreach (var pair in ghosts)
             pair.Value.RemoveSelf();
         ghosts.Clear();
@@ -147,17 +149,33 @@ public sealed partial class MainComponent : MiaoNetComponent
         // player interactions
         UpdateInteractions(level, player);
 
-        // do not send frames when paused or in freeze frames
-        if (level.Paused || Engine.FreezeTimer > 0f)
+        // do not send frames when paused
+        if (level.Paused)
             return;
 
         PlayerState? selfState = self.State;
         if (selfState is null)
             return;
 
-        // player frame
-        if (!settings.GroupPhotoMode || level.OnInterval(1f / 2f))
-            SendPlayerFrame(player, selfState, settings.FollowersSyncMode.HasSend);
+        if (Engine.FreezeTimer > 0f)
+        {
+            if (!inFreezeFramesSent)
+            {
+                SendPlayerFrame(player, selfState, settings.FollowersSyncMode.HasSend, inFreezeFrames: true);
+                inFreezeFramesSent = true;
+            }
+            return;
+        }
+
+        if (inFreezeFramesSent)
+        {
+            SendPlayerFrame(player, selfState, settings.FollowersSyncMode.HasSend, inFreezeFrames: false);
+            inFreezeFramesSent = false;
+        }
+        else if (!settings.GroupPhotoMode || level.OnInterval(1f / 2f))
+        {
+            SendPlayerFrame(player, selfState, settings.FollowersSyncMode.HasSend, inFreezeFrames: false);
+        }
 
         // fireworks
         if (settings.Fireworks)
@@ -204,7 +222,7 @@ public sealed partial class MainComponent : MiaoNetComponent
         }
     }
 
-    private void SendPlayerFrame(Player player, PlayerState selfState, bool sendFollowers)
+    private void SendPlayerFrame(Player player, PlayerState selfState, bool sendFollowers, bool inFreezeFrames)
     {
         bool currentDashing = player.StateMachine.State is Player.StDash;
         int currentDashes = player.Dashes;
@@ -228,6 +246,9 @@ public sealed partial class MainComponent : MiaoNetComponent
 
         if (player.IsTired)
             stateFlags |= PlayerStateFlags.Tired;
+
+        if (inFreezeFrames)
+            stateFlags |= PlayerStateFlags.InFreezeFrames;
 
         FFlags flags = FFlags.None;
 
@@ -579,6 +600,7 @@ public sealed partial class MainComponent : MiaoNetComponent
 
         // hmmm can we avoid these tons of updates?
 
+        ghost.UpdateInFreezeFrames(delta.StateFlags.HasFlag(PlayerStateFlags.InFreezeFrames));
         ghost.UpdateInteractions(delta.StateFlags.HasFlag(PlayerStateFlags.Interactions));
         ghost.UpdateSprite(delta.Animation, delta.AnimationFrame, delta.StateFlags.HasFlag(PlayerStateFlags.FacingLeft), delta.Scale);
         if (delta.HasHoldable)

@@ -1,3 +1,6 @@
+// Extend dash freeze frames while testing their remote presentation.
+// #define FREEZE_FRAME_TEST
+
 using System.Diagnostics;
 using FMOD.Studio;
 using MiaoNet.Shared;
@@ -66,6 +69,10 @@ public sealed class MiaoNetModule : EverestModule
             Everest.Events.Level.OnCreatePauseMenuButtons += Level_OnCreatePauseMenuButtons;
             IL.Monocle.Engine.Update += Engine_Update;
             IL.Monocle.Engine.RenderCore += Engine_RenderCore;
+#if FREEZE_FRAME_TEST
+            IL.Celeste.Player.DashBegin += Player_DashBegin;
+            IL.Celeste.Player.RedDashBegin += Player_RedDashBegin;
+#endif
             Everest.Events.Level.OnExit += Level_OnExit;
             Everest.Events.Level.OnLoadLevel += Level_OnLoadLevel;
             IL.Celeste.Level.Update += Level_Update;
@@ -107,6 +114,10 @@ public sealed class MiaoNetModule : EverestModule
         Everest.Events.Level.OnCreatePauseMenuButtons -= Level_OnCreatePauseMenuButtons;
         IL.Monocle.Engine.Update -= Engine_Update;
         IL.Monocle.Engine.RenderCore -= Engine_RenderCore;
+#if FREEZE_FRAME_TEST
+        IL.Celeste.Player.DashBegin -= Player_DashBegin;
+        IL.Celeste.Player.RedDashBegin -= Player_RedDashBegin;
+#endif
         Everest.Events.Level.OnExit -= Level_OnExit;
         Everest.Events.Level.OnLoadLevel -= Level_OnLoadLevel;
         IL.Celeste.Level.Update -= Level_Update;
@@ -333,6 +344,25 @@ public sealed class MiaoNetModule : EverestModule
         cur.GotoNext(ins => ins.MatchRet());
         cur.EmitDelegate(static () => Instance.miaoNetContext?.Render());
     }
+
+#if FREEZE_FRAME_TEST
+    private static void Player_DashBegin(ILContext il)
+    {
+        ScalePlayerDashFreeze(il);
+    }
+
+    private static void Player_RedDashBegin(ILContext il)
+    {
+        ScalePlayerDashFreeze(il);
+    }
+
+    private static void ScalePlayerDashFreeze(ILContext il)
+    {
+        ILCursor cur = new(il);
+        cur.GotoNext(MoveType.Before, ins => ins.MatchCall("Celeste.Celeste", "Freeze"));
+        cur.EmitDelegate(static (float duration) => duration * 10f);
+    }
+#endif
 
     private static void Level_Update(ILContext il)
     {
