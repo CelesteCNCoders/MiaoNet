@@ -67,6 +67,9 @@ miaonet_options_player_audio_volume= Other Players Audio volume
 
 miaonet_options_interactions= Interactions
 miaonet_options_player_interactions= Player Interactions
+miaonet_options_old_interaction_behavior= Legacy Interaction Behavior
+miaonet_options_old_interaction_behavior_tip= Use CelesteNet's interaction behavior
+	Allow bouncing on other players while they are paused.
 miaonet_options_live_mode= Live Mode
 miaonet_options_live_mode_tip=
 	This will disable chat, block all chat messages 

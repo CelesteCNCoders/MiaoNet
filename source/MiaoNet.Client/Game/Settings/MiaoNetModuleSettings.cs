@@ -202,6 +202,8 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
 
     public bool PlayerInteractions { get; set; } = true;
 
+    public bool OldInteractionBehavior { get; set; }
+
     [YamlIgnore]
     public bool LiveMode { get; set; }
 

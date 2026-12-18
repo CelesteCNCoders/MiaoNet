@@ -66,6 +66,9 @@ miaonet_options_player_audio_volume= 玩家音频音量
 
 miaonet_options_interactions= 交互
 miaonet_options_player_interactions= 玩家交互
+miaonet_options_old_interaction_behavior= 旧交互行为
+miaonet_options_old_interaction_behavior_tip= 使用 CelesteNet 的交互行为
+	当其它玩家暂停时也可以进行踩头
 miaonet_options_live_mode= 直播模式
 miaonet_options_live_mode_tip= 
 	这会禁用聊天，拒收来自任何玩家的聊天信息和表情，

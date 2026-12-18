@@ -353,6 +353,12 @@ public static class MenuMiaoNetOptions
         ).Change(v => settings.PlayerInteractions = v);
         menu.Add(item);
 
+        item = new TextMenu.OnOff(
+            Dialog.Get("miaonet_options_old_interaction_behavior"), settings.OldInteractionBehavior
+        ).Change(v => settings.OldInteractionBehavior = v);
+        menu.Add(item);
+        item.AddDescription(menu, Dialog.Clean("miaonet_options_old_interaction_behavior_tip"));
+
         // if not using celemiao auth then this is meaningless
 #if USE_CELEMIAO_AUTH || DEBUG
         item = new TextMenu.OnOff(
