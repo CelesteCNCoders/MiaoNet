@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Text;
-using Celeste.Mod.ChatInputBox;
 using MiaoNet.Shared;
 
 namespace Celeste.Mod.MiaoNet;

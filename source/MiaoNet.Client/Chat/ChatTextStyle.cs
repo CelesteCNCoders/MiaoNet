@@ -1,4 +1,4 @@
-namespace Celeste.Mod.ChatInputBox;
+namespace Celeste.Mod.MiaoNet;
 
 [Flags]
 public enum ChatTextStyle

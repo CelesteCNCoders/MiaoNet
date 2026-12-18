@@ -1,4 +1,4 @@
-namespace Celeste.Mod.ChatInputBox;
+namespace Celeste.Mod.MiaoNet;
 
 // Animation math of the repeat counter shown on folded messages.
 // Free of game types so it can be unit tested; callers turn RgbColor into their own color type.

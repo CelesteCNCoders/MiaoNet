@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Celeste.Mod.ChatInputBox;
 using MiaoNet.Shared;
 using Microsoft.Xna.Framework.Input;
 
@@ -86,13 +85,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
         chatMessageBox.ChatMessageListView.BackgroundOpacity = settings.ChatBackgroundOpacityValue;
         chatMessageBox.ChatMessageListView.TextOpacity = settings.ChatTextOpacityValue;
         chatMessageBox.ChatMessageListView.ShowDuration = settings.ChatDisplayDuration;
-        chatMessageBox.ChatMessageListView.NewMessagesShowing = settings.NewMessagesShowing switch
-        {
-            NewMessageShowingMode.ShowAll => ChatInputBox.NewMessageShowingMode.ShowAll,
-            NewMessageShowingMode.WithTab => ChatInputBox.NewMessageShowingMode.WithTab,
-            NewMessageShowingMode.HideAll => ChatInputBox.NewMessageShowingMode.HideAll,
-            _ => ChatInputBox.NewMessageShowingMode.ShowAll
-        };
+        chatMessageBox.ChatMessageListView.NewMessagesShowing = settings.NewMessagesShowing;
         chatMessageBox.ChatMessageListView.IdleHeight = settings.IdleChatHeightValue;
         chatMessageBox.ChatMessageListView.ActiveHeight = settings.ActiveChatHeightValue;
         chatMessageBox.FoldWindowSeconds = settings.FoldWindowSeconds;

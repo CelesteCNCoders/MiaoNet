@@ -1,7 +1,7 @@
 using System.Globalization;
 using Microsoft.Xna.Framework.Input;
 
-namespace Celeste.Mod.ChatInputBox;
+namespace Celeste.Mod.MiaoNet;
 
 public sealed class ChatMessageListView
 {

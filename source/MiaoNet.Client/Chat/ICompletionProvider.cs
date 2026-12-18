@@ -1,6 +1,6 @@
 #nullable enable
 
-namespace Celeste.Mod.ChatInputBox;
+namespace Celeste.Mod.MiaoNet;
 
 // TODO matched parts?
 // TODO using ReadOnlySpan<char>?

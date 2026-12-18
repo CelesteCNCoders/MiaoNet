@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace Celeste.Mod.ChatInputBox;
+namespace Celeste.Mod.MiaoNet;
 
 [DebuggerDisplay("{Text}")]
 public readonly struct ChatTextSegment

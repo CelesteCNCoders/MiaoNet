@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Celeste.Mod.ChatInputBox;
+namespace Celeste.Mod.MiaoNet;
 
 public class ChatItem
 {
