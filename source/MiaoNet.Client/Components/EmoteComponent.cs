@@ -12,8 +12,8 @@ public sealed class EmoteComponent : MiaoNetComponent
     public EmoteComponent(MiaoNetContext context)
         : base(context)
     {
-        context.EmoteReceived += Context_EmoteReceived;
-        context.EmoteTextReceived += Context_EmoteTextReceived;
+        context.PacketProcessor.EmoteReceived += Context_EmoteReceived;
+        context.PacketProcessor.EmoteTextReceived += Context_EmoteTextReceived;
     }
 
     public override void Update()
