@@ -65,6 +65,7 @@ internal sealed class ClientPacketProcessor
         r.Register<PacketPlayerLiveState>(HandlePacket);
         r.Register<PacketUpdateGlobalFlag>(HandlePacket);
         r.Register<PacketBeTeleportedRequest>(requestHandler.HandlePacket);
+        r.Register<PacketModInfoRequest>(requestHandler.HandlePacket);
         r.Register<PacketPingData>(HandlePacket);
         r.Register<PacketCreateFireworks>(HandlePacket);
         r.Register<PacketDisconnected>(HandlePacket);

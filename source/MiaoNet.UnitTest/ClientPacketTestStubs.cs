@@ -18,4 +18,7 @@ internal sealed class ClientRequestHandler
 {
     public void HandlePacket(ClientState state, PacketEnvelope envelope, PacketBeTeleportedRequest request)
         => throw new NotSupportedException();
+
+    public void HandlePacket(ClientState state, PacketEnvelope envelope, PacketModInfoRequest request)
+        => throw new NotSupportedException();
 }

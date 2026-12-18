@@ -21,6 +21,10 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<IServerPacketHandler, ServerChatPacketHandler>();
         services.AddSingleton<IServerPacketHandler, ServerPlayerEventPacketHandler>();
         services.AddSingleton<IServerPacketHandler, ServerPlayerInteractionPacketHandler>();
+        services.AddSingleton<IServerPacketHandler>(p => new ServerModSharePacketHandler(
+            p.GetRequiredService<ILogger<ServerModSharePacketHandler>>(), p.GetRequiredService<ServerState>(),
+            TimeSpan.FromMilliseconds(p.GetRequiredService<IOptions<MiaoServerOptions>>().Value.RequestTimeout)
+        ));
         services.AddSingleton<IServerPacketHandler>(p => new ServerTeleportPacketHandler(
             p.GetRequiredService<ILogger<ServerTeleportPacketHandler>>(), p.GetRequiredService<ServerState>(),
             TimeSpan.FromMilliseconds(p.GetRequiredService<IOptions<MiaoServerOptions>>().Value.RequestTimeout)

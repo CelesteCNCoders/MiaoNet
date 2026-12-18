@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using FMOD.Studio;
 using MiaoNet.Shared;
 using Microsoft.Xna.Framework.Graphics;
@@ -15,6 +16,8 @@ public sealed class MiaoNetModule : EverestModule
     private MiaoNetContext? miaoNetContext;
 
     private static bool seenOverworld;
+    private static Hook? ouiModOptionsCreateMenuHook;
+    private static bool modShareRootMenuHookAvailable;
 
     public static MiaoNetModule Instance { get; private set; } = null!;
 
@@ -72,6 +75,7 @@ public sealed class MiaoNetModule : EverestModule
             SpriteIDTracker.Load();
             IL.Celeste.Leader.GainFollower += Leader_GainFollower;
             On.Celeste.Overworld.Begin += Overworld_Begin;
+            InstallModShareRootMenuHook();
             On.Celeste.Player.Added += Player_Added;
             Everest.Events.LevelLoader.OnLoadingThread += LevelLoader_OnLoadingThread;
             On.Celeste.Player.Play += Player_Play;
@@ -113,6 +117,9 @@ public sealed class MiaoNetModule : EverestModule
         SpriteIDTracker.Unload();
         IL.Celeste.Leader.GainFollower -= Leader_GainFollower;
         On.Celeste.Overworld.Begin -= Overworld_Begin;
+        ouiModOptionsCreateMenuHook?.Dispose();
+        ouiModOptionsCreateMenuHook = null;
+        modShareRootMenuHookAvailable = false;
         On.Celeste.Player.Added -= Player_Added;
         Everest.Events.LevelLoader.OnLoadingThread -= LevelLoader_OnLoadingThread;
         On.Celeste.Player.Play -= Player_Play;
@@ -296,7 +303,77 @@ public sealed class MiaoNetModule : EverestModule
     }
 
     public override void CreateModMenuSection(TextMenu menu, bool inGame, EventInstance snapshot)
-        => MenuMiaoNetOptions.BuildMenu(menu, inGame);
+    {
+        MenuMiaoNetOptions.BuildMenu(menu, inGame);
+        if (inGame || modShareRootMenuHookAvailable || miaoNetContext is null
+            || miaoNetContext.ModShareManager.RecommendedMods.Count == 0)
+            return;
+
+        AddModShareMenuButton(menu, miaoNetContext.ModShareManager);
+    }
+
+    private static void InstallModShareRootMenuHook()
+    {
+        try
+        {
+            MethodInfo? createMenu = typeof(Everest).Assembly
+                .GetType("Celeste.Mod.UI.OuiModOptions")?
+                .GetMethod("CreateMenu", BindingFlags.Public | BindingFlags.Static);
+            MethodInfo? createMenuDetour = typeof(MiaoNetModule)
+                .GetMethod(nameof(OuiModOptions_CreateMenu), BindingFlags.NonPublic | BindingFlags.Static);
+
+            ouiModOptionsCreateMenuHook = new Hook(
+                createMenu ?? throw new MissingMethodException(SR.ModOptionsMenuUnavailable),
+                createMenuDetour ?? throw new MissingMethodException(SR.ModOptionsMenuUnavailable)
+            );
+            modShareRootMenuHookAvailable = true;
+        }
+        catch (Exception exception)
+        {
+            ouiModOptionsCreateMenuHook = null;
+            modShareRootMenuHookAvailable = false;
+            Logger.Error(LT.MiaoNet, "Could not hook the Everest Mod Options root menu; Mod Share will appear in MiaoNet options instead.");
+            Logger.LogDetailed(exception, LT.MiaoNet);
+        }
+    }
+
+    private delegate TextMenu OuiModOptionsCreateMenuOrig(bool inGame, EventInstance snapshot);
+
+    private static TextMenu OuiModOptions_CreateMenu(
+        OuiModOptionsCreateMenuOrig orig,
+        bool inGame,
+        EventInstance snapshot
+    )
+    {
+        TextMenu menu = orig(inGame, snapshot);
+        try
+        {
+            if (inGame || !modShareRootMenuHookAvailable || Instance.miaoNetContext is null
+                || Instance.miaoNetContext.ModShareManager.RecommendedMods.Count == 0)
+                return menu;
+
+            AddModShareMenuButton(menu, Instance.miaoNetContext.ModShareManager, 1);
+            menu.FirstSelection();
+        }
+        catch (Exception exception)
+        {
+            modShareRootMenuHookAvailable = false;
+            Logger.Error(LT.MiaoNet, "Could not add Mod Share to the Everest Mod Options root menu; it will appear in MiaoNet options instead.");
+            Logger.LogDetailed(exception, LT.MiaoNet);
+        }
+        return menu;
+    }
+
+    private static void AddModShareMenuButton(TextMenu menu, ModShareManager manager, int? index = null)
+    {
+        var button = new TextMenu.Button(Dialog.Get("miaonet_mod_share_menu_button"))
+            .Pressed(manager.OpenDependencyDownloader);
+        if (index.HasValue)
+            menu.Insert(index.Value, button);
+        else
+            menu.Add(button);
+        button.AddDescription(menu, manager.RecommendedModDescription);
+    }
 
     private static void Engine_Update(ILContext il)
     {

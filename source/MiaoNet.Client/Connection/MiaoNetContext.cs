@@ -22,6 +22,8 @@ public sealed partial class MiaoNetContext
 
     private bool hasComponentFocus;
 
+    internal ModShareManager ModShareManager { get; } = new();
+
     public event Action<ClientState>? ClientInitialized;
 
 #if DEBUG

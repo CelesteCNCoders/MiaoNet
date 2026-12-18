@@ -179,7 +179,7 @@ miaonet_command_status_need_in_level= 该指令需要在地图内执行
 miaonet_command_status_player_not_found= 未找到玩家 "(0)"
 miaonet_command_status_player_not_in_map= 玩家 "(0)" 不在地图内
 miaonet_command_status_player_is_self= "(0)" 是你自己！
-miaonet_command_status_player_map_missing= 本地不存在玩家 "(0)" 所在的地图 "(1)"
+miaonet_command_status_player_map_missing= 玩家 (0) 所在地图未安装，可输入 /ms 获取 Mod 信息
 miaonet_command_status_no_available_player= 没有在地图内且未持有金草莓的玩家可作为目标
 miaonet_command_status_channel_not_found= 未找到频道 "(0)"
 miaonet_command_help_title= == MiaoNet 指令帮助 ((0)) ==
@@ -263,7 +263,17 @@ miaonet_commands_group_photo_mode_off= 已关闭合影模式
 miaonet_commands_interactions_on= 已开启玩家交互
 miaonet_commands_interactions_off= 已关闭玩家交互
 miaonet_commands_locate_message= 玩家 (0) 位于地图 (1) (2) 面
-miaonet_commands_locate_message_map_missing= 玩家 (0) 位于本地未安装地图 (1) (2) 面
+miaonet_commands_locate_message_map_missing= 玩家 (0) 位于本地未安装的地图 (1) (2) 面。可输入 /ms 获取该地图的 Mod 信息
+miaonet_commands_mod_share_description= 向目标玩家请求对方所在地图的 Mod 信息。获取后可返回主界面，在 MiaoNet 的 Mod 选项中安装。
+miaonet_commands_mod_share_no_target= 当前无待查询的缺失地图，请先使用 /locate 或 /tp 指令查询位于未安装地图的玩家
+miaonet_commands_mod_share_queued= 已获取并加入待安装列表。返回主界面后，可在 MiaoNet 的 Mod 选项中点击“Mod 分享”进行安装
+miaonet_commands_mod_share_target_invalid= 目标玩家状态已变更（已离线、离开当前频道或切换地图），请重新查询
+miaonet_commands_mod_share_no_info= 未获取到该地图的 Mod 信息
+miaonet_commands_mod_share_no_response= 目标玩家客户端未响应
+miaonet_mod_share_menu_button= Mod 分享
+miaonet_mod_share_install_list= 将要安装的 Mod：
+miaonet_mod_share_install_list_entry= (0)（(1)）
+
 miaonet_commands_watch_watching= 正在观看玩家 (0)
 miaonet_commands_watch_others_watching= 玩家 (0) 已在观看其他玩家
 miaonet_commands_watch_not_same_map= 当前不在玩家 (0) 所在地图 (1) 中
