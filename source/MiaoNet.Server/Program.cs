@@ -56,19 +56,7 @@ public static partial class Program
             )
         );
 
-        builder.Services.AddSingleton<MiaoClientConnectionFactory>(p =>
-            (con, player, server) => new MiaoClientConnection(
-                con, player,
-                p.GetRequiredService<ILogger<MiaoClientConnection>>(),
-                server,
-                p.GetRequiredService<MiaoMetricsService>()
-            )
-        );
-
-        builder.Services.AddSingleton<MiaoServerService>();
-        builder.Services.AddSingleton<IMiaoServerService, MiaoServerService>(p => p.GetRequiredService<MiaoServerService>());
-        builder.Services.AddHostedService(s => s.GetRequiredService<MiaoServerService>());
-        builder.Services.AddSingleton<MiaoMetricsService>();
+        builder.Services.AddMiaoServer();
 #if USE_LOCALHOST_PFX
         builder.Services.AddSingleton<IMiaoCertificateService, LocalMiaoCertificateService>();
 #else
@@ -112,6 +100,15 @@ public static partial class Program
             .Validate(
                 AnnouncementsOptions.IsConfigured,
                 "content.json's Announcements must provide both SChinese and English."
+            )
+            .ValidateOnStart();
+
+        builder.Services
+            .AddOptions<KickReasonOptions>()
+            .Bind(builder.Configuration.GetRequiredSection("KickReasons"))
+            .Validate(
+                KickReasonOptions.IsConfigured,
+                "content.json's KickReasons must provide all reasons in SChinese and English."
             )
             .ValidateOnStart();
 

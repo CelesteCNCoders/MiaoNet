@@ -8,8 +8,8 @@ public sealed class PlayerPacketValidatorTests
 {
     [TestMethod]
     [DataRow(0, true)]
-    [DataRow(12, true)]
-    [DataRow(13, false)]
+    [DataRow(PlayerLimits.MaxFollowersCount, true)]
+    [DataRow(PlayerLimits.MaxFollowersCount + 1, false)]
     public void InitialState_FollowerBoundary_IsEnforced(int count, bool expected)
     {
         PlayerState state = CreatePlayerState(count);
@@ -19,8 +19,8 @@ public sealed class PlayerPacketValidatorTests
 
     [TestMethod]
     [DataRow(0, true)]
-    [DataRow(12, true)]
-    [DataRow(13, false)]
+    [DataRow(PlayerLimits.MaxFollowersCount, true)]
+    [DataRow(PlayerLimits.MaxFollowersCount + 1, false)]
     public void DeltaFollowerInitials_Boundary_IsEnforced(int count, bool expected)
     {
         PlayerStateDelta delta = CreateDelta(PlayerStateDelta.FrameFlags.HasFollowerInitials);
@@ -31,8 +31,8 @@ public sealed class PlayerPacketValidatorTests
 
     [TestMethod]
     [DataRow(0, true)]
-    [DataRow(12, true)]
-    [DataRow(13, false)]
+    [DataRow(PlayerLimits.MaxFollowersCount, true)]
+    [DataRow(PlayerLimits.MaxFollowersCount + 1, false)]
     public void DeltaFollowerDeltas_Boundary_IsEnforced(int count, bool expected)
     {
         PlayerStateDelta delta = CreateDelta(PlayerStateDelta.FrameFlags.HasFollowerDeltas);

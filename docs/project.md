@@ -6,8 +6,7 @@
 - `MiaoNet.Client`: MiaoNet 客户端项目, 作为一个蔚蓝 Mod
 - `MiaoNet.Server`: MiaoNet 服务端项目
 - `MiaoNet.Shared`: 共享项目, 包含 Client 以及 Server 共有的部分(例如包的结构定义)
-- `MiaoNet.UnitTest`: 一些单元测试(虽然现在没什么东西能测的), 引用了 `MiaoNet.Server` 项目,
-在一些客户端独有的但可(或者需要)单元测试的时候会单独引用一些源文件过来, 例如目前的客户端侧的指令.
+- `MiaoNet.UnitTest`: 单元测试，引用 `MiaoNet.Server` 项目；客户端独有且不依赖游戏的代码可以通过单独引用源文件进行测试，例如客户端指令。
 
 ## 构建
 

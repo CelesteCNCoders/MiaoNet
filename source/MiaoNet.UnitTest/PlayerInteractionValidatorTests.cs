@@ -32,9 +32,10 @@ public sealed class PlayerInteractionValidatorTests
     }
 
     private static ServerPlayer CreatePlayer(ServerChannel channel, int id)
-        => new(channel, id, new PlayerInfo(id, $"p{id}", string.Empty, string.Empty, Color.White))
-        {
-            Location = new PlayerLocation("Test/Map", AreaMode.Normal, "room"),
-            GlobalFlags = PlayerGlobalFlags.Interactions
-        };
+    {
+        ServerPlayer player = ServerTestSession.CreatePlayer(channel, id);
+        player.Location = new PlayerLocation("Test/Map", AreaMode.Normal, "room");
+        player.GlobalFlags = PlayerGlobalFlags.Interactions;
+        return player;
+    }
 }

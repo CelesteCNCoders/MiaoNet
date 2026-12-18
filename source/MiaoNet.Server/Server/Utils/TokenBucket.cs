@@ -10,10 +10,10 @@ public sealed class TokenBucket
     private long stored;
     private long last;
 
-    public TokenBucket(int interval, int maxStored)
+    public TokenBucket(int interval, int capacity)
     {
         this.interval = interval;
-        this.maxStored = maxStored;
+        maxStored = interval * capacity;
     }
 
     public bool TryConsume()
