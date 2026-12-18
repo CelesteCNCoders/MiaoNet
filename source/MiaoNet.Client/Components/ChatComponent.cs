@@ -36,7 +36,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
     private readonly PauseUpdateOverlay dummyOverlay;
 
     private bool active;
-    private readonly InputBox inputBox;
+    private readonly ChatInputBox inputBox;
     private readonly ChatMessageBox chatMessageBox;
 
     private readonly CommandParser cmdParser;
@@ -61,7 +61,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
         dummyOverlay = new();
         cmdParser = new(MiaoNetCommand.Commands);
         chatMessageFactory = new(context);
-        inputBox = new InputBox(textRenderer, new ChatCompletionProvider(context, cmdParser));
+        inputBox = new(textRenderer, new ChatCompletionProvider(context, cmdParser));
         inputBox.EmptyTabPressed += sendTarget.Cycle;
         chatMessageBox = new(textRenderer);
         ChatMessageBoxSetup();

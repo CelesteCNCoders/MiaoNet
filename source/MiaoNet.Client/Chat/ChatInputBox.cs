@@ -1,15 +1,14 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework.Input;
 
 namespace Celeste.Mod.MiaoNet;
 
-public sealed class InputBox
+internal sealed class ChatInputBox
 {
     public const float CaretBlinkInterval = 0.5f;
 
     private readonly IScalelessTextRenderer textRenderer;
-    private readonly ICompletionProvider completionProvider;
+    private readonly ChatCompletionProvider completionProvider;
 
     private readonly TextBuffer buffer;
     private List<Completion>? completions;
@@ -41,7 +40,7 @@ public sealed class InputBox
 
     public int MaxTextLength { get; set; } = 64;
 
-    static InputBox()
+    static ChatInputBox()
     {
         leftButton = new(new Binding() { Keyboard = [Keys.Left] }, Input.Gamepad, 0f, 0.4f);
         leftButton.SetRepeat(0.4f, 0.05f);
@@ -56,7 +55,7 @@ public sealed class InputBox
         downButton.SetRepeat(0.4f, 0.05f);
     }
 
-    public InputBox(IScalelessTextRenderer textRenderer, ICompletionProvider completionProvider)
+    public ChatInputBox(IScalelessTextRenderer textRenderer, ChatCompletionProvider completionProvider)
     {
         this.textRenderer = textRenderer;
         this.completionProvider = completionProvider;
