@@ -40,6 +40,12 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
 
     public string? AvatarUrl { get; set; }
 
+#if !USE_CELEMIAO_AUTH
+    public bool UseExternalAvatar { get; set; }
+
+    public string AvatarPortrait { get; set; } = "madeline/normal04";
+#endif
+
 #endif
 
     #endregion

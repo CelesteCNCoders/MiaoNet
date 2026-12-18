@@ -27,17 +27,39 @@ public static class MenuMiaoNetOptions
 
         // -- MiaoNet --
 
+        var context = MiaoNetModule.Instance.MiaoNetContext;
         item = new TextMenu.OnOff(
             Dialog.Get("miaonet_options_connected"),
-            MiaoNetModule.Instance.MiaoNetContext.HasConnection
+            context.IsConnecting || context.IsConnected
         ).Change(v =>
         {
-            var context = MiaoNetModule.Instance.MiaoNetContext;
+            // Leaving the switch on while connecting cancels the connection.
             if (v)
-                context.Connect();
+            {
+                if (!context.IsConnecting && !context.IsConnected)
+                    context.Connect();
+            }
             else
+            {
                 context.Disconnect();
+            }
         });
+        // The previous connection is still being released; nothing can be started yet.
+        item.Disabled = context.IsDisconnecting;
+        // Connection state can change while the menu is open (failure, kick, reconnect);
+        // keep the toggle in sync without firing the change handler.
+        var connectionToggle = (TextMenu.OnOff)item;
+        item.OnUpdate = () =>
+        {
+            int targetIndex = context.IsConnecting || context.IsConnected ? 1 : 0;
+            if (connectionToggle.Index != targetIndex)
+            {
+                connectionToggle.PreviousIndex = connectionToggle.Index;
+                connectionToggle.Index = targetIndex;
+            }
+
+            connectionToggle.Disabled = context.IsDisconnecting;
+        };
         menu.Add(item);
 
         #region Login State
@@ -86,9 +108,75 @@ public static class MenuMiaoNetOptions
         AddAuthPropButton(menu, inGame, Dialog.Get("miaonet_options_custom_auth_color"),
             () => settings.Color, v => settings.Color = v
         );
-        AddAuthPropButton(menu, inGame, Dialog.Get("miaonet_options_custom_auth_avatar_url"),
-            () => settings.AvatarUrl, v => settings.AvatarUrl = v
+
+        static string WithTruncation(string value)
+        {
+            const int TruncationLength = 24;
+            if (value.Length > TruncationLength)
+                value = $"{value.AsSpan()[..TruncationLength]}...";
+            return value;
+        }
+
+        var useExternalAvatar = new TextMenu.OnOff(
+            Dialog.Get("miaonet_options_use_external_avatar"), settings.UseExternalAvatar
+        ).Change(v => settings.UseExternalAvatar = v);
+        item = useExternalAvatar;
+        menu.Add(useExternalAvatar);
+
+        var avatarUrlButton = new TextMenu.Button(
+            $"{Dialog.Get("miaonet_options_custom_auth_avatar_url")} {WithTruncation(settings.AvatarUrl ?? string.Empty)}"
+        )
+        {
+            Visible = settings.UseExternalAvatar
+        };
+        if (!inGame)
+        {
+            avatarUrlButton.OnPressed = () =>
+            {
+                Audio.Play(SFX.ui_main_savefile_rename_start);
+                menu.SceneAs<Overworld>()
+                    .Goto<OuiModOptionString>()
+                    .Init<OuiModOptions>(settings.AvatarUrl, v =>
+                    {
+                        v = v.Trim();
+                        settings.AvatarUrl = v;
+                        avatarUrlButton.Label = $"{Dialog.Get("miaonet_options_custom_auth_avatar_url")} {WithTruncation(v)}";
+                    }, 36, 2);
+            };
+        }
+        menu.Add(avatarUrlButton);
+        avatarUrlButton.AddDescription(menu, Dialog.Get(inGame
+            ? "miaonet_options_custom_auth_tip_in_game"
+            : "miaonet_options_custom_auth_tip"));
+
+        var avatarPortraitSelector = new AvatarPortraitSelector(
+            settings.AvatarPortrait, v => settings.AvatarPortrait = v
         );
+        TextMenu.Option<string> avatarCharacter = avatarPortraitSelector.CharacterSlider(
+            Dialog.Get("miaonet_options_avatar_character")
+        );
+        TextMenu.Option<string> avatarExpression = avatarPortraitSelector.ExpressionSlider(
+            Dialog.Get("miaonet_options_avatar_animation")
+        );
+        TextMenu.Option<string> avatarFrame = avatarPortraitSelector.FrameSlider(
+            Dialog.Get("miaonet_options_avatar_frame")
+        );
+        TextMenu.Item avatarPreview = avatarPortraitSelector.Preview();
+        foreach (TextMenu.Item avatarItem in new TextMenu.Item[]
+                 { avatarCharacter, avatarExpression, avatarFrame, avatarPreview })
+        {
+            avatarItem.Visible = !settings.UseExternalAvatar;
+            menu.Add(avatarItem);
+        }
+
+        useExternalAvatar.OnValueChange += _ =>
+        {
+            avatarUrlButton.Visible = settings.UseExternalAvatar;
+            foreach (TextMenu.Item avatarItem in new TextMenu.Item[]
+                     { avatarCharacter, avatarExpression, avatarFrame, avatarPreview })
+                avatarItem.Visible = !settings.UseExternalAvatar;
+            menu.RecalculateSize();
+        };
 
         static void AddAuthPropButton(TextMenu menu, bool inGame, string label, Func<string?> getter, Action<string> setter)
         {
@@ -114,14 +202,6 @@ public static class MenuMiaoNetOptions
                 button.AddDescription(menu, Dialog.Get("miaonet_options_custom_auth_tip_in_game"));
             else
                 button.AddDescription(menu, Dialog.Get("miaonet_options_custom_auth_tip"));
-
-            static string WithTruncation(string value)
-            {
-                const int TruncationLength = 24;
-                if (value.Length > TruncationLength)
-                    value = $"{value.AsSpan()[..TruncationLength]}...";
-                return value;
-            }
         }
 #endif
 
