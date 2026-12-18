@@ -20,6 +20,7 @@ public sealed partial class MainComponent : MiaoNetComponent
 
     private bool pendingMapChanged;
     private readonly Dictionary<int, MiaoNetGhost> ghosts;
+    private readonly Queue<(int PlayerID, PacketPlayerDashTrail Packet)> pendingDashTrails = new();
 
     private GhostNameTag? selfNameTag;
 
@@ -35,6 +36,7 @@ public sealed partial class MainComponent : MiaoNetComponent
 
         context.PacketProcessor.PlayerLeft += Context_PlayerLeft;
         context.FrameBuffer.FrameTick += Context_FrameTick;
+        context.PacketProcessor.PlayerDashTrailNotification += Context_PlayerDashTrail;
         context.PacketProcessor.PlayerLocationChanged += Context_PlayerLocationChanged;
         context.PacketProcessor.PlayerLocationChangeResponded += Context_PlayerLocationChangeResponded;
         context.PacketProcessor.PlayerLiveStateNotification += Context_PlayerLiveStateNotification;
@@ -48,6 +50,7 @@ public sealed partial class MainComponent : MiaoNetComponent
 
         MiaoNetModule.PlayerLocationChanged += MiaoNetModule_OnPlayerLocationChanged;
         MiaoNetModule.PlayerSoundPlayed += MiaoNetModule_PlayerSoundPlayed;
+        MiaoNetModule.PlayerDashTrailAdded += MiaoNetModule_PlayerDashTrailAdded;
         MiaoNetModule.PlayerDied += MiaoNetModule_PlayerDied;
         MiaoNetModule.PreviewPlayerRespawn += MiaoNetModule_PreviewPlayerRespawn;
     }
@@ -63,6 +66,7 @@ public sealed partial class MainComponent : MiaoNetComponent
     public override void OnDisconnected()
     {
         inFreezeFramesSent = false;
+        pendingDashTrails.Clear();
         foreach (var pair in ghosts)
             pair.Value.RemoveSelf();
         ghosts.Clear();
@@ -82,6 +86,7 @@ public sealed partial class MainComponent : MiaoNetComponent
     public override void Update()
     {
         base.Update();
+        ProcessPendingDashTrails();
         var settings = MiaoNetModule.Settings;
         Level? level = Engine.Scene as Level;
         Player? player = level?.Tracker.GetEntity<Player>();
@@ -726,6 +731,32 @@ public sealed partial class MainComponent : MiaoNetComponent
         if (sound is SFX.char_mad_revive)
             sound = MiaoNetSFX.PlayerRevive;
         context.QueuePacket(new PacketPlayerPlayedAudio(new(sound, param, value)));
+    }
+
+    private void MiaoNetModule_PlayerDashTrailAdded(Vector2 position, Vector2 scale, Color color)
+    {
+        if (!HasState)
+            return;
+        context.QueuePacket(new PacketPlayerDashTrail(position, scale, color));
+    }
+
+    private void Context_PlayerDashTrail(OnlinePlayer player, PacketPlayerDashTrail packet)
+        => pendingDashTrails.Enqueue((player.ID, packet));
+
+    private void ProcessPendingDashTrails()
+    {
+        if (pendingDashTrails.Count == 0)
+            return;
+
+        if (Engine.Scene is not Level level || level.Paused)
+        {
+            pendingDashTrails.Clear();
+            return;
+        }
+
+        while (pendingDashTrails.TryDequeue(out var pending))
+            if (ghosts.TryGetValue(pending.PlayerID, out MiaoNetGhost? ghost))
+                ghost.AddDashTrail(pending.Packet.Position, pending.Packet.Scale, pending.Packet.Color);
     }
 
     private void Context_PlayerAudioPlayed(OnlinePlayer player, PlayerPlayedAudio audio)

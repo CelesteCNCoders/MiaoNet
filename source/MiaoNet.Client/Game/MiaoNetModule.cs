@@ -39,6 +39,9 @@ public sealed class MiaoNetModule : EverestModule
     public delegate void PlayerSoundPlayedHandler(string sound, string? param, float value);
     public static event PlayerSoundPlayedHandler? PlayerSoundPlayed;
 
+    public delegate void PlayerDashTrailAddedHandler(Vector2 position, Vector2 scale, Color color);
+    public static event PlayerDashTrailAddedHandler? PlayerDashTrailAdded;
+
     public delegate void PlayerDiedHandler(Player player, Vector2 direction);
     public static event PlayerDiedHandler? PlayerDied;
 
@@ -83,6 +86,7 @@ public sealed class MiaoNetModule : EverestModule
             On.Celeste.Player.Added += Player_Added;
             Everest.Events.LevelLoader.OnLoadingThread += LevelLoader_OnLoadingThread;
             On.Celeste.Player.Play += Player_Play;
+            On.Celeste.TrailManager.Add_Vector2_Image_PlayerHair_Vector2_Color_int_float_bool_bool += TrailManager_Add;
             On.Celeste.PlayerCollider.Check += PlayerCollider_Check;
             On.Celeste.Player.TransitionTo += Player_TransitionTo;
             IL.Celeste.LanguageSelectUI.SetNextLanguage += LanguageSelectUI_SetNextLanguage;
@@ -128,6 +132,7 @@ public sealed class MiaoNetModule : EverestModule
         On.Celeste.Player.Added -= Player_Added;
         Everest.Events.LevelLoader.OnLoadingThread -= LevelLoader_OnLoadingThread;
         On.Celeste.Player.Play -= Player_Play;
+        On.Celeste.TrailManager.Add_Vector2_Image_PlayerHair_Vector2_Color_int_float_bool_bool -= TrailManager_Add;
         On.Celeste.Player.Die -= Player_Die;
         On.Celeste.PlayerCollider.Check -= PlayerCollider_Check;
         On.Celeste.Player.TransitionTo -= Player_TransitionTo;
@@ -302,6 +307,17 @@ public sealed class MiaoNetModule : EverestModule
     {
         PlayerSoundPlayed?.Invoke(sound, param, value);
         return orig(self, sound, param, value);
+    }
+
+    private static TrailManager.Snapshot TrailManager_Add(
+        On.Celeste.TrailManager.orig_Add_Vector2_Image_PlayerHair_Vector2_Color_int_float_bool_bool orig,
+        Vector2 position, Image sprite, PlayerHair hair, Vector2 scale, Color color, int depth, float duration,
+        bool frozenUpdate, bool useRawDeltaTime
+    )
+    {
+        if (hair?.Entity is Player)
+            PlayerDashTrailAdded?.Invoke(position, scale, color);
+        return orig(position, sprite, hair, scale, color, depth, duration, frozenUpdate, useRawDeltaTime);
     }
 
     private static bool PlayerCollider_Check(On.Celeste.PlayerCollider.orig_Check orig, PlayerCollider self, Player player)

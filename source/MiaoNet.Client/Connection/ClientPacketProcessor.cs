@@ -26,6 +26,7 @@ internal sealed class ClientPacketProcessor
     public event Action<OnlinePlayer>? PlayerJoined;
     public event Action<OnlinePlayer>? PlayerLeft;
     public event PlayerNotificationHandler<PacketPlayerFrame>? PlayerFrameNotification;
+    public event PlayerNotificationHandler<PacketPlayerDashTrail>? PlayerDashTrailNotification;
     public event PlayerNotificationHandler<PacketPlayerLocationChangedNotification>? PlayerLocationChanged;
     public event Action<PacketPlayerLocationChangedResponse>? PlayerLocationChangeResponded;
     public event Action<OnlinePlayer?, PacketChatMessage>? ChatMessageReceived;
@@ -57,6 +58,7 @@ internal sealed class ClientPacketProcessor
         r.Register<PacketPlayerJoined>(HandlePacket);
         r.Register<PacketPlayerLeft>(HandlePacket);
         r.Register<PacketPlayerFrame>(HandlePacket);
+        r.Register<PacketPlayerDashTrail>(HandlePacket);
         r.Register<PacketPlayerLocationChangedNotification>(HandlePacket);
         r.Register<PacketPlayerLocationChangedResponse>(HandlePacket);
         r.Register<PacketChatMessage>(HandlePacket);
@@ -117,6 +119,9 @@ internal sealed class ClientPacketProcessor
         frameBuffer.Enqueue(player.ID, packet.StateDelta);
         PlayerFrameNotification?.Invoke(player, packet);
     }
+
+    private void HandlePacket(ClientState state, PacketEnvelope envelope, PacketPlayerDashTrail packet)
+        => PlayerDashTrailNotification?.Invoke(state.GetPlayer(envelope.SenderPlayerID), packet);
 
     private void HandlePacket(ClientState state, PacketEnvelope envelope, PacketPlayerLocationChangedNotification packet)
     {

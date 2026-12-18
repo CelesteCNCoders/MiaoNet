@@ -21,6 +21,7 @@ internal sealed class ServerPlayerEventPacketHandler : IServerPacketHandler
         register.Register<PacketPlayerLiveState>(HandlePacket);
         register.Register<PacketPlayerPlayedAudio>(HandlePacket);
         register.Register<PacketCreateFireworks>(HandlePacket);
+        register.Register<PacketPlayerDashTrail>(HandlePacket);
     }
 
     private void HandlePacket(ServerPlayer player, PacketEnvelope envelope, PacketEmote packet)
@@ -33,6 +34,9 @@ internal sealed class ServerPlayerEventPacketHandler : IServerPacketHandler
         => ForwardToSyncScope(player, packet);
 
     private void HandlePacket(ServerPlayer player, PacketEnvelope envelope, PacketPlayerPlayedAudio packet)
+        => ForwardToSyncScope(player, packet);
+
+    private void HandlePacket(ServerPlayer player, PacketEnvelope envelope, PacketPlayerDashTrail packet)
         => ForwardToSyncScope(player, packet);
 
     private void HandlePacket(ServerPlayer player, PacketEnvelope envelope, PacketCreateFireworks packet)

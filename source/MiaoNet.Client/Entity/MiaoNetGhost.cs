@@ -450,13 +450,7 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
                     pendingDashBurstPosition = Center;
                     pendingDashBurst = true;
                 }
-                AddTrail(this.dashes);
             }
-        }
-        else if (pDashing && !dashing)
-        {
-            if (level is not null)
-                AddTrail(lastDashedDashes);
         }
     }
 
@@ -499,14 +493,14 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
         followers.Clear();
     }
 
-    private void AddTrail(int dashes)
+    public void AddDashTrail(Vector2 position, Vector2 scale, Color color)
     {
         float alpha = MiaoNetModule.Settings.PlayerOpacityValue;
         var snap = TrailManager.Add(
-            Position,
+            position,
             playerSprite, playerHair,
-            Vector2.One, GraphicsInfo.GetHairInfo(dashes).Color * alpha,
-            Depth + 1, useRawDeltaTime: true
+            scale, color * alpha,
+            Depth + 1, 1f, false, false
         );
         snap?.Tag |= Tag;
     }
