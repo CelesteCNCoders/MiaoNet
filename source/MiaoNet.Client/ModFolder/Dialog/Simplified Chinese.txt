@@ -137,12 +137,18 @@ miaonet_platform_type_core= 核心
 miaonet_platform_type_moon= 再见
 
 miaonet_connection_status_connecting= 连接中…
+miaonet_connection_status_tcp= 连接服务器…
+miaonet_connection_status_tls= 建立安全连接…
+miaonet_connection_status_version_check= 检查版本…
 miaonet_connection_status_authenticating= 验证中…
+miaonet_connection_status_initializing= 等待初始数据…
 miaonet_connection_status_version_not_match= 本地版本 (0) 与服务器要求版本 (1) 不匹配
 miaonet_connection_status_invalid_token_data= 登录信息失效，请尝试重新登录
-miaonet_connection_status_suspended= 你已被此服务器封禁
+miaonet_connection_status_suspended= 您已被封禁
+miaonet_connection_status_suspended_with_message= 您已被封禁，(0)
 miaonet_connection_status_internal_server_error= 服务器内部异常，请反馈该问题
 miaonet_connection_status_invalid_player_name= 玩家名称无效：玩家名称不能包含空白字符或控制字符
+miaonet_connection_status_already_logged_in= 此账号已登录服务器
 miaonet_connection_status_connected= 连接成功
 miaonet_connection_status_disconnecting= 连接断开中…
 miaonet_connection_status_disconnected= 连接断开
@@ -154,6 +160,8 @@ miaonet_connection_status_kicked= 被服务器踢出。(0)
 miaonet_connection_status_no_token= 请先进行登录
 miaonet_connection_status_no_name= 请先设置名字
 miaonet_connection_status_connect_failed_with_reason= 连接失败。(0)
+miaonet_connection_status_connect_timeout= 连接超时
+miaonet_connection_status_idle_timeout= 长时间未收到服务器数据，连接已断开
 miaonet_connection_status_connection_aborted= 连接被强制断开
 miaonet_connection_status_ssl_error= 连接 SSL 错误：(0) ((1))
 miaonet_connection_status_revocation_check_failed= 连接建立失败。证书吊销检查失败
@@ -230,6 +238,7 @@ miaonet_commands_chat_description= 设置默认发送的聊天频道。
 miaonet_commands_chat_s0_name= 频道
 miaonet_commands_chat_s0_description= 可发送的聊天频道标识或名称。
 
+miaonet_commands_emote_unavailable= 当前不在地图内或玩家不存在
 miaonet_commands_teleport_notice= 
 	使用传送指令默认会保存你的当前游戏进度并将存档切换至一个临时存档。
 	你可以在选项中找到 "传送指令临时存档" 项更改这个行为。
@@ -241,6 +250,10 @@ miaonet_commands_teleport_failed_nosuchplayer= 对方玩家不存在
 miaonet_commands_teleport_failed_otherdenied= 对方拒绝了传送
 miaonet_commands_teleport_failed_otherdoesnotresponse= 对方无响应
 miaonet_commands_teleport_failed_exceed_limit= 传送频率过高已达上限
+miaonet_commands_teleport_timeout= 传送失败，请求远端超时
+miaonet_commands_teleport_canceled= 传送已取消
+miaonet_commands_request_timeout= 请求超时
+miaonet_commands_request_canceled= 请求已取消
 miaonet_commands_teleport_success= 已传送到 (0)
 miaonet_commands_teleport_success_nosession= 已传送到 (0) 的所在位置
 miaonet_commands_teleport_back_notice= 正在使用临时存档，输入 "/back" 返回你的存档
