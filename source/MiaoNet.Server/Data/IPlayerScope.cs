@@ -2,5 +2,5 @@ namespace MiaoNet.Server;
 
 public interface IPlayerScope
 {
-    IEnumerable<MiaoClientConnection> Players { get; }
+    IEnumerable<ServerPlayer> Players { get; }
 }
