@@ -32,6 +32,7 @@ public sealed class PlayerState : IContextualRefBinarySerializable<PlayerState, 
     public required FollowerInfo[] FollowerInfos { get; set; }
 
     public required Vector2 WindDirection { get; set; }
+    public DetachedHoldableInfo[] DetachedHoldables { get; set; } = [];
 
 
     // REMIND update Clone() if there're new deep-clone needed props
@@ -42,6 +43,9 @@ public sealed class PlayerState : IContextualRefBinarySerializable<PlayerState, 
 
     public void ApplyDelta(PlayerStateDelta delta)
     {
+        if (delta.HasFollowerDeltas)
+            EnsureFollowerDeltasMatch(delta.FollowerDeltas);
+
         Position = delta.Position;
         StateFlags = delta.StateFlags;
         Animation = delta.Animation;
@@ -54,13 +58,19 @@ public sealed class PlayerState : IContextualRefBinarySerializable<PlayerState, 
         if (delta.HasFollowerInitials)
             ApplyFollowersInitials(delta.FollowerInitials);
         else if (delta.HasFollowerDeltas)
-            ApplyFollowersDeltas(delta.FollowerDeltas);
+            ApplyFollowerDeltas(delta.FollowerDeltas);
+
+        if (delta.StateFlags.HasFlag(PlayerStateFlags.Dashing))
+            LastDashDirection = delta.DashDirection / (float)byte.MaxValue * MathF.Tau;
 
         if (delta.HasWindDirection)
             WindDirection = delta.WindDirection;
 
         if (delta.HasHoldable)
             ApplyHoldableInfo(delta.HoldableInfo);
+        else
+            HoldableInfo = default;
+        DetachedHoldables = delta.DetachedHoldables;
     }
 
     public void ApplyFollowersInitials(FollowerInfo[] followerInitials)
@@ -70,18 +80,28 @@ public sealed class PlayerState : IContextualRefBinarySerializable<PlayerState, 
 
     public void ApplyFollowersDeltas(FollowerInfoDelta[] followersDeltas)
     {
-        if (followersDeltas.Length != FollowerInfos.Length)
-        {
-            throw new ArgumentException(
-                string.Format(
-                    CultureInfo.InvariantCulture,
-                    SR.DeltasLengthMismatch,
-                    followersDeltas.Length,
-                    FollowerInfos.Length
-                ),
-                nameof(followersDeltas)
-            );
-        }
+        EnsureFollowerDeltasMatch(followersDeltas);
+        ApplyFollowerDeltas(followersDeltas);
+    }
+
+    private void EnsureFollowerDeltasMatch(FollowerInfoDelta[] followerDeltas)
+    {
+        if (followerDeltas.Length == FollowerInfos.Length)
+            return;
+
+        throw new ArgumentException(
+            string.Format(
+                CultureInfo.InvariantCulture,
+                SR.DeltasLengthMismatch,
+                followerDeltas.Length,
+                FollowerInfos.Length
+            ),
+            nameof(followerDeltas)
+        );
+    }
+
+    private void ApplyFollowerDeltas(FollowerInfoDelta[] followersDeltas)
+    {
         for (int i = 0; i < followersDeltas.Length; i++)
         {
             var fi = FollowerInfos[i];
@@ -117,6 +137,7 @@ public sealed class PlayerState : IContextualRefBinarySerializable<PlayerState, 
         writer.Write(HoldableInfo, pooledStringManager);
         if (StateFlags.HasFlag(PlayerStateFlags.Dashing))
             writer.Write(LastDashDirection);
+        DetachedHoldableInfo.Write(ref writer, pooledStringManager, DetachedHoldables);
     }
 
     public static PlayerState Deserialize(ref RefBinaryReader reader, PooledStringManager pooledStringManager)
@@ -137,6 +158,7 @@ public sealed class PlayerState : IContextualRefBinarySerializable<PlayerState, 
         };
         if (state.StateFlags.HasFlag(PlayerStateFlags.Dashing))
             state.LastDashDirection = reader.ReadSingle();
+        state.DetachedHoldables = DetachedHoldableInfo.Read(ref reader, pooledStringManager);
         return state;
     }
 
@@ -144,6 +166,7 @@ public sealed class PlayerState : IContextualRefBinarySerializable<PlayerState, 
     {
         PlayerState shallow = (PlayerState)MemberwiseClone();
         shallow.FollowerInfos = (FollowerInfo[])FollowerInfos.Clone();
+        shallow.DetachedHoldables = (DetachedHoldableInfo[])DetachedHoldables.Clone();
         return shallow;
     }
 

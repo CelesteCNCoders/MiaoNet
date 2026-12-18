@@ -13,6 +13,7 @@ public sealed class PlayerStateDelta : IContextualRefBinarySerializable<PlayerSt
         HasFollowerInitials = 1 << 2,
         HasFollowerDeltas = 1 << 3,
         HasWindDirection = 1 << 4,
+        HasDetachedHoldables = 1 << 5,
     }
 
     #region flags
@@ -61,6 +62,9 @@ public sealed class PlayerStateDelta : IContextualRefBinarySerializable<PlayerSt
     /// <summary>Included only when <see cref="HasWindDirection"/>.</summary>
     public Vector2 WindDirection { get; set; }
 
+    // Each frame replaces the entire set, including when the flag is absent.
+    public DetachedHoldableInfo[] DetachedHoldables { get; set; } = [];
+
     public PlayerStateDelta(
         Vector2 position,
         PooledString animation, ushort animationFrame,
@@ -97,6 +101,8 @@ public sealed class PlayerStateDelta : IContextualRefBinarySerializable<PlayerSt
             writer.WriteSmall(FollowerDeltas, pooledStringManager);
         if (HasWindDirection)
             writer.Write(WindDirection);
+        if (Flags.HasFlag(FrameFlags.HasDetachedHoldables))
+            DetachedHoldableInfo.Write(ref writer, pooledStringManager, DetachedHoldables);
     }
 
     public static PlayerStateDelta Deserialize(ref RefBinaryReader reader, PooledStringManager pooledStringManager)
@@ -120,6 +126,8 @@ public sealed class PlayerStateDelta : IContextualRefBinarySerializable<PlayerSt
             packet.FollowerDeltas = reader.ReadSmallArray<FollowerInfoDelta, PooledStringManager>(pooledStringManager);
         if (packet.HasWindDirection)
             packet.WindDirection = reader.ReadVector2();
+        if (packet.Flags.HasFlag(FrameFlags.HasDetachedHoldables))
+            packet.DetachedHoldables = DetachedHoldableInfo.Read(ref reader, pooledStringManager);
         return packet;
     }
 }

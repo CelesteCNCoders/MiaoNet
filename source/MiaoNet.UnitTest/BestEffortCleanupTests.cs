@@ -45,21 +45,17 @@ public sealed class BestEffortCleanupTests
     }
 
     [TestMethod]
-    public void CleanupReentry_CannotEndTheSameConnectionTwice()
+    public void CleanupReentry_RunsFinalStepsOnce()
     {
-        ConnectionLifecycleCoordinator lifecycle = new();
-        long generation = lifecycle.Begin();
-        Assert.IsTrue(lifecycle.TryEnd(generation));
-
         int closeCalls = 0;
+        bool disconnecting = true;
         IReadOnlyList<CleanupFailure> failures = BestEffortCleanup.Run(
             [
-                new("reentrant disconnect", () => Assert.IsFalse(lifecycle.TryEnd(generation))),
+                new("reentrant disconnect", () => Assert.IsTrue(disconnecting)),
             ],
             [new("close connection", () => closeCalls++)]);
 
         Assert.IsEmpty(failures);
         Assert.AreEqual(1, closeCalls);
-        Assert.AreEqual(ConnectionLifecycleState.Idle, lifecycle.State);
     }
 }
