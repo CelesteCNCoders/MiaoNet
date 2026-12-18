@@ -11,6 +11,18 @@
       "PlayerJoinMessage": "[Server] Welcome to MiaoNet dev server\n[Server] Press T to chat\n[Server] Use /help to get all command help"
     }
   },
+  "KickReasons": {
+    "SChinese": {
+      "TooManyFollowers": "跟随物数量过多。",
+      "TooManyFireworks": "烟花数量过多。",
+      "ChatTooLong": "聊天消息过长。"
+    },
+    "English": {
+      "TooManyFollowers": "Too many followers.",
+      "TooManyFireworks": "Too many fireworks.",
+      "ChatTooLong": "Chat message is too long."
+    }
+  },
   "ChatChannels": {
     "SChinese": {
       "public": { "Name": "全局", "Prefix": "" },

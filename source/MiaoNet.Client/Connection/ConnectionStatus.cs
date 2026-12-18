@@ -12,10 +12,18 @@ public static class ConnectionStatus
 
     public static string Connecting => Dialog.Get($"{Base}connecting");
 
+    public static string ConnectingTcp => Dialog.Get($"{Base}tcp");
+
+    public static string ConnectingTls => Dialog.Get($"{Base}tls");
+
+    public static string CheckingVersion => Dialog.Get($"{Base}version_check");
+
     public static string VersionNotMatch(Version local, Version remote)
         => PFormat.Format(Dialog.Get($"{Base}version_not_match"), local.ToString(3), remote.ToString(3));
 
     public static string Authenticating => Dialog.Get($"{Base}authenticating");
+
+    public static string WaitingInitialData => Dialog.Get($"{Base}initializing");
 
     public static string DisconnectedExceptionally => Dialog.Get($"{Base}disconnected_exceptionally");
 
@@ -27,11 +35,20 @@ public static class ConnectionStatus
 
     public static string InvalidTokenData => Dialog.Get($"{Base}invalid_token_data");
 
-    public static string Suspended => Dialog.Get($"{Base}suspended");
+    public static string Suspended(string? message)
+        => string.IsNullOrWhiteSpace(message)
+            ? Dialog.Get($"{Base}suspended")
+            : PFormat.Format(Dialog.Get($"{Base}suspended_with_message"), message);
 
     public static string InternalServerError => Dialog.Get($"{Base}internal_server_error");
 
     public static string InvalidPlayerName => Dialog.Get($"{Base}invalid_player_name");
+
+    public static string AlreadyLoggedIn => Dialog.Get($"{Base}already_logged_in");
+
+    public static string ConnectionAttemptTimedOut => Dialog.Get($"{Base}connect_timeout");
+
+    public static string ConnectionIdleTimedOut => Dialog.Get($"{Base}idle_timeout");
 
     public static string ConnectFailedWithReason(string reason)
         => PFormat.Format(Dialog.Get($"{Base}connect_failed_with_reason"), reason);
