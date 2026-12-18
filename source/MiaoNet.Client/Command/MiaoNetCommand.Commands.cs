@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Runtime.InteropServices;
 using Celeste.Mod.ChatInputBox;
+using MiaoNet.ClientShared;
 using MiaoNet.Shared;
 
 namespace Celeste.Mod.MiaoNet;
@@ -270,10 +271,25 @@ partial class MiaoNetCommand
 
         context.TipMessage(PFormat.Format(Dialog.Get("miaonet_commands_teleport_tip"), player.Info.Name));
 
-        context.Request(new PacketTeleportRequest(player.ID), OnResponse);
+        context.Request(new PacketTeleportRequest(player.ID), OnCompleted);
 
-        void OnResponse(PacketTeleportResponse response)
+        void OnCompleted(RequestResult<PacketTeleportResponse> result)
         {
+            if (result.Kind is RequestResultKind.ConnectionEnded)
+                return;
+
+            if (!result.TryGetResponse(out var response))
+            {
+                string reasonKey = result.Kind switch
+                {
+                    RequestResultKind.TimedOut => "miaonet_commands_teleport_timeout",
+                    RequestResultKind.Canceled => "miaonet_commands_teleport_canceled",
+                    _ => RequestFailureReasonKey(result.Kind),
+                };
+                context.TipErrorMessage(Dialog.Get(reasonKey));
+                return;
+            }
+
             if (response.IsFailed)
             {
                 context.TipErrorMessage(
@@ -486,10 +502,19 @@ partial class MiaoNetCommand
         if (error is not null)
             return error;
 
-        context.Request(new PacketSendPrivateChatMessage(player!.ID, content), OnResponse);
+        context.Request(new PacketSendPrivateChatMessage(player!.ID, content), OnCompleted);
 
-        void OnResponse(PacketSendPrivateChatMessageResponse response)
+        void OnCompleted(RequestResult<PacketSendPrivateChatMessageResponse> result)
         {
+            if (result.Kind is RequestResultKind.ConnectionEnded)
+                return;
+
+            if (!result.TryGetResponse(out var response))
+            {
+                context.TipErrorMessage(Dialog.Get(RequestFailureReasonKey(result.Kind)));
+                return;
+            }
+
             switch (response.Result)
             {
             case PacketSendPrivateChatMessageResponse.SendResult.Success:
@@ -507,6 +532,14 @@ partial class MiaoNetCommand
 
         return null;
     }
+
+    private static string RequestFailureReasonKey(RequestResultKind kind)
+        => kind switch
+        {
+            RequestResultKind.TimedOut => "miaonet_commands_request_timeout",
+            RequestResultKind.Canceled => "miaonet_commands_request_canceled",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+        };
 
     private static string? Clear(Context context)
     {
@@ -556,7 +589,7 @@ partial class MiaoNetCommand
             return null;
         }
 
-        string mapName = Dialog.Get(area.Name);
+        string mapName = GameLanguage.GetFontSafeDialog(area.Name);
         string prefix = PFormat.Format(Dialog.Get("miaonet_commands_locate_message"), player.Info.Name);
         int split = prefix.IndexOf("(1)", StringComparison.Ordinal);
         string head = prefix[..split];
@@ -598,7 +631,7 @@ partial class MiaoNetCommand
             _ => players.Where(_ => false)
         };
 
-        context.AddLocalChat(MiaoNetChatText.CreateHereResult(scope, players.ToArray(), miaoNetContext.ShowAvatar));
+        context.AddLocalChat(MiaoNetChatText.CreateHereResult(scope, players.ToArray(), state.ShowAvatar));
         return null;
     }
 
@@ -615,7 +648,7 @@ partial class MiaoNetCommand
         var self = context.MiaoNetContext.ClientState!.Self;
         if (self.Location.Map != player!.Location.Map)
         {
-            string m = PFormat.Format(Dialog.Get("miaonet_commands_watch_not_same_map"), player!.Info.Name, Dialog.Get(othersArea!.Name));
+            string m = PFormat.Format(Dialog.Get("miaonet_commands_watch_not_same_map"), player!.Info.Name, GameLanguage.GetFontSafeDialog(othersArea!.Name));
             return m;
         }
 

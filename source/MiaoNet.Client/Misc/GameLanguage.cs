@@ -4,6 +4,12 @@ namespace Celeste.Mod.MiaoNet;
 
 public static class GameLanguage
 {
+    public static string GetFontSafeDialog(string key)
+    {
+        string languageID = Dialog.Language.Id == "schinese" ? "schinese" : "english";
+        return Dialog.Get(key, Dialog.Languages[languageID]);
+    }
+
     public static string GetRCLang(string languageID) => languageID switch
     {
         "schinese" => "zhs",

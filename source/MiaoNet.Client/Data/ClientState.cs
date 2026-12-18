@@ -35,10 +35,16 @@ public sealed class ClientState
 
     public PlayerState? SelfState { get => Self.State; set => Self.State = value; }
 
+    public PlayerPresenceMessage PlayerPresenceMessage { get; }
+
+    public bool ShowAvatar { get; }
+
     public event Action? SelfLocationChanged;
 
-    public ClientState(PacketClientInitial clientInitial)
+    public ClientState(PacketClientInitial clientInitial, bool showAvatar)
     {
+        PlayerPresenceMessage = clientInitial.PlayerPresenceMessage;
+        ShowAvatar = showAvatar;
         players = new();
         channels = new();
         chatChannels = [.. clientInitial.ChatChannels];
