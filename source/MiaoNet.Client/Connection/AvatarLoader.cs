@@ -31,6 +31,25 @@ internal sealed class AvatarLoader
                 return;
             }
 
+#if !USE_CELEMIAO_AUTH
+            const string PortraitPrefix = "mn_atlases://";
+            if (playerInfo.AvatarUrl.StartsWith(PortraitPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                string portraitPath = playerInfo.AvatarUrl[PortraitPrefix.Length..];
+                postIfCurrent(() =>
+                {
+                    if (GFX.Portraits.Has(portraitPath))
+                        RegisterAvatar(GFX.Portraits[portraitPath]);
+                    else
+                    {
+                        Logger.Warn(LT.MiaoNetAvatar, $"Portrait texture \"{portraitPath}\" does not exist for player {playerInfo.DisplayName}.");
+                        RegisterAvatar(GFX.Gui["miaonet/missing_avatar"]);
+                    }
+                });
+                return;
+            }
+#endif
+
             if (!Uri.TryCreate(playerInfo.AvatarUrl, UriKind.Absolute, out Uri? uri))
             {
                 Logger.Warn(LT.MiaoNetAvatar, $"Invalid URL \"{playerInfo.AvatarUrl}\" for player {playerInfo.DisplayName}.");

@@ -14,6 +14,10 @@ miaonet_options_custom_auth_name= Name:
 miaonet_options_custom_auth_prefix= Prefix:
 miaonet_options_custom_auth_color= Color:
 miaonet_options_custom_auth_avatar_url= Avatar Url:
+miaonet_options_use_external_avatar= Use External Avatar
+miaonet_options_avatar_character= Character:
+miaonet_options_avatar_animation= Animation:
+miaonet_options_avatar_frame= Frame:
 miaonet_options_custom_auth_tip_in_game= Go to the main menu and press to edit.  
 miaonet_options_custom_auth_tip= Press to edit.
 

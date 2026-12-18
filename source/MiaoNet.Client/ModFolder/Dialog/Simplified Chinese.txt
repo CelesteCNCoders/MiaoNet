@@ -13,6 +13,10 @@ miaonet_options_custom_auth_name= 名称：
 miaonet_options_custom_auth_prefix= 头衔：
 miaonet_options_custom_auth_color= 颜色：
 miaonet_options_custom_auth_avatar_url= 头像链接：
+miaonet_options_use_external_avatar= 使用外部头像
+miaonet_options_avatar_character= 角色：
+miaonet_options_avatar_animation= 表情：
+miaonet_options_avatar_frame= 帧：
 miaonet_options_custom_auth_tip_in_game= 前往主界面后按下以修改
 miaonet_options_custom_auth_tip= 按下以修改
 

@@ -81,7 +81,10 @@ partial class MiaoNetContext
             return;
         }
         var color = settings.Color is null ? Color.White : Calc.HexToColor(settings.Color);
-        PlayerInfo playerInfo = new(-1, name, settings.Prefix ?? "", settings.AvatarUrl ?? "", color);
+        string avatarUrl = settings.UseExternalAvatar
+            ? settings.AvatarUrl ?? ""
+            : $"mn_atlases://{settings.AvatarPortrait}";
+        PlayerInfo playerInfo = new(-1, name, settings.Prefix ?? "", avatarUrl, color);
         HandshakeData handshakeData = new(language, false, RefBinarySerialization.Serialize(playerInfo), []);
 #endif
         ClientConnectionOptions options = new(

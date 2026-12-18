@@ -27,6 +27,7 @@ public static class MiaoNetCommands
     public static void SetAvatar(string? url)
     {
         MiaoNetModule.Settings.AvatarUrl = url;
+        MiaoNetModule.Settings.UseExternalAvatar = true;
     }
 #endif
 
