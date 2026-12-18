@@ -57,6 +57,8 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
     private readonly GhostNameTag nameTag;
     private bool followersActive = true;
     private readonly List<GhostFollower> followers;
+    private readonly Dictionary<int, GhostDetachedHoldable> detached = new();
+    private DetachedHoldableInfo[] previousDetached = [];
 
     private Vector2 lastPosition;
 
@@ -147,6 +149,7 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
         Position = initialState.Position;
         windDirection = initialState.WindDirection;
         OnFollowerInitials(initialState.FollowerInfos);
+        UpdateDetachedHoldables(initialState.DetachedHoldables);
         UpdateWind(initialState.WindDirection);
 
         PlayerStateFlags stateFlags = initialState.StateFlags;
@@ -631,6 +634,40 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
         playerHair.Facing = facing = facingLeft ? Facings.Left : Facings.Right;
     }
 
+    internal void UpdateDetachedHoldables(DetachedHoldableInfo[] items)
+    {
+        // Both snapshots are ordered by release ID, so removals need only a single pass.
+        int index = 0;
+        foreach (var previous in previousDetached)
+        {
+            while (index < items.Length && items[index].ID < previous.ID)
+                index++;
+            if (index < items.Length && items[index].ID == previous.ID && items[index].Type == previous.Type)
+                continue;
+            Scene?.CompletelyRemove(detached[previous.ID]);
+            detached.Remove(previous.ID);
+        }
+        foreach (var item in items)
+        {
+            if (!detached.TryGetValue(item.ID, out var entity))
+            {
+                detached.Add(item.ID, entity = new(this, item));
+                Scene?.Add(entity);
+            }
+            entity.Apply(item);
+        }
+        previousDetached = items;
+    }
+
+    internal void InterpolateDetachedHoldables(InterpolatedFrame frame)
+    {
+        foreach (var item in frame.DetachedHoldables)
+        {
+            if (detached.TryGetValue(item.ID, out var entity) && item.Type == entity.Type)
+                entity.Position = frame.GetDetachedPosition(entity.FramePosition, item.Position);
+        }
+    }
+
     public void UpdateNoHoldable()
     {
         if (lastHoladableType == HoldableType.None)
@@ -755,8 +792,9 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
 
     private void PrepareHoldableSprite(HoldableType type)
     {
-        if (lastHoladableType != HoldableType.None)
+        if (lastHoladableType == type)
             return;
+        UpdateNoHoldable();
         if (type == HoldableType.Theo)
         {
             holdableSprite ??= GFX.SpriteBank.Create("theo_crystal");
@@ -800,6 +838,8 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
     {
         base.Added(scene);
         scene.Add(nameTag);
+        foreach (var entity in detached.Values)
+            scene.Add(entity);
         if (idleHover is not null)
             scene.Add(idleHover);
         if (followersActive)
@@ -817,6 +857,10 @@ public sealed class MiaoNetGhost : MiaoNetGhostEntity
         scene.Remove(nameTag);
         idleHover?.RemoveSelf();
         CleanUpFollowers();
+        foreach (var entity in detached.Values)
+            scene.CompletelyRemove(entity);
+        detached.Clear();
+        previousDetached = [];
         base.Removed(scene);
     }
 

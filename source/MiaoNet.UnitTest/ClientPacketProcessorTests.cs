@@ -7,6 +7,66 @@ namespace MiaoNet.UnitTest;
 public sealed class ClientPacketProcessorTests
 {
     [TestMethod]
+    public void ReleasedItemsSurviveFrameAndSnapshotRoundTripsUntilPickup()
+    {
+        var delta = CreateDelta(PlayerStateDelta.FrameFlags.HasDetachedHoldables);
+        delta.DetachedHoldables = [
+            new(1, HoldableType.Theo, new(3, 5), 255),
+            new(134, HoldableType.Jelly, new(8, 7), 123, "fall", 2, Vector2.One, 0.2f)
+        ];
+        ByteArrayBufferWriter buffer = new();
+        var writer = new RefBinaryWriter(buffer);
+        delta.Serialize(ref writer, new([]));
+        writer.Flush();
+        var reader = new RefBinaryReader(buffer.WrittenSpan);
+        var state = CreatePlayerState();
+        state.HoldableInfo = new(HoldableType.Theo, Vector2.Zero);
+        state.ApplyDelta(PlayerStateDelta.Deserialize(ref reader, new([])));
+        Assert.AreEqual(HoldableType.None, state.HoldableInfo.Type);
+
+        buffer = new();
+        writer = new(buffer);
+        state.Clone().Serialize(ref writer, new([]));
+        writer.Flush();
+        reader = new(buffer.WrittenSpan);
+        var snapshot = PlayerState.Deserialize(ref reader, new([]));
+        Assert.HasCount(2, snapshot.DetachedHoldables);
+        Assert.AreEqual(new Vector2(3, 5), snapshot.DetachedHoldables[0].Position);
+        var jelly = snapshot.DetachedHoldables[1];
+        Assert.AreEqual(134, jelly.ID);
+        Assert.AreEqual("fall", jelly.Animation.Value);
+        Assert.AreEqual((byte)123, jelly.Opacity);
+        Assert.AreEqual(0.2f, jelly.Rotation);
+
+        var pickup = CreateDelta(PlayerStateDelta.FrameFlags.HasHoldable);
+        pickup.HoldableInfo = new(HoldableType.Theo, Vector2.Zero);
+        snapshot.ApplyDelta(pickup);
+        Assert.IsEmpty(snapshot.DetachedHoldables);
+        Assert.AreEqual(HoldableType.Theo, snapshot.HoldableInfo.Type);
+    }
+
+    [TestMethod]
+    public void DetachedMovementContinuesAcrossPlayerTeleport()
+    {
+        var (state, remote, buffer, _) = CreateClient();
+        var first = CreateDelta(PlayerStateDelta.FrameFlags.HasDetachedHoldables);
+        first.DetachedHoldables = [new(1, HoldableType.Theo, new(10, 10), 255)];
+        PlayerStateDelta next = new(new(400, 0), "idle", 0, Vector2.One, PlayerStateDelta.FrameFlags.HasDetachedHoldables, default);
+        next.DetachedHoldables = [new(1, HoldableType.Theo, new(14, 8), 255)];
+        List<Vector2> samples = new();
+        buffer.InterpolatedFrameTick += (_, frame) =>
+        {
+            Assert.IsFalse(frame.InterpolatePlayer);
+            samples.Add(frame.GetDetachedPosition(first.DetachedHoldables[0].Position, frame.DetachedHoldables[0].Position));
+        };
+        buffer.Enqueue(remote.ID, first);
+        buffer.Enqueue(remote.ID, next);
+        buffer.Consume(state, 0f);
+        buffer.Consume(state, PlayerFrameBuffer.FrameInterval / 2);
+        CollectionAssert.AreEqual(new[] { new Vector2(12, 9) }, samples);
+    }
+
+    [TestMethod]
     public void RoomChangePreservesPendingFollowerFramesInOrder()
     {
         var (state, remote, buffer, processor) = CreateClient();

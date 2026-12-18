@@ -32,6 +32,7 @@ public sealed class PlayerState : IContextualRefBinarySerializable<PlayerState, 
     public required FollowerInfo[] FollowerInfos { get; set; }
 
     public required Vector2 WindDirection { get; set; }
+    public DetachedHoldableInfo[] DetachedHoldables { get; set; } = [];
 
 
     // REMIND update Clone() if there're new deep-clone needed props
@@ -67,6 +68,9 @@ public sealed class PlayerState : IContextualRefBinarySerializable<PlayerState, 
 
         if (delta.HasHoldable)
             ApplyHoldableInfo(delta.HoldableInfo);
+        else
+            HoldableInfo = default;
+        DetachedHoldables = delta.DetachedHoldables;
     }
 
     public void ApplyFollowersInitials(FollowerInfo[] followerInitials)
@@ -133,6 +137,7 @@ public sealed class PlayerState : IContextualRefBinarySerializable<PlayerState, 
         writer.Write(HoldableInfo, pooledStringManager);
         if (StateFlags.HasFlag(PlayerStateFlags.Dashing))
             writer.Write(LastDashDirection);
+        DetachedHoldableInfo.Write(ref writer, pooledStringManager, DetachedHoldables);
     }
 
     public static PlayerState Deserialize(ref RefBinaryReader reader, PooledStringManager pooledStringManager)
@@ -153,6 +158,7 @@ public sealed class PlayerState : IContextualRefBinarySerializable<PlayerState, 
         };
         if (state.StateFlags.HasFlag(PlayerStateFlags.Dashing))
             state.LastDashDirection = reader.ReadSingle();
+        state.DetachedHoldables = DetachedHoldableInfo.Read(ref reader, pooledStringManager);
         return state;
     }
 
@@ -160,6 +166,7 @@ public sealed class PlayerState : IContextualRefBinarySerializable<PlayerState, 
     {
         PlayerState shallow = (PlayerState)MemberwiseClone();
         shallow.FollowerInfos = (FollowerInfo[])FollowerInfos.Clone();
+        shallow.DetachedHoldables = (DetachedHoldableInfo[])DetachedHoldables.Clone();
         return shallow;
     }
 

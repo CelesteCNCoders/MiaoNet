@@ -44,4 +44,8 @@ internal static class SR
         = "The packet envelope has no sender id, but the sender id was requested.";
     public const string EnvelopeHasNoRequestID
         = "The packet envelope has no request id, but the request id was requested.";
+    public const string InvalidDetachedHoldableIDOrType
+        = "Invalid detached holdable ID or type.";
+    public const string InvalidDetachedHoldableTransform
+        = "Invalid detached holdable transform.";
 }

@@ -8,10 +8,14 @@ internal readonly struct InterpolatedFrame
     private readonly FollowerInfoDelta[]? followers;
 
     public Vector2 Position { get; }
+    public bool InterpolatePlayer { get; }
+    public DetachedHoldableInfo[] DetachedHoldables { get; }
 
-    public InterpolatedFrame(Vector2 start, PlayerStateDelta next, float progress)
+    public InterpolatedFrame(Vector2 start, PlayerStateDelta next, float progress, bool interpolatePlayer)
     {
         this.progress = progress;
+        InterpolatePlayer = interpolatePlayer;
+        DetachedHoldables = next.DetachedHoldables;
         Position = Lerp(start, next.Position, progress).Round();
         // A new follower list has no index correspondence with the current one.
         followers = next.HasFollowerDeltas ? next.FollowerDeltas : null;
@@ -19,6 +23,9 @@ internal readonly struct InterpolatedFrame
 
     public Vector2 GetFollowerOffset(int index, Vector2 start)
         => followers is null ? start : Lerp(start, followers[index].Offset, progress).Round();
+
+    public Vector2 GetDetachedPosition(Vector2 start, Vector2 end)
+        => PlayerFrameBuffer.CanInterpolate(start, end) ? Lerp(start, end, progress).Round() : start;
 
     private static Vector2 Lerp(Vector2 start, Vector2 end, float t)
         => new(float.Lerp(start.X, end.X, t), float.Lerp(start.Y, end.Y, t));
@@ -106,15 +113,18 @@ internal sealed class PlayerFrameBuffer
 
             if (interpolate && playback.Elapsed > 0f && playback.Start is Vector2 start)
             {
-                float dx = next.Position.X - start.X;
-                float dy = next.Position.Y - start.Y;
-                if (dx * dx + dy * dy > MaxInterpolationDistance * MaxInterpolationDistance)
-                    continue;
-
-                float t = playback.Elapsed / FrameInterval;
-                InterpolatedFrameTick?.Invoke(player, new(start, next, t));
+                bool interpolatePlayer = CanInterpolate(start, next.Position);
+                if (interpolatePlayer || next.DetachedHoldables.Length > 0)
+                    InterpolatedFrameTick?.Invoke(player, new(start, next, playback.Elapsed / FrameInterval, interpolatePlayer));
             }
         }
+    }
+
+    internal static bool CanInterpolate(Vector2 start, Vector2 end)
+    {
+        float dx = end.X - start.X;
+        float dy = end.Y - start.Y;
+        return dx * dx + dy * dy <= MaxInterpolationDistance * MaxInterpolationDistance;
     }
 
     private void PlayNext(OnlinePlayer player, Playback playback)

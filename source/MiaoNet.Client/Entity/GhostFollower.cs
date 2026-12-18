@@ -19,7 +19,7 @@ public sealed class GhostFollower : MiaoNetGhostEntity
     {
         FrameOffset = offset;
         Tag |= ghost.Tag;
-        Depth = Depths.Player + 1;
+        Depth = Depths.Player + 2;
 
         if (GFX.SpriteBank.SpriteData.ContainsKey(spriteID))
         {
