@@ -4,6 +4,8 @@ namespace Celeste.Mod.MiaoNet;
 
 internal sealed class ChatMessageManager
 {
+    private readonly ChatUIConfig config;
+
     private readonly record struct ChatLogEntry(ChatItem Item, int? ChannelId);
 
     // the line a fold key currently folds into
@@ -47,6 +49,11 @@ internal sealed class ChatMessageManager
     public List<ChatItem> GlobalChatLog => GetGlobalView();
 
     public List<ChatItem> ActiveChatLog => activeTabIndex < 0 ? GetGlobalView() : GetActiveChannelView();
+
+    public ChatMessageManager(ChatUIConfig config)
+    {
+        this.config = config;
+    }
 
     public void AddChannel(ChatChannelInfo channel, bool enabledInGlobal)
     {
@@ -104,7 +111,7 @@ internal sealed class ChatMessageManager
         }
 
         if (foldEntries.TryGetValue(foldKey, out var entry)
-            && (dateTime - entry.LastTime).TotalSeconds <= MiaoNetModule.Settings.FoldWindowSeconds)
+            && (dateTime - entry.LastTime).TotalSeconds <= config.FoldWindowSeconds)
         {
             RemoveEntry(entry.Item);
             var folded = new ChatItem(entry.FirstTime, foldedText)
@@ -202,7 +209,7 @@ internal sealed class ChatMessageManager
             return;
 
         lastPruneTime = now;
-        DateTime cutoff = now.AddSeconds(-Math.Max(MiaoNetModule.Settings.FoldWindowSeconds * 6, 120));
+        DateTime cutoff = now.AddSeconds(-Math.Max(config.FoldWindowSeconds * 6, 120));
         foreach (var pair in foldEntries.Where(p => p.Value.LastTime < cutoff).ToList())
             foldEntries.Remove(pair.Key);
     }

@@ -7,6 +7,7 @@ internal sealed class ChatInputBox
 {
     public const float CaretBlinkInterval = 0.5f;
 
+    private readonly ChatUIConfig config;
     private readonly ChatCompletionProvider completionProvider;
 
     private readonly TextBuffer buffer;
@@ -54,9 +55,10 @@ internal sealed class ChatInputBox
         downButton.SetRepeat(0.4f, 0.05f);
     }
 
-    public ChatInputBox(ChatCompletionProvider completionProvider)
+    public ChatInputBox(ChatCompletionProvider completionProvider, ChatUIConfig config)
     {
         this.completionProvider = completionProvider;
+        this.config = config;
 
         buffer = new();
         buffer.TextOrCaretChanged += OnTextOrCaretChanged;
@@ -269,7 +271,7 @@ internal sealed class ChatInputBox
         suppressCompletions = true;
     }
 
-    public void Render(float scale, string? prefix, Color prefixColor)
+    public void Render(string? prefix, Color prefixColor)
     {
         const float Margin = 16f;
         const float Padding = 8f;
@@ -277,6 +279,7 @@ internal sealed class ChatInputBox
         Vector2 baseLoc = new Vector2(Margin, Engine.Height - Margin);
         Vector2 textBaseLoc = baseLoc + new Vector2(Padding, -Padding);
 
+        float scale = config.Scale;
         Vector2 fontScale = Vector2.One * scale;
         float lineHeight = MiaoNetFont.ENZhsLineHeight * scale;
         float height = lineHeight + 2 * Padding;
