@@ -18,7 +18,7 @@ internal sealed class EmoteAnimationEditor : EditorControl
     private readonly EditorButton add;
     private readonly EditorScroll frames = new(FrameLayout.ListArea, FrameLayout.VisibleRows);
     private readonly Action<Action> confirmSwitch;
-    private readonly Action<EmoteEditorDraft> play;
+    private readonly Action<EmoteEditorDraft> onChanged;
     private EmoteEditorDraft draft = null!;
     private int row;
     private int action;
@@ -26,21 +26,21 @@ internal sealed class EmoteAnimationEditor : EditorControl
 
     private static string FormatFps(int value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    public EmoteAnimationEditor(TextMenu menu, bool keyboard, Action open, Action<Action> confirmSwitch, Action<EmoteEditorDraft> play)
+    public EmoteAnimationEditor(TextMenu menu, bool keyboard, Action open, Action<Action> confirmSwitch, Action<EmoteEditorDraft> onChanged)
     {
         this.confirmSwitch = confirmSwitch;
-        this.play = play;
+        this.onChanged = onChanged;
         menu.Add(fps);
         menu.Add(loop);
         fps.Change(value =>
         {
             draft.Fps = value;
-            play(draft);
+            onChanged(draft);
         });
         loop.Change(value =>
         {
             draft.Loop = value;
-            play(draft);
+            onChanged(draft);
         });
         for (int i = 0; i < Categories.Length; i++)
         {
@@ -83,7 +83,7 @@ internal sealed class EmoteAnimationEditor : EditorControl
             draft.Category = Categories[slot];
             draft.Frames.Clear();
             Bind(draft);
-            play(draft);
+            onChanged(draft);
         }
         if (draft.Frames.Count == 0)
             Switch();
@@ -97,7 +97,7 @@ internal sealed class EmoteAnimationEditor : EditorControl
         row = AddRow;
         action = 0;
         Refresh(draft.Frames.Count - FrameLayout.VisibleRows);
-        play(draft);
+        onChanged(draft);
     }
 
     private void Refresh(int first)
@@ -149,7 +149,7 @@ internal sealed class EmoteAnimationEditor : EditorControl
     {
         row = FirstFrame + index;
         Refresh(EditorNavigation.Reveal(frames.First, index, FrameLayout.VisibleRows));
-        play(draft);
+        onChanged(draft);
     }
 
     private List<string> SplitGroup(EmoteEditorDraft draft, int index)

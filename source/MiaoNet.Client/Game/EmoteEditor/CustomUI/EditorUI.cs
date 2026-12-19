@@ -113,9 +113,9 @@ internal sealed class EditorUI
         return group?.Count ?? 0;
     }
 
-    public void Texture(Rectangle area, MTexture texture)
+    public void Texture(Rectangle area, MTexture texture, Color? color = null)
     {
-        texture.DrawCentered(At(area.Center.X, area.Center.Y), Color.White,
+        texture.DrawCentered(At(area.Center.X, area.Center.Y), color ?? Color.White,
                 Math.Min((float)area.Width / texture.Width, (float)area.Height / texture.Height));
     }
 }

@@ -6,8 +6,11 @@ internal sealed class EditorTextField : EditorControl
     public EmoteEditorDraft? Draft { get; set; }
     public bool Editing { get; private set; }
 
-    public EditorTextField() : base(EditorLayout.TextField)
+    private readonly Action changed;
+
+    public EditorTextField(Action changed) : base(EditorLayout.TextField)
     {
+        this.changed = changed;
         Activate = Focus;
     }
 
@@ -32,6 +35,9 @@ internal sealed class EditorTextField : EditorControl
             draft.Text = draft.Text[..^1];
         else if (!char.IsControl(c) && MiaoNetFont.CanRender(c))
             draft.Text += c;
+        else
+            return;
+        changed();
     }
 
     protected override void DrawContent(EditorUI ui, Rectangle area)

@@ -97,6 +97,15 @@ miaonet_options_emote_editor_delete= 删除
 miaonet_options_emote_editor_cancel= 取消
 miaonet_options_emote_editor_switch_title= 清空已有帧并切换图集？
 miaonet_options_emote_editor_switch= 切换并清空
+miaonet_options_emote_editor_bind= 请按下键盘或鼠标按键
+miaonet_options_emote_editor_bind_help= 再次按下当前按键以解除绑定，按 Esc 取消
+miaonet_options_emote_editor_save_title= 保存对表情的更改？
+miaonet_options_emote_editor_save= 保存并退出
+miaonet_options_emote_editor_empty_title= 存在 (0) 个空表情
+miaonet_options_emote_editor_remove_empty= 删除空表情并保存
+miaonet_options_emote_editor_continue= 继续编辑
+miaonet_options_emote_editor_discard= 放弃更改
+miaonet_options_emote_editor_invalid= 第 (0) 个表情无法编码
 miaonet_options_emote_editor_back= 返回
 miaonet_options_key_bindings= 按键设置
 
@@ -131,8 +140,6 @@ miaonet_options_button_create_fireworks= 生成烟花
 miaonet_options_button_player_list_scroll_up= 向上滚动玩家列表
 miaonet_options_button_player_list_scroll_down= 向下滚动玩家列表
 miaonet_options_button_emote_wheel_send_emote= 表情轮盘发送表情
-miaonet_options_button_emotes= 表情
-miaonet_options_button_emote_i= 发送表情 (0)
 
 miaonet_options_sync_mode_none= 关
 miaonet_options_sync_mode_receive= 仅接收

@@ -121,4 +121,84 @@ public sealed class EmoteEditorTest
         text.Text = "i:heart/spin";
         Assert.IsFalse(text.IsSprite);
     }
+
+    [TestMethod]
+    public void Draft_ReportsEmptyAndReturnsTextWithoutParsingIt()
+    {
+        var emptyText = new EmoteEditorDraft(false) { Text = " \t" };
+        Assert.IsTrue(emptyText.IsEmpty);
+        Assert.IsTrue(emptyText.TryEncode(out string emptyContent));
+        Assert.AreEqual(" \t", emptyContent);
+
+        var text = new EmoteEditorDraft(false) { Text = "i:heart/spin ! " };
+        Assert.IsFalse(text.IsEmpty);
+        Assert.IsTrue(text.TryEncode(out string textContent));
+        Assert.AreEqual("i:heart/spin ! ", textContent);
+
+        var animation = new EmoteEditorDraft(true);
+        Assert.IsTrue(animation.IsEmpty);
+        animation.Frames.Add("frame");
+        Assert.IsFalse(animation.IsEmpty);
+    }
+
+    [TestMethod]
+    public void Draft_LoadsExcessiveFrameListAsLiteralText()
+    {
+        string content = "p: " + string.Join(' ', Enumerable.Repeat("x", 1000));
+        var draft = EmoteEditorDraft.Load(content);
+        Assert.IsFalse(draft.IsSprite);
+        Assert.AreEqual(content, draft.Text);
+    }
+
+    [TestMethod]
+    public void Draft_EncodesAnimationsWithoutLosingFramesOrSettings()
+    {
+        var draft = new EmoteEditorDraft(true)
+        {
+            Category = EmoteAtlasCategory.Gameplay,
+            Fps = 12,
+            Loop = false
+        };
+        draft.Frames.AddRange(["hero/run00", "hero/run01", "hero/run00"]);
+
+        Assert.IsTrue(draft.TryEncode(out string content));
+        Assert.IsTrue(EmoteData.TryParse(content, out var parsed));
+        Assert.AreEqual(draft.Category, parsed.Category);
+        Assert.AreEqual((ushort)draft.Fps, parsed.Fps);
+        Assert.AreEqual(draft.Loop, parsed.Loop);
+        CollectionAssert.AreEqual(draft.Frames, parsed.Frames.Select(frame => parsed.Prefix + frame).ToArray());
+        Assert.IsTrue(parsed.Frames.All(frame => frame.Length > 0));
+
+        var bangSuffixes = new EmoteEditorDraft(true);
+        bangSuffixes.Frames.AddRange(["frame!", "frame!"]);
+        Assert.IsTrue(bangSuffixes.TryEncode(out content));
+        Assert.IsTrue(EmoteData.TryParse(content, out parsed));
+        CollectionAssert.AreEqual(bangSuffixes.Frames, parsed.Frames.Select(frame => parsed.Prefix + frame).ToArray());
+
+        var single = EmoteEditorDraft.Load("p12:hero/idle !");
+        Assert.IsTrue(single.TryEncode(out content));
+        Assert.IsTrue(EmoteData.TryParse(content, out parsed));
+        Assert.AreEqual("hero/idle", parsed.Prefix + parsed.Frames[0]);
+        Assert.IsFalse(parsed.Loop);
+    }
+
+    [TestMethod]
+    public void Draft_RejectsUnrepresentableAnimationPathsAndSuffixes()
+    {
+        var whitespacePath = new EmoteEditorDraft(true);
+        whitespacePath.Frames.Add("two words");
+        Assert.IsFalse(whitespacePath.TryEncode(out _));
+
+        var ambiguousBang = new EmoteEditorDraft(true);
+        ambiguousBang.Frames.AddRange(["frame", "!"]);
+        Assert.IsFalse(ambiguousBang.TryEncode(out _));
+
+        var longSuffix = new EmoteEditorDraft(true);
+        longSuffix.Frames.AddRange(["a", new string('b', byte.MaxValue + 1)]);
+        Assert.IsFalse(longSuffix.TryEncode(out _));
+
+        var tooManyFrames = new EmoteEditorDraft(true);
+        tooManyFrames.Frames.AddRange(Enumerable.Repeat("frame", byte.MaxValue + 1));
+        Assert.IsFalse(tooManyFrames.TryEncode(out _));
+    }
 }

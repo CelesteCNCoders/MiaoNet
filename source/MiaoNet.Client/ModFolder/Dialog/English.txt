@@ -100,6 +100,15 @@ miaonet_options_emote_editor_delete= Delete
 miaonet_options_emote_editor_cancel= Cancel
 miaonet_options_emote_editor_switch_title= Clear frames and switch atlas?
 miaonet_options_emote_editor_switch= Clear and switch
+miaonet_options_emote_editor_bind= Press a key or mouse button
+miaonet_options_emote_editor_bind_help= Press the same button to unbind. Esc to cancel.
+miaonet_options_emote_editor_save_title= Save emote changes?
+miaonet_options_emote_editor_save= Save and Exit
+miaonet_options_emote_editor_empty_title= Empty emotes: (0)
+miaonet_options_emote_editor_remove_empty= Remove Empty Emotes and Save
+miaonet_options_emote_editor_continue= Continue Editing
+miaonet_options_emote_editor_discard= Discard Changes
+miaonet_options_emote_editor_invalid= Cannot encode emote #(0)
 miaonet_options_emote_editor_back= Back
 miaonet_options_key_bindings= Key Bindings
 
@@ -136,8 +145,6 @@ miaonet_options_button_create_fireworks= Create Fireworks
 miaonet_options_button_player_list_scroll_up= Scroll Up Player List
 miaonet_options_button_player_list_scroll_down= Scroll Down Player List
 miaonet_options_button_emote_wheel_send_emote= Emote Wheel Send Emote
-miaonet_options_button_emotes= Emotes
-miaonet_options_button_emote_i= Send Emote (0)
 
 miaonet_options_sync_mode_none= OFF
 miaonet_options_sync_mode_receive= Receive Only

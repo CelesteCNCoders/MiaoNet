@@ -1,4 +1,4 @@
-﻿#pragma warning disable CA1861
+#pragma warning disable CA1861
 
 using MiaoNet.Shared;
 
@@ -154,6 +154,28 @@ public class EmoteDataParsingTest
         Assert.AreEqual(24, emote.Fps);
         Assert.AreEqual("theo/yolo", emote.Prefix);
         CollectionAssert.AreEqual(new[] { "03", "02", "01" }, emote.Frames.ToList());
+        Assert.IsFalse(emote.Loop);
+    }
+
+    [TestMethod]
+    public void TryParse_RejectsMoreThan255Frames()
+    {
+        string content = "p: " + string.Join(' ', Enumerable.Repeat("frame", byte.MaxValue + 1));
+        Assert.IsFalse(EmoteData.TryParse(content, out _));
+    }
+
+    [TestMethod]
+    public void TryParse_RejectsSuffixLongerThan255Characters()
+    {
+        Assert.IsFalse(EmoteData.TryParse($"p:prefix {new string('x', byte.MaxValue + 1)}", out _));
+    }
+
+    [TestMethod]
+    public void TryParse_AcceptsMaximumFramesWithLoopMarker()
+    {
+        string content = "p: " + string.Join(' ', Enumerable.Repeat("x", byte.MaxValue)) + " !";
+        Assert.IsTrue(EmoteData.TryParse(content, out var emote));
+        Assert.HasCount(byte.MaxValue, emote.Frames);
         Assert.IsFalse(emote.Loop);
     }
 }

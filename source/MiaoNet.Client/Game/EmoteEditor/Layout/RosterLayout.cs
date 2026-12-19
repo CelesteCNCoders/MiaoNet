@@ -20,9 +20,5 @@ internal static class RosterLayout
     public static Rectangle Name(Rectangle row) => new(row.Left + 10, row.Top, row.Width - 135, row.Height);
     public static Rectangle Delete(Rectangle row) => new(row.Right + 5, row.Top, 65, row.Height);
 
-    public static Rectangle Binding(Rectangle row, int index, int count)
-    {
-        int width = Math.Min(54, 115 / count);
-        return new(row.Right - 5 - (index + 1) * width, row.Top + 10, width, row.Height - 20);
-    }
+    public static Rectangle Binding(Rectangle row) => new(row.Right - 110, row.Top + 10, 100, row.Height - 20);
 }

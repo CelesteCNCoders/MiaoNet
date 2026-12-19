@@ -7,22 +7,24 @@ internal sealed class EditorConfirmation : EditorControl
     private int index;
     public EditorControl Target => Children[index];
 
-    public EditorConfirmation(string title, string confirm, Action accept, Action close)
+    public EditorConfirmation(string title, Action close, string cancel, params (string Label, Action Execute)[] options)
     {
         this.title = title;
-        Children.Add(new EditorButton(ConfirmationLayout.Cancel, EditorUI.Local("cancel"), close, 1f));
-        Children.Add(new EditorButton(ConfirmationLayout.Confirm, confirm, () =>
-        {
-            close();
-            accept();
-        }, 1f));
+        Children.Add(new EditorButton(ConfirmationLayout.Option(0), cancel, close, 1f));
+        foreach (var option in options)
+            Children.Add(new EditorButton(ConfirmationLayout.Option(Children.Count), option.Label, () =>
+            {
+                close();
+                option.Execute();
+            }, 1f));
     }
 
     public void Update(EditorCommand command)
     {
         fade = Calc.Approach(fade, 1f, 8f * Engine.RawDeltaTime);
         if (command is EditorCommand.Up or EditorCommand.Down or EditorCommand.Next or EditorCommand.Previous)
-            index = 1 - index;
+            index = EditorNavigation.SwitchRegion(index, Children.Count,
+                command == EditorCommand.Up ? EditorCommand.Previous : command);
     }
 
     protected override void DrawContent(EditorUI ui, Rectangle area)

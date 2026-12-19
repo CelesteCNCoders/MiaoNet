@@ -135,12 +135,22 @@ public sealed class MiaoNetModule : EverestModule
     {
         foreach (var item in Settings.GetButtonBindings())
             InitializeButton(item);
+    }
 
-        static void InitializeButton(ButtonBinding buttonBinding)
-        {
-            buttonBinding.Button = new VirtualButton(buttonBinding.Binding, Input.Gamepad, 0.08f, 0.2f);
-            buttonBinding.Button.AutoConsumeBuffer = true;
-        }
+    private static void InitializeButton(ButtonBinding binding)
+    {
+        binding.Button?.Deregister();
+        binding.Button = new VirtualButton(binding.Binding, Input.Gamepad, 0.08f, 0.2f) { AutoConsumeBuffer = true };
+    }
+
+    internal void SaveEmotes(List<EmoteSettings> entries)
+    {
+        foreach (var entry in Settings.EmoteEntries)
+            entry.Button.Button?.Deregister();
+        Settings.EmoteEntries = entries;
+        foreach (var entry in entries)
+            InitializeButton(entry.Button);
+        SaveSettings();
     }
 
     public override void OnInputDeregister()
@@ -166,14 +176,12 @@ public sealed class MiaoNetModule : EverestModule
     private void MigrateEmotesToSettings()
     {
         string legacyPath = GetEmotesFilePath();
-        if (!File.Exists(legacyPath))
+        string[]? contents = File.Exists(legacyPath) ? File.ReadAllLines(legacyPath) : null;
+        if (!((MiaoNetModuleSettings)_Settings).MigrateEmotes(contents))
             return;
-
-        List<string> emotes = [.. File.ReadAllLines(legacyPath)];
-        var settings = (MiaoNetModuleSettings)_Settings;
-        settings.Emotes = emotes;
         base.SaveSettings();
-        File.Delete(legacyPath);
+        if (contents is not null)
+            File.Delete(legacyPath);
     }
 
     private static string GetEmotesFilePath()

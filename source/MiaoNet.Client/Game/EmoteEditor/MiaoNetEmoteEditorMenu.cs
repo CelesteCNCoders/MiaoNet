@@ -1,3 +1,4 @@
+using System.Globalization;
 using MiaoNet.Shared;
 using static Celeste.Mod.MiaoNet.EditorUI;
 
@@ -9,7 +10,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
     private readonly EditorControl page = new();
     private readonly EditorHints hints;
     private readonly EmoteRoster roster;
-    private readonly EditorTextField field = new();
+    private readonly EditorTextField field;
     private readonly EmoteAnimationEditor animation;
     private readonly EmotePreview preview;
     private readonly Dictionary<EmoteAtlasCategory, EmoteResourcePicker> browsers = [];
@@ -22,6 +23,8 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
     private bool inputUIWasVisible;
     private bool ready;
     private bool editing;
+    private bool isDirty;
+    private EditorBindingCapture? capture;
 
     public MiaoNetEmoteEditorMenu(Action onBack)
     {
@@ -30,9 +33,14 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         hints = new(this);
         Focused = AutoScroll = false;
         MinWidth = FrameLayout.OptionWidth;
-        roster = new(MiaoNetModule.Settings, EnterDraft, RequestDelete);
+        field = new(MarkDirty);
+        roster = new(MiaoNetModule.Settings, EnterDraft, RequestBinding, RequestDelete, MarkDirty);
         preview = new(ui.Keyboard);
-        animation = new(this, ui.Keyboard, OpenPicker, accept => Confirm("switch", accept), preview.Play);
+        animation = new(this, ui.Keyboard, OpenPicker, accept => Confirm("switch", accept), draft =>
+        {
+            MarkDirty();
+            preview.Play(draft);
+        });
         page.Children.AddRange([roster, animation, field, preview]);
         AddBackButton(page);
         SelectDraft();
@@ -98,6 +106,14 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         preview.Play(roster.Current!);
     }
 
+    private void MarkDirty() => isDirty = true;
+
+    private void RequestBinding()
+    {
+        SelectDraft();
+        capture = new(roster.CurrentEntry, MarkDirty);
+    }
+
     private void RequestDelete()
     {
         SelectDraft();
@@ -109,7 +125,9 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
     }
 
     private void Confirm(string action, Action accept)
-        => confirmation = new(Local(action + "_title"), Local(action), accept, () => confirmation = null);
+        => confirmation = new(Local(action + "_title"), CloseDialog, Local("cancel"), (Local(action), accept));
+
+    private void CloseDialog() => confirmation = null;
 
     private void SetEditing(bool active)
     {
@@ -143,6 +161,17 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         base.Update();
         if (!ready || !Engine.Instance.IsActive)
             return;
+        if (capture is not null)
+        {
+            if (capture.Update())
+            {
+                capture = null;
+                Input.ESC.ConsumePress();
+                Input.MenuCancel.ConsumePress();
+                Input.MenuConfirm.ConsumePress();
+            }
+            return;
+        }
         EditorCommand command = ui.Keyboard ? EditorInput.Read(field.Editing)
             : MInput.Mouse.PressedRightButton ? EditorCommand.Cancel : EditorCommand.None;
         if (ui.Keyboard)
@@ -159,7 +188,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
                 UpdateEditor(command);
             ui.Dispatch(ActiveRoot, Target, command);
         }
-        ui.Focus(!ready ? null : ui.Keyboard ? Target : ActiveRoot.HitTest(EditorUI.MousePoint()));
+        ui.Focus(!ready || capture is not null ? null : ui.Keyboard ? Target : ActiveRoot.HitTest(EditorUI.MousePoint()));
     }
 
     private void UpdateEditor(EditorCommand command)
@@ -227,6 +256,31 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
             Audio.Play(SFX.ui_main_button_back);
             return;
         }
+        if (!isDirty)
+        {
+            ExitEditor();
+            return;
+        }
+
+        int invalid = roster.PrepareSave(out var entries, out int empty);
+        if (invalid >= 0)
+        {
+            confirmation = new(PFormat.Format(CultureInfo.CurrentCulture, Local("invalid"), invalid + 1), CloseDialog, Local("continue"),
+                (Local("discard"), ExitEditor));
+            return;
+        }
+        string title = empty == 0 ? Local("save_title") : PFormat.Format(CultureInfo.CurrentCulture, Local("empty_title"), empty);
+        confirmation = new(title, CloseDialog, Local("continue"),
+            (Local(empty == 0 ? "save" : "remove_empty"), () =>
+            {
+                MiaoNetModule.Instance.SaveEmotes(entries);
+                ExitEditor();
+            }),
+            (Local("discard"), ExitEditor));
+    }
+
+    private void ExitEditor()
+    {
         ready = false;
         field.Blur();
         FlyOut();
@@ -271,7 +325,8 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
             picker!.Root.Render(ui);
         }
         confirmation?.Render(ui);
-        if (!ui.Keyboard || !ready)
+        capture?.Render(ui);
+        if (!ui.Keyboard || !ready || capture is not null)
             return;
         if (confirmation is not null || roster.Current is null)
             hints.RenderBasic();
