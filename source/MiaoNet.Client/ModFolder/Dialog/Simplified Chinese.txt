@@ -76,8 +76,27 @@ miaonet_options_fireworks_tip=
 	是否开启烟花功能。
 	开启后可以发送烟花以及接收来自其他玩家的烟花。
 	此选项不会被保存。
+miaonet_options_emote_editor_mouse= 表情编辑器使用鼠标
 miaonet_options_emote_editor= 编辑表情
-miaonet_options_emote_editor_placeholder= 表情编辑器尚未实现。
+miaonet_options_emote_editor_roster= 表情
+miaonet_options_emote_editor_edit= 编辑内容
+miaonet_options_emote_editor_preview= 预览
+miaonet_options_emote_editor_animation= 动画
+miaonet_options_emote_editor_text= 文字
+miaonet_options_emote_editor_frame_rate= 帧率
+miaonet_options_emote_editor_loop= 循环
+miaonet_options_emote_editor_play= 播放
+miaonet_options_emote_editor_region= 切换区域
+miaonet_options_emote_editor_done= 完成
+miaonet_options_emote_editor_frames= 帧
+miaonet_options_emote_editor_split= 拆散
+miaonet_options_emote_editor_pick= 选取资源
+miaonet_options_emote_editor_add= 加入
+miaonet_options_emote_editor_delete_title= 删除表情？
+miaonet_options_emote_editor_delete= 删除
+miaonet_options_emote_editor_cancel= 取消
+miaonet_options_emote_editor_switch_title= 清空已有帧并切换图集？
+miaonet_options_emote_editor_switch= 切换并清空
 miaonet_options_emote_editor_back= 返回
 miaonet_options_key_bindings= 按键设置
 

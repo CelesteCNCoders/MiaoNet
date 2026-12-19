@@ -6,6 +6,7 @@ namespace Celeste.Mod.MiaoNet;
 public sealed class GhostEmote : MiaoNetHudEntity
 {
     public const float FixedSize = 128f;
+    internal const int HeightAboveFeet = 22;
 
     private float timer;
     private float popupAlpha = 1f;
@@ -15,7 +16,7 @@ public sealed class GhostEmote : MiaoNetHudEntity
     private readonly BakedEmoteData? emote;
     private readonly string? text;
 
-    public override Vector2 HudCenter => SceneAs<Level>().WorldToScreen(target.Center + new Vector2(0f, -22f));
+    public override Vector2 HudCenter => SceneAs<Level>().WorldToScreen(target.Center - Vector2.UnitY * HeightAboveFeet);
 
     private GhostEmote(Entity target, bool isOnSelf)
         : base(isOnSelf)
@@ -82,19 +83,21 @@ public sealed class GhostEmote : MiaoNetHudEntity
     {
         float baseAlpha = MiaoNetModule.Settings.EmoteOpacityValue * opacity;
         float baseScale = SceneAs<Level>().Zoom;
+        Vector2 position = SceneAs<Level>().WorldToScreen(target.Position - Vector2.UnitY * HeightAboveFeet);
+        DrawAt(position, emote?.Sample(timer), text, baseScale, baseAlpha, popupScale, popupAlpha);
+    }
+
+    internal static void DrawAt(Vector2 position, MTexture? texture, string? text, float baseScale, float baseAlpha, float popupScale, float popupAlpha, bool clamp = true)
+    {
         const float Margin = 8f;
-
-        Vector2 position = target.Position;
-        // - name offset - popup offset
-        position.Y -= 16f + 6f;
-        position = SceneAs<Level>().WorldToScreen(position);
-
-        if (emote is not null)
+        if (texture is not null)
         {
-            var texture = emote.Sample(timer);
             float scale = baseScale * FixedSize / Math.Max(texture.Width, texture.Height);
-            Vector2 size = new Vector2(texture.Width, texture.Height) * popupScale * scale;
-            position = ScreenClamper.ClampIntoScreen(position, size, new Vector2(1f / 2f, 1f), Margin);
+            if (clamp)
+            {
+                Vector2 size = new Vector2(texture.Width, texture.Height) * popupScale * scale;
+                position = ScreenClamper.ClampIntoScreen(position, size, new Vector2(0.5f, 1f), Margin);
+            }
             texture.DrawJustified(position, new Vector2(0.5f, 1f), Color.White * baseAlpha * popupAlpha, popupScale * scale);
         }
         else
@@ -105,7 +108,8 @@ public sealed class GhostEmote : MiaoNetHudEntity
                 Math.Min(1f, FixedSize * 4f / size.X), // for longer text
                 (FixedSize / Math.Max(size.X, size.Y)) // for shorter text
             );
-            position = ScreenClamper.ClampIntoScreen(position, size * popupScale * scale, new Vector2(1f / 2f, 1f), Margin);
+            if (clamp)
+                position = ScreenClamper.ClampIntoScreen(position, size * popupScale * scale, new Vector2(0.5f, 1f), Margin);
             MiaoNetFont.DrawOutlineBottomCentered(text, position, Vector2.One * popupScale * scale, Color.White * baseAlpha * popupAlpha);
         }
     }

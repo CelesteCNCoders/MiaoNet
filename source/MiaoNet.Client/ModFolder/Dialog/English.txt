@@ -79,8 +79,27 @@ miaonet_options_fireworks_tip=
 	When enabled, you can send fireworks 
 	and receive them from other players.
 	This option will not be saved.
+miaonet_options_emote_editor_mouse= Use Mouse in Emote Editor
 miaonet_options_emote_editor= Edit Emotes
-miaonet_options_emote_editor_placeholder= The emote editor is not implemented yet.
+miaonet_options_emote_editor_roster= Emotes
+miaonet_options_emote_editor_edit= Edit
+miaonet_options_emote_editor_preview= Preview
+miaonet_options_emote_editor_animation= Animation
+miaonet_options_emote_editor_text= Text
+miaonet_options_emote_editor_frame_rate= Frame Rate
+miaonet_options_emote_editor_loop= Loop
+miaonet_options_emote_editor_play= Play
+miaonet_options_emote_editor_region= Switch Panel
+miaonet_options_emote_editor_done= Done
+miaonet_options_emote_editor_frames= frames
+miaonet_options_emote_editor_split= Split
+miaonet_options_emote_editor_pick= Choose a Sprite
+miaonet_options_emote_editor_add= Add
+miaonet_options_emote_editor_delete_title= Delete emote?
+miaonet_options_emote_editor_delete= Delete
+miaonet_options_emote_editor_cancel= Cancel
+miaonet_options_emote_editor_switch_title= Clear frames and switch atlas?
+miaonet_options_emote_editor_switch= Clear and switch
 miaonet_options_emote_editor_back= Back
 miaonet_options_key_bindings= Key Bindings
 

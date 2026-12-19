@@ -346,6 +346,10 @@ public static class MenuMiaoNetOptions
         menu.Add(item);
         item.AddDescription(menu, Dialog.Clean("miaonet_options_fireworks_tip"));
 
+        menu.Add(new TextMenu.OnOff(
+            Dialog.Get("miaonet_options_emote_editor_mouse"), settings.UseMouseInEmoteEditor
+        ).Change(v => settings.UseMouseInEmoteEditor = v));
+
         item = new TextMenu.Button(Dialog.Get("miaonet_options_emote_editor"))
             .Pressed(() => OpenEmoteEditor(menu));
         menu.Add(item);
@@ -422,19 +426,6 @@ public static class MenuMiaoNetOptions
         }
 
         var editorMenu = new MiaoNetEmoteEditorMenu(ReturnToSettings);
-        void LeaveToPauseMenu()
-        {
-            editorMenu.FlyOut(() => settingsMenu.OnPause?.Invoke());
-        }
-
-        void CloseEditor()
-        {
-            editorMenu.FlyOut();
-            ReturnToSettings();
-        }
-
-        editorMenu.OnESC = editorMenu.OnCancel = CloseEditor;
-        editorMenu.OnPause = settingsMenu.OnPause is null ? CloseEditor : LeaveToPauseMenu;
         scene.Add(editorMenu);
         editorMenu.FlyIn();
         TweenMenuX(

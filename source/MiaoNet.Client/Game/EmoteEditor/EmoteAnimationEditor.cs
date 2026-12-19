@@ -1,0 +1,240 @@
+using MiaoNet.Shared;
+using static Celeste.Mod.MiaoNet.EditorUI;
+
+namespace Celeste.Mod.MiaoNet;
+
+internal sealed class EmoteAnimationEditor : EditorControl
+{
+    private const int MaxFps = 60;
+    private const int AddRow = 3;
+    private const int FirstFrame = AddRow + 1;
+    private static readonly EmoteAtlasCategory[] Categories = Enum.GetValues<EmoteAtlasCategory>();
+    private readonly Dictionary<(EmoteAtlasCategory, string), List<string>> splitGroups = [];
+    private readonly EditorControl categories = new();
+    private readonly TextMenu.Slider fps = new(Local("frame_rate"), FormatFps, 0, MaxFps);
+    private readonly TextMenu.OnOff loop = new(Local("loop"), true);
+    private readonly EditorOption rate;
+    private readonly EditorOption repeat;
+    private readonly EditorButton add;
+    private readonly EditorScroll frames = new(FrameLayout.ListArea, FrameLayout.VisibleRows);
+    private readonly Action<Action> confirmSwitch;
+    private readonly Action<EmoteEditorDraft> play;
+    private EmoteEditorDraft draft = null!;
+    private int row;
+    private int action;
+    private int category;
+
+    private static string FormatFps(int value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    public EmoteAnimationEditor(TextMenu menu, bool keyboard, Action open, Action<Action> confirmSwitch, Action<EmoteEditorDraft> play)
+    {
+        this.confirmSwitch = confirmSwitch;
+        this.play = play;
+        menu.Add(fps);
+        menu.Add(loop);
+        fps.Change(value =>
+        {
+            draft.Fps = value;
+            play(draft);
+        });
+        loop.Change(value =>
+        {
+            draft.Loop = value;
+            play(draft);
+        });
+        for (int i = 0; i < Categories.Length; i++)
+        {
+            int slot = i;
+            categories.Children.Add(new EditorButton(FrameLayout.Category(i), Categories[i].ToString(),
+                () => SwitchCategory(slot), FrameLayout.CategoryScale) { FocusGroup = categories });
+        }
+        rate = new(fps, FrameLayout.Option(FrameLayout.FpsY, (int)menu.Width), keyboard);
+        repeat = new(loop, FrameLayout.Option(FrameLayout.LoopY, (int)menu.Width), keyboard);
+        add = new(FrameLayout.AddFrame, "+", open, FrameLayout.AddScale) { Framed = true };
+        Children.AddRange([categories, rate, repeat, add, frames]);
+        for (int slot = 0; slot < FrameLayout.VisibleRows; slot++)
+            frames.Children.Add(new FrameRow(this, slot));
+        frames.Changed = BindRows;
+    }
+
+    public void Bind(EmoteEditorDraft value)
+    {
+        draft = value;
+        category = Array.IndexOf(Categories, draft.Category);
+        for (int i = 0; i < categories.Children.Count; i++)
+            ((EditorButton)categories.Children[i]).Selected = i == category;
+        if (fps.Values.Count > MaxFps + 1)
+            fps.Values.RemoveAt(MaxFps + 1);
+        if (draft.Fps > MaxFps)
+            fps.Add(FormatFps(draft.Fps), draft.Fps, true);
+        else
+            fps.Index = draft.Fps;
+        loop.Index = draft.Loop ? 1 : 0;
+        row = action = 0;
+        Refresh(0);
+    }
+
+    private void SwitchCategory(int slot)
+    {
+        if (slot == category)
+            return;
+        void Switch()
+        {
+            draft.Category = Categories[slot];
+            draft.Frames.Clear();
+            Bind(draft);
+            play(draft);
+        }
+        if (draft.Frames.Count == 0)
+            Switch();
+        else
+            confirmSwitch(Switch);
+    }
+
+    public void Append(string key)
+    {
+        draft.Frames.Add(key);
+        row = AddRow;
+        action = 0;
+        Refresh(draft.Frames.Count - FrameLayout.VisibleRows);
+        play(draft);
+    }
+
+    private void Refresh(int first)
+    {
+        frames.Reset(draft.Frames.Count, first);
+        add.Enabled = frames.Count < byte.MaxValue;
+        row = Math.Min(row, FirstFrame + frames.Count - 1);
+        if (row == AddRow && !add.Enabled)
+            row = FirstFrame + frames.Count - 1;
+    }
+
+    private void BindRows()
+    {
+        int index = frames.First;
+        foreach (FrameRow child in frames.Children)
+            child.Bind(index++);
+    }
+
+    private FrameRow CurrentRow => (FrameRow)frames.Children[row - FirstFrame - frames.First];
+
+    public EditorControl Target => row switch
+    {
+        0 => categories.Children[category],
+        1 => rate,
+        2 => repeat,
+        AddRow => add,
+        _ => CurrentRow.Actions[Math.Min(action, CurrentRow.Actions.Count - 1)]
+    };
+
+    public void Navigate(EditorCommand command)
+    {
+        int previous = row;
+        row = EditorNavigation.Move(row, FirstFrame + frames.Count, FrameLayout.VisibleRows, command);
+        if (row == AddRow && !add.Enabled)
+            row += previous > AddRow ? -1 : 1;
+        int direction = command == EditorCommand.Left ? -1 : command == EditorCommand.Right ? 1 : 0;
+        if (row >= FirstFrame)
+        {
+            frames.First = EditorNavigation.Reveal(frames.First, row - FirstFrame, FrameLayout.VisibleRows);
+            action = Math.Clamp(action + direction, 0, CurrentRow.Actions.Count - 1);
+        }
+        else if (row == 0 && direction != 0)
+            SwitchCategory(Math.Clamp(category + direction, 0, Categories.Length - 1));
+        else if (Target is EditorOption option)
+            option.Adjust(direction);
+    }
+
+    private void Changed(int index)
+    {
+        row = FirstFrame + index;
+        Refresh(EditorNavigation.Reveal(frames.First, index, FrameLayout.VisibleRows));
+        play(draft);
+    }
+
+    private List<string> SplitGroup(EmoteEditorDraft draft, int index)
+    {
+        string key = draft.Frames[index];
+        if (!splitGroups.TryGetValue((draft.Category, key), out var group))
+        {
+            Atlas atlas = BakedEmoteData.GetAtlas(draft.Category);
+            group = EmoteAtlasFolder.ResolveFrames(key, atlas.Textures.ContainsKey);
+            // A key that itself expands cannot represent a standalone frame.
+            if (group.Count > 1 && group.Exists(frame => atlas.HasAtlasSubtexturesAt(frame, 1)))
+                group.Clear();
+            splitGroups.Add((draft.Category, key), group);
+        }
+        return group;
+    }
+
+    private sealed class FrameRow : EditorControl
+    {
+        private readonly EmoteAnimationEditor editor;
+        private readonly EditorButton split;
+        private readonly EditorButton up;
+        private readonly EditorButton down;
+        public List<EditorControl> Actions { get; } = [];
+
+        public FrameRow(EmoteAnimationEditor editor, int slot)
+        {
+            this.editor = editor;
+            Bounds = FrameLayout.Row(slot);
+            int y = Bounds.Y;
+            split = new(FrameLayout.Split(y), Local("split"), Split, FrameLayout.CountScale) { FocusGroup = this };
+            up = new(FrameLayout.Up(y), "↑", () => Move(-1)) { FocusGroup = this };
+            down = new(FrameLayout.Down(y), "↓", () => Move(1)) { FocusGroup = this };
+            var delete = new EditorButton(FrameLayout.Delete(y), "x", Delete) { FocusGroup = this };
+            Children.AddRange([split, up, down, delete]);
+        }
+
+        public void Bind(int index)
+        {
+            var draft = editor.draft;
+            Index = index;
+            Visible = index < draft.Frames.Count;
+            if (!Visible)
+                return;
+            var group = editor.SplitGroup(draft, index);
+            split.Visible = group.Count > 1;
+            split.Enabled = draft.CanSplit(index, group);
+            up.Enabled = index > 0;
+            down.Enabled = index + 1 < draft.Frames.Count;
+            Actions.Clear();
+            foreach (var child in Children)
+            {
+                child.Index = index;
+                if (child.Visible && child.Enabled)
+                    Actions.Add(child);
+            }
+        }
+
+        private void Split()
+        {
+            var draft = editor.draft;
+            draft.Split(Index, editor.SplitGroup(draft, Index));
+            editor.Changed(Index);
+        }
+
+        private void Move(int delta)
+        {
+            var entries = editor.draft.Frames;
+            int next = Index + delta;
+            (entries[Index], entries[next]) = (entries[next], entries[Index]);
+            editor.Changed(next);
+        }
+
+        private void Delete()
+        {
+            editor.draft.Frames.RemoveAt(Index);
+            editor.Changed(Index);
+        }
+
+        protected override void DrawContent(EditorUI ui, Rectangle area)
+        {
+            int count = ui.FrameThumbnail(FrameLayout.Thumbnail(area.Y), editor.draft, Index);
+            if (count > 1)
+                ui.Label(FrameLayout.Count(area.Y),
+                    $"({count} {Local("frames")})", FrameLayout.CountScale, Color.LightGray, left: true);
+        }
+    }
+}

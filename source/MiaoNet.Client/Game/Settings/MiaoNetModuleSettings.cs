@@ -208,6 +208,8 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
     [YamlIgnore]
     public bool Fireworks { get; set; } = true;
 
+    public bool UseMouseInEmoteEditor { get; set; }
+
     public List<string> Emotes
     {
         get => field ??= [];
