@@ -19,7 +19,8 @@ internal sealed class AvatarLoader
 
         void RegisterAvatar(MTexture texture)
         {
-            Emoji.Register(sid, texture, 64, 64);
+            MTexture emojiTexture = texture.GetSubtexture(0, 0, texture.Width, texture.Height);
+            Emoji.Register(sid, emojiTexture, 64, 64);
             Emoji.Fill(MiaoNetFont.ENZhsFont);
         }
 
