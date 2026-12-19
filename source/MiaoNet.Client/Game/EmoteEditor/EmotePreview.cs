@@ -43,20 +43,8 @@ internal sealed class EmotePreview : EditorControl
 
     protected override void DrawContent(EditorUI ui, Rectangle area)
     {
-        HiresRenderer.EndRender();
-        HiresRenderer.BeginRender(sampler: MiaoNetGraphics.HudSampler);
-        try
-        {
-            stage.Render(ui);
-            if (time < Duration && baked is not null)
-                RenderEmote(ui);
-        }
-        finally
-        {
-            HiresRenderer.EndRender();
-            HiresRenderer.BeginRender();
-        }
-        if (time < Duration && baked is null && text.Length > 0)
+        stage.Render(ui);
+        if (time < Duration && (baked is not null || text.Length > 0))
             RenderEmote(ui);
     }
 

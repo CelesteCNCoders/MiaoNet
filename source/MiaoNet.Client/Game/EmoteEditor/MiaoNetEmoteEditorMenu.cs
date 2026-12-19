@@ -303,6 +303,21 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
 
     public override void Render()
     {
+        HiresRenderer.EndRender();
+        HiresRenderer.BeginRender(sampler: MiaoNetGraphics.HudSampler);
+        try
+        {
+            RenderEditor();
+        }
+        finally
+        {
+            HiresRenderer.EndRender();
+            HiresRenderer.BeginRender();
+        }
+    }
+
+    private void RenderEditor()
+    {
         Draw.Rect(0, 0, Engine.Width, Engine.Height, Color.Black * (0.78f * backdropAlpha));
         ui.HoverColor = HighlightColor;
         ui.Offset = X - EditorLayout.CenterX - Engine.Width * pickerProgress;
