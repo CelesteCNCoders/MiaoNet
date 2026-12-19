@@ -1,3 +1,4 @@
+using System.Globalization;
 using MiaoNet.Shared;
 using static Celeste.Mod.MiaoNet.PickerLayout;
 
@@ -25,6 +26,7 @@ internal sealed class EmoteResourcePicker
     private int cursor;
     private int choiceIndex;
     private bool details;
+    private string? attribution;
 
     public EditorControl Root { get; } = new();
 
@@ -45,7 +47,14 @@ internal sealed class EmoteResourcePicker
         choices.Changed = BindChoices;
 
         Root.Paint = (ui, _) => ui.Heading(Choices.Left, Choices.Width, EditorUI.Local("preview"));
-        preview.Paint = (ui, area) => ui.Texture(area, Sample(choice!, draft.Fps));
+        preview.Paint = (ui, area) =>
+        {
+            ui.Texture(area, Sample(choice!, draft.Fps));
+            if (attribution is null)
+                return;
+            ui.Label(Attribution, attribution, SourceScale, Color.LightSteelBlue);
+            ui.Label(Compatibility, EditorUI.Local("missing_mod"), SourceScale, Color.LightGoldenrodYellow);
+        };
         add = new(Add, EditorUI.Local("add"), () => append(choice!), 1f);
         Root.Children.AddRange([up, breadcrumbs, preview, grid, choices, add]);
 
@@ -181,6 +190,23 @@ internal sealed class EmoteResourcePicker
         return index == 0 ? selectedKey : frames![index - 1];
     }
 
+    private string? SourceId(string key)
+    {
+        var texture = atlas[key];
+        return (texture.Texture.Metadata ?? texture.Metadata)?.Source?.Mod?.Name;
+    }
+
+    private string? GetAttribution(string key)
+    {
+        IEnumerable<string> keys = folder.Groups.TryGetValue(key, out var frames) ? frames : [key];
+        var names = keys.Select(SourceId).OfType<string>()
+            .Where(id => !id.Equals(MiaoNetModule.Instance.Metadata.Name, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(id => ("modname_" + id.DialogKeyify()).DialogCleanOrNull() ?? id);
+        string sources = string.Join(", ", names);
+        return sources.Length == 0 ? null : PFormat.Format(CultureInfo.CurrentCulture, EditorUI.Local("texture_from"), sources);
+    }
+
     private MTexture Sample(string key, int fps)
     {
         if (folder.Groups.TryGetValue(key, out var frames))
@@ -240,6 +266,8 @@ internal sealed class EmoteResourcePicker
 
     private void RefreshChoices(int? first = null)
     {
+        attribution = choice is null ? null : GetAttribution(choice);
+        preview.Bounds = attribution is null ? Preview : PreviewWithSource;
         int count = selected is null ? 0 : 1 + (folder.Groups.GetValueOrDefault(selected)?.Count ?? 0);
         choices.Reset(count, first ?? choices.First);
     }

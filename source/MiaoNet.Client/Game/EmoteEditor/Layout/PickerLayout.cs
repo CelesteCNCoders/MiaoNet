@@ -32,7 +32,11 @@ internal static class PickerLayout
     private static readonly int Divider = (Grid.Right + Choices.Left) / 2;
     public static readonly Rectangle BrowserPanel = EditorLayout.Panel(EditorLayout.PanelMargin, Divider - EditorLayout.PanelGap / 2);
     public static readonly Rectangle DetailsPanel = EditorLayout.Panel(Divider + EditorLayout.PanelGap / 2, EditorLayout.Width - EditorLayout.PanelMargin);
+    public const float SourceScale = 0.46f;
     public static readonly Rectangle Preview = new(Choices.Center.X - 160, 245, 320, 270);
+    public static readonly Rectangle PreviewWithSource = new(Preview.X, Preview.Y, Preview.Width, 210);
+    public static readonly Rectangle Attribution = new(Choices.Left + 10, PreviewWithSource.Bottom + 4, Choices.Width - 20, 30);
+    public static readonly Rectangle Compatibility = new(Attribution.X, Attribution.Bottom, Attribution.Width, 30);
     public static readonly Rectangle Add = new(Choices.Left + 40, Choices.Bottom + 30, Choices.Width - 80, 80);
     public static Rectangle Choice(int slot) => new(Choices.Left + 10, Choices.Top + slot * ChoiceHeight, Choices.Width - 30, ChoiceHeight);
 }
