@@ -320,7 +320,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
 
     private void RenderEditor()
     {
-        Draw.Rect(0, 0, Engine.Width, Engine.Height, Color.Black * (0.78f * backdropAlpha));
+        Draw.Rect(-1f, -1f, Engine.Width + 2, Engine.Height + 2, Color.Black * (0.78f * backdropAlpha));
         ui.HoverColor = HighlightColor;
         ui.Offset = X - EditorLayout.CenterX - Engine.Width * pickerProgress;
         if (pickerProgress < 1f)

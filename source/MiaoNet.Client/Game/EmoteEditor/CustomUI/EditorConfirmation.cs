@@ -29,7 +29,7 @@ internal sealed class EditorConfirmation : EditorControl
 
     protected override void DrawContent(EditorUI ui, Rectangle area)
     {
-        Draw.Rect(0, 0, Engine.Width, Engine.Height, Color.Black * (0.9f * fade));
+        Draw.Rect(-1f, -1f, Engine.Width + 2, Engine.Height + 2, Color.Black * (0.9f * fade));
         ActiveFont.DrawEdgeOutline(title, ui.At(EditorLayout.CenterX, ConfirmationLayout.TitleY),
             new Vector2(0.5f), Vector2.One * ConfirmationLayout.TitleScale, Color.Gray, 4f, Color.DarkSlateBlue, 2f, Color.Black);
     }
