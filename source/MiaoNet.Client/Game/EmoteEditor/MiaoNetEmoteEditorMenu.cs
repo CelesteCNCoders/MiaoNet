@@ -176,6 +176,8 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
             : MInput.Mouse.PressedRightButton ? EditorCommand.Cancel : EditorCommand.None;
         if (ui.Keyboard)
             hints.Press(command, field.Editing, Scene.RawTimeActive);
+        if (field.Editing)
+            field.Update();
         if (command == EditorCommand.Cancel)
             Cancel();
         else

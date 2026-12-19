@@ -1,9 +1,20 @@
 namespace Celeste.Mod.MiaoNet;
 
-// TODO: Replace this temporary text field with ChatInputBox.
 internal sealed class EditorTextField : EditorControl
 {
-    public EmoteEditorDraft? Draft { get; set; }
+    private EmoteEditorDraft? draft;
+    private readonly TextInputControl inputControl = new() { MaxTextLength = 20 };
+
+    public EmoteEditorDraft? Draft
+    {
+        get => draft;
+        set
+        {
+            draft = value;
+            inputControl.SetText(value?.Text ?? string.Empty);
+        }
+    }
+
     public bool Editing { get; private set; }
 
     private readonly Action changed;
@@ -16,33 +27,42 @@ internal sealed class EditorTextField : EditorControl
 
     public void Focus()
     {
-        if (!Editing)
-            TextInput.OnInput += InputChar;
+        if (Editing)
+            return;
+
+        inputControl.SetText(Draft!.Text);
+        inputControl.TextChanged += OnTextChanged;
+        inputControl.Activate();
         Editing = true;
     }
 
     public void Blur()
     {
-        if (Editing)
-            TextInput.OnInput -= InputChar;
+        if (!Editing)
+            return;
+
+        inputControl.TextChanged -= OnTextChanged;
+        inputControl.Deactivate();
         Editing = false;
     }
 
-    private void InputChar(char c)
+    private void OnTextChanged()
     {
-        var draft = Draft!;
-        if (c == '\b' && draft.Text.Length > 0)
-            draft.Text = draft.Text[..^1];
-        else if (!char.IsControl(c) && MiaoNetFont.CanRender(c))
-            draft.Text += c;
-        else
-            return;
+        Draft!.Text = inputControl.Text;
         changed();
     }
+
+    public void Update() => inputControl.Update(allowCaretMovement: true);
 
     protected override void DrawContent(EditorUI ui, Rectangle area)
     {
         ui.Shade(area, Color.Black * (Editing ? 0.65f : 0.4f));
-        ui.Label(EditorLayout.TextContent, Draft!.Text, EditorLayout.TextScale, left: true);
+        Rectangle textBounds = EditorLayout.TextContent;
+        textBounds.X += (int)ui.Offset + EditorLayout.LabelPadding;
+        textBounds.Width -= EditorLayout.LabelPadding;
+        int lineHeight = (int)(MiaoNetFont.ENZhsLineHeight * EditorLayout.TextScale);
+        textBounds.Y += (textBounds.Height - lineHeight) / 2;
+        textBounds.Height = lineHeight;
+        inputControl.Render(EditorLayout.TextScale, textBounds);
     }
 }
