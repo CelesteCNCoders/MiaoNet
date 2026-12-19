@@ -9,11 +9,8 @@ public abstract class MiaoNetHudEntity : MiaoNetEntity
         Tag = MiaoNetTag.Hud;
     }
 
-    public sealed override void Render()
-    {
-        if (IsSelf)
-            HudRender();
-    }
+    // GhostHudRenderLayerEntity draws all HUD entities in a single batch.
+    public sealed override void Render() { }
 
     public abstract void HudRender();
 

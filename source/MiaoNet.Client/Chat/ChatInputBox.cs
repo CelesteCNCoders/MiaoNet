@@ -5,48 +5,32 @@ namespace Celeste.Mod.MiaoNet;
 
 internal sealed class ChatInputBox
 {
-    public const float CaretBlinkInterval = 0.5f;
-
     private readonly ChatCompletionProvider completionProvider;
-
-    private readonly TextBuffer buffer;
+    private readonly TextInputControl inputControl = new();
     private List<Completion>? completions;
 
-    private bool showCaret = true;
-    private float caretTimer = CaretBlinkInterval;
-
-    private static readonly VirtualButton leftButton;
-    private static readonly VirtualButton rightButton;
     private static readonly VirtualButton upButton;
     private static readonly VirtualButton downButton;
-
-    private string? imeEditingText = null;
-    private int imeEditingStart = 0;
-    private int imeEditingLength = 0;
 
     private int selectedCompletionIndex = -1;
 
     private bool suppressCompletions;
-    private bool active;
-    private bool inputPaused;
 
-    public string Text => buffer.Text;
+    public string Text => inputControl.Text;
 
     public event Action? EmptyTabPressed;
 
     [MemberNotNullWhen(true, nameof(completions))]
     public bool HasCompletions => completions is { Count: > 0 };
 
-    public int MaxTextLength { get; set; } = 64;
+    public int MaxTextLength
+    {
+        get => inputControl.MaxTextLength;
+        set => inputControl.MaxTextLength = value;
+    }
 
     static ChatInputBox()
     {
-        leftButton = new(new Binding() { Keyboard = [Keys.Left] }, Input.Gamepad, 0f, 0.4f);
-        leftButton.SetRepeat(0.4f, 0.05f);
-
-        rightButton = new(new Binding() { Keyboard = [Keys.Right] }, Input.Gamepad, 0f, 0.4f);
-        rightButton.SetRepeat(0.4f, 0.05f);
-
         upButton = new(new Binding() { Keyboard = [Keys.Up] }, Input.Gamepad, 0f, 0.4f);
         upButton.SetRepeat(0.4f, 0.05f);
 
@@ -57,9 +41,7 @@ internal sealed class ChatInputBox
     public ChatInputBox(ChatCompletionProvider completionProvider)
     {
         this.completionProvider = completionProvider;
-
-        buffer = new();
-        buffer.TextOrCaretChanged += OnTextOrCaretChanged;
+        inputControl.TextOrCaretChanged += OnTextOrCaretChanged;
     }
 
     private void OnTextOrCaretChanged()
@@ -71,82 +53,38 @@ internal sealed class ChatInputBox
             selectedCompletionIndex = -1;
             return;
         }
-        completions = completionProvider.GetCompletions(buffer.TextBeforeCaret)?.ToList();
+        completions = completionProvider.GetCompletions(inputControl.TextBeforeCaret)?.ToList();
         selectedCompletionIndex = -1;
     }
 
     public void Activate()
     {
-        if (active)
-            return;
-        active = true;
-        inputPaused = false;
-        TextInput.OnInput += OnCharInput;
-        TextInputEXT.TextEditing += TextInputEXT_TextEditing;
+        inputControl.Activate();
     }
 
     public void Deactivate()
     {
-        if (active && !inputPaused)
-        {
-            TextInput.OnInput -= OnCharInput;
-            TextInputEXT.TextEditing -= TextInputEXT_TextEditing;
-        }
-        active = false;
-        inputPaused = false;
-        imeEditingText = null;
-        buffer.Clear();
+        inputControl.Deactivate();
+        inputControl.Clear();
         selectedCompletionIndex = -1;
     }
 
     public void SetInputPaused(bool paused)
     {
-        if (!active || inputPaused == paused)
-            return;
-
-        inputPaused = paused;
-        if (paused)
-        {
-            TextInput.OnInput -= OnCharInput;
-            TextInputEXT.TextEditing -= TextInputEXT_TextEditing;
-            imeEditingText = null;
-        }
-        else
-        {
-            TextInput.OnInput += OnCharInput;
-            TextInputEXT.TextEditing += TextInputEXT_TextEditing;
-            SetAlwaysShowCaretTimer();
-        }
+        inputControl.SetInputPaused(paused);
     }
 
     public void SetText(string text)
     {
-        buffer.SetText(text);
-        SetAlwaysShowCaretTimer();
+        inputControl.SetText(text);
     }
 
     public void Update()
     {
-        if (inputPaused)
+        if (inputControl.IsInputPaused)
             return;
 
-        if (!MInput.Keyboard.CurrentState.IsKeyDown(Keys.LeftShift) &&
-            !MInput.Keyboard.CurrentState.IsKeyDown(Keys.RightShift) &&
-            rightButton.Pressed)
-        {
-            rightButton.ConsumePress();
-            if (buffer.MoveCaretForward())
-                SetAlwaysShowCaretTimer();
-        }
-        else if (!MInput.Keyboard.CurrentState.IsKeyDown(Keys.LeftShift) &&
-                 !MInput.Keyboard.CurrentState.IsKeyDown(Keys.RightShift) &&
-                 leftButton.Pressed)
-        {
-            leftButton.ConsumePress();
-            if (buffer.MoveCaretBackward())
-                SetAlwaysShowCaretTimer();
-        }
-        else if (upButton.Pressed)
+        if (upButton.Pressed)
         {
             if (HasCompletions)
             {
@@ -181,7 +119,7 @@ internal sealed class ChatInputBox
         }
         else if (MInput.Keyboard.Pressed(Keys.Tab))
         {
-            if (Text.Length == 0 && !HasCompletions && string.IsNullOrEmpty(imeEditingText)
+            if (Text.Length == 0 && !HasCompletions && !inputControl.HasImeComposition
                 && !MInput.Keyboard.Check(Keys.LeftShift) && !MInput.Keyboard.Check(Keys.RightShift))
             {
                 EmptyTabPressed?.Invoke();
@@ -189,78 +127,34 @@ internal sealed class ChatInputBox
             else if (HasCompletions && (completions.Count == 1 || selectedCompletionIndex != -1))
             {
                 Completion selected = completions[selectedCompletionIndex == -1 ? 0 : selectedCompletionIndex];
-                bool keepMenuClosed = selected.ShouldCloseMenu || !buffer.TextAfterCaret.All(char.IsWhiteSpace);
+                bool keepMenuClosed = selected.ShouldCloseMenu || !inputControl.TextAfterCaret.All(char.IsWhiteSpace);
                 if (keepMenuClosed)
                     SetSuppressCompletions();
-                buffer.DoCompletion(selected.Remove, selected.Content, selected.Separator, MaxTextLength);
+                ApplyCompletion(selected);
             }
         }
 
-        bool ctrlPressing = MInput.Keyboard.Check(Keys.LeftControl) ||
-            MInput.Keyboard.Check(Keys.RightControl);
-
-        if (MInput.Keyboard.Pressed(Keys.V) && ctrlPressing)
-        {
-            string text = TextInput.GetClipboardText();
-            string textNoControl = new string(text.Where(c => !char.IsControl(c)).ToArray());
-
-            if (Text.Length + textNoControl.Length > MaxTextLength)
-                textNoControl = textNoControl[..(MaxTextLength - Text.Length)];
-
-            if (!string.IsNullOrEmpty(textNoControl))
-                buffer.InputString(textNoControl);
-        }
-
-        if (caretTimer > 0f)
-        {
-            caretTimer -= Engine.RawDeltaTime;
-        }
-        else
-        {
-            caretTimer = CaretBlinkInterval;
-            showCaret = !showCaret;
-        }
+        bool shiftPressed = MInput.Keyboard.CurrentState.IsKeyDown(Keys.LeftShift) ||
+            MInput.Keyboard.CurrentState.IsKeyDown(Keys.RightShift);
+        inputControl.Update(allowCaretMovement: !shiftPressed);
     }
 
-    private void OnCharInput(char chr)
+    private void ApplyCompletion(Completion completion)
     {
-        bool operated = false;
-        if (char.IsControl(chr))
-        {
-            switch (chr)
-            {
-            case (char)8: operated = buffer.Backspace(); break; // backspace
-            case (char)2: operated = buffer.MoveCaretToHome(); break; // home
-            case (char)3: operated = buffer.MoveCaretToEnd(); break; // end
-            case (char)127: operated = buffer.Delete(); break; // delete
-            }
+        string afterCaret = inputControl.TextAfterCaret;
+        bool sameSeparator = afterCaret.Length > 0 && afterCaret[0] == completion.Separator;
+        bool whitespaceSeparator = afterCaret.Length > 0 &&
+            char.IsWhiteSpace(completion.Separator) && char.IsWhiteSpace(afterCaret[0]);
+        bool separatorExists = sameSeparator || whitespaceSeparator;
 
-        }
-        else
-        {
-            // TODO need we support surrogate pair?
+        string inserted = separatorExists ? completion.Content : completion.Content + completion.Separator;
+        int available = Math.Max(0, MaxTextLength - (Text.Length - completion.Remove));
+        if (inserted.Length > available)
+            inserted = inserted[..available];
 
-            if (MiaoNetFont.CanRender(chr) && Text.Length < MaxTextLength)
-            {
-                buffer.InputChar(chr);
-                operated = true;
-            }
-        }
-        if (operated)
-            SetAlwaysShowCaretTimer();
-    }
-
-    private void TextInputEXT_TextEditing(string? text, int start, int length)
-    {
-        imeEditingText = text;
-        imeEditingStart = start;
-        imeEditingLength = length;
-    }
-
-    private void SetAlwaysShowCaretTimer()
-    {
-        showCaret = true;
-        caretTimer = CaretBlinkInterval;
+        int start = inputControl.CaretPosition - completion.Remove;
+        int caretPosition = start + inserted.Length + (separatorExists ? 1 : 0);
+        inputControl.ReplaceRange(start, completion.Remove, inserted, caretPosition);
     }
 
     // any better ways?
@@ -277,7 +171,6 @@ internal sealed class ChatInputBox
         Vector2 baseLoc = new Vector2(Margin, Engine.Height - Margin);
         Vector2 textBaseLoc = baseLoc + new Vector2(Padding, -Padding);
 
-        Vector2 fontScale = Vector2.One * scale;
         float lineHeight = MiaoNetFont.ENZhsLineHeight * scale;
         float height = lineHeight + 2 * Padding;
         Draw.Rect(
@@ -289,61 +182,23 @@ internal sealed class ChatInputBox
 
         if (!string.IsNullOrEmpty(prefix))
         {
-            MiaoNetFont.Draw(prefix, textBaseLoc, Vector2.UnitY, fontScale, prefixColor);
+            MiaoNetFont.Draw(prefix, textBaseLoc, Vector2.UnitY, Vector2.One * scale, prefixColor);
             textBaseLoc.X += MiaoNetFont.Measure(prefix).X * scale + Padding;
         }
 
-        Vector2 pos = textBaseLoc;
-        Vector2 sizeBeforeCaret = MiaoNetFont.Measure(buffer.TextBeforeCaret) * scale;
-        MiaoNetFont.Draw(buffer.TextBeforeCaret, pos, Vector2.UnitY, fontScale, Color.White);
-        pos.X += sizeBeforeCaret.X;
+        Rectangle textBounds = new(
+            (int)textBaseLoc.X,
+            (int)(baseLoc.Y - Padding - lineHeight),
+            Math.Max(0, (int)(Engine.Width - Margin - textBaseLoc.X)),
+            (int)lineHeight
+        );
+        inputControl.Render(scale, textBounds);
 
-        Vector2 sizeImeEditing = Vector2.Zero;
-        if (imeEditingText is not null)
-        {
-            sizeImeEditing = MiaoNetFont.Measure(imeEditingText) * scale;
-            MiaoNetFont.Draw(imeEditingText, pos, Vector2.UnitY, fontScale, Color.Gray);
-            pos.X += sizeImeEditing.X;
-        }
-        MiaoNetFont.Draw(buffer.TextAfterCaret, pos, Vector2.UnitY, fontScale, Color.White);
-
-        if (showCaret && !inputPaused)
-        {
-            float width = sizeBeforeCaret.X;
-            if (imeEditingText is not null)
-            {
-                Vector2 sizeBeforeImeStart = MiaoNetFont.Measure(imeEditingText.Substring(0, Math.Min(imeEditingStart, imeEditingText.Length))) * scale;
-                width += sizeBeforeImeStart.X;
-            }
-
-            Vector2 fromLoc = textBaseLoc + new Vector2(width, 0f);
-            Vector2 toLoc = fromLoc - new Vector2(0f, lineHeight);
-
-            Draw.Line(fromLoc, toLoc, Color.White, 2f);
-        }
-
-        {
-            Vector2 view = new(Engine.ViewWidth, Engine.ViewHeight);
-            float xScale = view.X / Engine.Width;
-            float yScale = view.Y / Engine.Height;
-            Vector2 viewPos = new Vector2(Engine.Viewport.X, Engine.Viewport.Y) +
-                new Vector2((textBaseLoc.X + sizeBeforeCaret.X) * xScale, (baseLoc.Y - height) * yScale);
-            Rectangle finalRect = new Rectangle(
-                (int)viewPos.X,
-                (int)viewPos.Y,
-                Math.Max(1, (int)(sizeImeEditing.X * xScale)),
-                (int)(height * yScale)
-            );
-            // Known issue: with only a few pinyin letters typed, the candidate window covers
-            // the input row, and it only avoids it once more input arrives. A plain SDL2-only
-            // project shows the same thing, so this is probably an SDL2-side issue.
-            TextInputEXT.SetInputRectangle(finalRect);
-        }
-
-        if (!inputPaused && HasCompletions)
+        if (!inputControl.IsInputPaused && HasCompletions)
         {
             const float CompletionsPadding = 4f;
-            Vector2 cBaseLoc = textBaseLoc + new Vector2(sizeBeforeCaret.X, -lineHeight - Padding);
+            float sizeBeforeCaret = MiaoNetFont.Measure(inputControl.TextBeforeCaret).X * scale;
+            Vector2 cBaseLoc = textBaseLoc + new Vector2(sizeBeforeCaret, -lineHeight - Padding);
             Vector2 cTextBaseLoc = cBaseLoc + new Vector2(CompletionsPadding, -CompletionsPadding);
             float width = 0f;
             float totalHeight = lineHeight * completions.Count;
@@ -373,7 +228,7 @@ internal sealed class ChatInputBox
                     Draw.Rect(sX, sY, sW, sH, Color.Wheat * (0x22 / 255f));
                     Draw.Rect(sX - 3f, sY, 3f, sH, Color.Wheat);
                 }
-                MiaoNetFont.Draw(completions[i].Display, new Vector2(cTextBaseLoc.X, curY), Vector2.UnitY, fontScale, c);
+                MiaoNetFont.Draw(completions[i].Display, new Vector2(cTextBaseLoc.X, curY), Vector2.UnitY, Vector2.One * scale, c);
                 curY -= lineHeight;
             }
         }

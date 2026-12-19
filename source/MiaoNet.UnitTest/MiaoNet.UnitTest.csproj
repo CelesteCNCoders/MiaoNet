@@ -17,6 +17,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\MiaoNet.Client\Game\EmoteEditor\CustomUI\EditorCommand.cs" LinkBase="0-Shared/EmoteEditor" />
+    <Compile Include="..\MiaoNet.Client\Game\EmoteEditor\CustomUI\EditorNavigation.cs" LinkBase="0-Shared/EmoteEditor" />
+    <Compile Include="..\MiaoNet.Client\Game\EmoteEditor\EmoteAtlasFolder.cs" LinkBase="0-Shared/EmoteEditor" />
+    <Compile Include="..\MiaoNet.Client\Game\EmoteEditor\EmoteEditorDraft.cs" LinkBase="0-Shared/EmoteEditor" />
     <Compile Include="..\MiaoNet.Client\Components\ChatSendTarget.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.Client\Command\MiaoNetCommand.cs" LinkBase="0-Shared/Command" />
     <Compile Include="..\MiaoNet.Client\Misc\SR.cs" LinkBase="0-Shared/Command" />

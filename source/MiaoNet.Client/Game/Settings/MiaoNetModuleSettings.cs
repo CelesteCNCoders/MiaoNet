@@ -208,12 +208,30 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
     [YamlIgnore]
     public bool Fireworks { get; set; } = true;
 
-    // This will be saved into MiaoNet-Emotes.txt in the future
-    //[YamlIgnore]
-    public List<string> Emotes
+    public bool UseMouseInEmoteEditor { get; set; }
+
+    public List<EmoteSettings> EmoteEntries
     {
         get => field ??= [];
         set;
+    }
+
+    // Write-only properties let YamlDotNet read legacy lists without emitting them.
+    private List<string>? legacyEmotes;
+    private List<ButtonBinding>? legacyButtons;
+    public List<string> Emotes { set => legacyEmotes = value ?? []; }
+    public List<ButtonBinding> EmoteButtons { set => legacyButtons = value ?? []; }
+
+    internal bool MigrateEmotes(string[]? file)
+    {
+        if (file is null && legacyEmotes is null && legacyButtons is null)
+            return false;
+        IEnumerable<string> contents = file is not null ? file : legacyEmotes ?? EmoteEntries.Select(e => e.Content);
+        var buttons = legacyButtons ?? (legacyEmotes is null ? EmoteEntries.Select(e => e.Button).ToList() : []);
+        EmoteEntries = contents.Select((content, i) => EmoteSettings.FromLegacy(content ?? "", buttons.ElementAtOrDefault(i))).ToList();
+        legacyEmotes = null;
+        legacyButtons = null;
+        return true;
     }
 
     #endregion
@@ -258,17 +276,6 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
 
     public ButtonBinding PlayerListButton { get; set; }
 
-    // emote 配置允许玩家手改 yaml, 所以反序列化后可能出现 null 之类的
-    // 比如玩家可能会直接把 EmoteButtons 写空 (除了 voidsd 之外真的会有人这么做吗)
-    // 目前 getter 会把 null 规范化成空列表
-    // 但这只保证列表对象非 null, 不保证其中的按键配置和 emote 配置一定完整或合法
-    // 使用方仍然需要继续处理空字符串/非法格式之类的
-    public List<ButtonBinding> EmoteButtons
-    {
-        get => field ??= [];
-        set;
-    }
-
     public ButtonBinding CreateFireworksButton { get; set; }
 
     public ButtonBinding PlayerListScrollUp { get; set; }
@@ -298,7 +305,6 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
         nameof(ChatCommandButton),
         nameof(ChatTabFocusButton),
         nameof(PlayerListButton),
-        nameof(EmoteButtons),
         nameof(CreateFireworksButton),
         nameof(PlayerListScrollUp),
         nameof(PlayerListScrollDown),
@@ -310,20 +316,16 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
         ChatCommandButton = new(0, 0);
         ChatTabFocusButton = new(0, Keys.F2);
         PlayerListButton = new(0, Keys.Tab);
-        List<ButtonBinding> bindings = new();
-        for (int i = 0; i < Emotes.Count; i++)
-            bindings.Add(new(0, i < 8 ? Keys.D1 + i : Keys.None));
-        EmoteButtons = bindings;
         CreateFireworksButton = new(0, 0);
         PlayerListScrollUp = new(0, Keys.Up);
         PlayerListScrollDown = new(0, Keys.Down);
         EmoteWheelSendEmote = new(Buttons.RightStick, 0);
     }
 
-    [MemberNotNull(nameof(Emotes))]
+    [MemberNotNull(nameof(EmoteEntries))]
     public void ResetEmotes()
     {
-        Emotes = [
+        string[] defaults = [
             "i:collectables/heartgem/0/spin",
             "i:collectables/strawberry",
             "Hi!",
@@ -333,13 +335,14 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
             "p:theo/yolo0 3 2 1 2 !",
             "p:granny/laugh"
         ];
+        EmoteEntries = defaults.Select((content, i) => new EmoteSettings { Content = content, Key = Keys.D1 + i }).ToList();
     }
 
     public IEnumerable<ButtonBinding> GetButtonBindings()
     {
         return [
             ChatButton, ChatCommandButton, ChatTabFocusButton, PlayerListButton,
-            .. EmoteButtons,
+            .. EmoteEntries.Select(e => e.Button),
             CreateFireworksButton,
             PlayerListScrollUp, PlayerListScrollDown,
             EmoteWheelSendEmote
