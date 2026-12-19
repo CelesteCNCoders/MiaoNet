@@ -46,7 +46,5 @@ internal sealed class EditorBindingCapture : EditorControl
         Draw.Rect(0, 0, Engine.Width, Engine.Height, Color.Black * (0.9f * Math.Min(1f, (Timeout - remaining) * 8f)));
         ActiveFont.DrawEdgeOutline(EditorUI.Local("bind"), ui.At(EditorLayout.CenterX, ConfirmationLayout.TitleY),
             new Vector2(0.5f), Vector2.One * ConfirmationLayout.TitleScale, Color.Gray, 4f, Color.DarkSlateBlue, 2f, Color.Black);
-        ui.Label(ConfirmationLayout.Option(0), MathF.Ceiling(remaining).ToString(System.Globalization.CultureInfo.InvariantCulture), 1f);
-        ui.Label(ConfirmationLayout.CaptureHelp, EditorUI.Local("bind_help"));
     }
 }
