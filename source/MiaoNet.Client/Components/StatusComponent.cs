@@ -1,8 +1,5 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace Celeste.Mod.MiaoNet;
@@ -13,13 +10,17 @@ public sealed class StatusComponent : MiaoNetComponent
 {
     private const float Acceleration = 24f;
     private const float MaxSpinSpeed = 8f;
-    private const float Duration = 6f;
-    private const float FadeDuration = 1f / 12f;
+    private const int MinimumTextScore = 12;
+    private const int MaximumTextScore = 67;
+    private const float MinimumDuration = 1.35f;
+    private const float MaximumDuration = 8f;
+    private const float AnimationInDuration = 1f / 12f;
+    private const float AnimationOutDuration = 1f / 12f;
 
     private bool spinning;
     private float spinSpeed;
     private float timer;
-    private float ease;
+    private float visibilityProgress;
     private string? statusMessage;
     private float rotation;
 
@@ -31,51 +32,63 @@ public sealed class StatusComponent : MiaoNetComponent
     public void ShowStatusMessage(string message, bool spin = false)
     {
         spinning = spin;
-        timer = Duration;
+        timer = GetDisplayDuration(message);
         statusMessage = message;
+    }
+
+    private static float GetDisplayDuration(string message)
+    {
+        int textScore = 0;
+        foreach (Rune rune in message.EnumerateRunes())
+            textScore += rune.IsAscii ? 1 : 3;
+
+        float progress = Math.Clamp(
+            (textScore - MinimumTextScore) / (float)(MaximumTextScore - MinimumTextScore),
+            0f,
+            1f
+        );
+        return MathHelper.Lerp(MinimumDuration, MaximumDuration, progress);
     }
 
     public override void Update()
     {
-        if (statusMessage is null)
-            return;
+        float deltaTime = Engine.RawDeltaTime;
 
-        if (timer > 0f && ease < 1f)
+        if (statusMessage is not null)
         {
-            ease += 1f / FadeDuration * Engine.RawDeltaTime;
-            if (ease > 1f)
-                ease = 1f;
-        }
-
-        if (timer > 0f && !spinning)
-        {
-            timer -= Engine.RawDeltaTime;
-            if (timer <= 0f)
-                timer = 0f;
-        }
-
-        if (timer == 0f)
-        {
-            if (ease > 0f)
+            if (timer > 0f)
             {
-                ease -= 1f / FadeDuration * Engine.RawDeltaTime;
-                if (ease < 0f)
-                    ease = 0f;
+                visibilityProgress += deltaTime / AnimationInDuration;
+                if (visibilityProgress > 1f)
+                    visibilityProgress = 1f;
+
+                if (!spinning)
+                {
+                    timer -= deltaTime;
+                    if (timer < 0f)
+                        timer = 0f;
+                }
             }
             else
             {
-                statusMessage = null;
-                timer = 0f;
-                rotation = 0f;
+                visibilityProgress -= deltaTime / AnimationOutDuration;
+                if (visibilityProgress < 0f)
+                    visibilityProgress = 0f;
+                if (visibilityProgress == 0f)
+                {
+                    statusMessage = null;
+                    timer = 0f;
+                    rotation = 0f;
+                }
             }
         }
 
         if (spinning)
-            spinSpeed = Calc.Approach(spinSpeed, MaxSpinSpeed, Acceleration * Engine.RawDeltaTime);
+            spinSpeed = Calc.Approach(spinSpeed, MaxSpinSpeed, Acceleration * deltaTime);
         else
-            spinSpeed = Calc.Approach(spinSpeed, 0, Acceleration * 1.5f * Engine.RawDeltaTime);
+            spinSpeed = Calc.Approach(spinSpeed, 0f, Acceleration * 1.5f * deltaTime);
 
-        rotation += spinSpeed * Engine.RawDeltaTime;
+        rotation += deltaTime * spinSpeed;
         rotation = Calc.WrapAngle(rotation);
     }
 
@@ -83,16 +96,22 @@ public sealed class StatusComponent : MiaoNetComponent
     {
         if (statusMessage is null)
             return;
-        if (timer > 0f || ease > 0f)
-        {
-            var tex = GFX.Gui["reloader/cogwheel"];
-            Vector2 pos = new Vector2(64f, Engine.Height - 64f);
-            const float Scale = 1f / 3.5f;
-            Color color = Color.White * ease;
-            DrawOutlineCentered(tex, pos + new Vector2(tex.Width, -tex.Height) / 2f * Scale, color, Scale, rotation);
-            pos.X += tex.Width * Scale + 32f;
-            MiaoNetFont.DrawOutline(statusMessage!, pos, Vector2.UnitY, Vector2.One, color);
-        }
+
+        float scaleProgress = Ease.SineOut(visibilityProgress);
+        float scale = 1f / 3.5f * MathHelper.Lerp(15f / 16f, 1f, scaleProgress);
+        float textScale = MathHelper.Lerp(0.8f, 1f, scaleProgress);
+        Color color = Color.White * visibilityProgress;
+        Vector2 pos = new(64f, Engine.Height - 64f);
+        var tex = GFX.Gui["reloader/cogwheel"];
+        DrawOutlineCentered(tex, pos + new Vector2(tex.Width, -tex.Height) / 2f * scale, color, scale, rotation);
+        pos.X += tex.Width * scale + 32f;
+        MiaoNetFont.DrawOutline(
+            statusMessage,
+            pos,
+            Vector2.UnitY,
+            Vector2.One * textScale,
+            color
+        );
     }
 
     private static void DrawOutlineCentered(MTexture texture, Vector2 position, Color color, float scale, float rotation)
