@@ -1,6 +1,6 @@
-namespace Celeste.Mod.ChatInputBox;
+namespace Celeste.Mod.MiaoNet;
 
-public readonly struct Completion
+internal readonly struct Completion
 {
     public string Display { get; }
 

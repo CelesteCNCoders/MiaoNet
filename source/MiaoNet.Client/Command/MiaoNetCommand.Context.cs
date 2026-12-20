@@ -1,4 +1,3 @@
-using Celeste.Mod.ChatInputBox;
 using MiaoNet.ClientShared;
 using MiaoNet.Shared;
 

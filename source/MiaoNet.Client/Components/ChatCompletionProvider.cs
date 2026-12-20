@@ -1,11 +1,8 @@
-using System.Buffers;
-using System.Text;
-using Celeste.Mod.ChatInputBox;
 using MiaoNet.Shared;
 
 namespace Celeste.Mod.MiaoNet;
 
-public sealed class ChatCompletionProvider : ICompletionProvider
+internal sealed class ChatCompletionProvider
 {
     private const StringComparison sc = StringComparison.OrdinalIgnoreCase;
 

@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using Celeste.Mod.ChatInputBox;
 
 namespace Celeste.Mod.MiaoNet;
 

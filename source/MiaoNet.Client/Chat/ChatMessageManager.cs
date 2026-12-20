@@ -1,22 +1,8 @@
-namespace Celeste.Mod.ChatInputBox;
+using MiaoNet.Shared;
 
-public sealed class ChatChannelTab
-{
-    public int Id { get; }
+namespace Celeste.Mod.MiaoNet;
 
-    public string Title { get; }
-
-    public bool EnabledInGlobal { get; internal set; }
-
-    public ChatChannelTab(int id, string title, bool enabledInGlobal = true)
-    {
-        Id = id;
-        Title = title;
-        EnabledInGlobal = enabledInGlobal;
-    }
-}
-
-public class ChatMessageManager
+internal sealed class ChatMessageManager
 {
     private readonly record struct ChatLogEntry(ChatItem Item, int? ChannelId);
 
@@ -37,8 +23,8 @@ public class ChatMessageManager
 
     private int activeTabIndex = -1;
     private readonly List<ChatLogEntry> entries = new();
-    private readonly List<ChatChannelTab> channels = new();
-    private readonly Dictionary<int, ChatChannelTab> channelsById = new();
+    private readonly List<ChatChannelInfo> channels = new();
+    private readonly Dictionary<int, bool> globalFilters = new();
     private readonly Dictionary<string, FoldEntry> foldEntries = new();
 
     private int revision;
@@ -52,9 +38,9 @@ public class ChatMessageManager
 
     public int ActiveTabIndex => activeTabIndex;
 
-    public int? ActiveChannelId => activeTabIndex < 0 ? null : channels[activeTabIndex].Id;
+    public int? ActiveChannelId => activeTabIndex < 0 ? null : channels[activeTabIndex].ID;
 
-    public IReadOnlyList<ChatChannelTab> Channels => channels;
+    public IReadOnlyList<ChatChannelInfo> Channels => channels;
 
     public List<ChatItem> AllChatLog => GetAllView();
 
@@ -62,29 +48,24 @@ public class ChatMessageManager
 
     public List<ChatItem> ActiveChatLog => activeTabIndex < 0 ? GetGlobalView() : GetActiveChannelView();
 
-    // messages sharing a fold key within this window (compared on message timestamps) fold together
-    public double FoldWindowSeconds { get; set; } = 10f;
-
-    public void AddChannel(int id, string title, bool enabledInGlobal = true)
+    public void AddChannel(ChatChannelInfo channel, bool enabledInGlobal)
     {
-        if (channelsById.ContainsKey(id))
+        if (!globalFilters.TryAdd(channel.ID, enabledInGlobal))
             return;
 
-        var tab = new ChatChannelTab(id, title, enabledInGlobal);
-        channels.Add(tab);
-        channelsById[id] = tab;
+        channels.Add(channel);
         revision++;
     }
 
+    public bool IsChannelEnabledInGlobal(int channelId)
+        => globalFilters.GetValueOrDefault(channelId, true);
+
     public void SetChannelEnabledInGlobal(int channelId, bool enabled)
     {
-        if (!channelsById.TryGetValue(channelId, out var channel))
+        if (!globalFilters.TryGetValue(channelId, out bool current) || current == enabled)
             return;
 
-        if (channel.EnabledInGlobal == enabled)
-            return;
-
-        channel.EnabledInGlobal = enabled;
+        globalFilters[channelId] = enabled;
         revision++;
     }
 
@@ -94,7 +75,7 @@ public class ChatMessageManager
     public void CycleTabBackward()
         => CycleTab(1);
 
-    public void CycleTab(int offset)
+    private void CycleTab(int offset)
     {
         int totalTabs = channels.Count + 1;
         activeTabIndex = (((activeTabIndex + 1 + offset) % totalTabs) + totalTabs) % totalTabs - 1;
@@ -102,12 +83,15 @@ public class ChatMessageManager
 
     public void SelectGlobalTab() => activeTabIndex = -1;
 
+    public void AddLocalChat(ChatText text)
+        => AppendEntry(new ChatItem(text), null);
+
     // Add to all tabs when channelId == null (system/announcement/private/local messages).
     // With a foldKey, a repeat within FoldWindowSeconds replaces the old line at the bottom
     // with foldedText and a bumped RepeatCount.
     public void AddChatMessage(
-        ChatItem message,
         DateTime dateTime,
+        ChatText text,
         int? channelId,
         string? foldKey = null,
         ChatText? foldedText = null
@@ -115,12 +99,12 @@ public class ChatMessageManager
     {
         if (foldKey is null || foldedText is null)
         {
-            AppendEntry(message, channelId);
+            AppendEntry(new ChatItem(dateTime, text), channelId);
             return;
         }
 
         if (foldEntries.TryGetValue(foldKey, out var entry)
-            && (dateTime - entry.LastTime).TotalSeconds <= FoldWindowSeconds)
+            && (dateTime - entry.LastTime).TotalSeconds <= MiaoNetModule.Settings.FoldWindowSeconds)
         {
             RemoveEntry(entry.Item);
             var folded = new ChatItem(entry.FirstTime, foldedText)
@@ -133,6 +117,7 @@ public class ChatMessageManager
             return;
         }
 
+        var message = new ChatItem(dateTime, text);
         AppendEntry(message, channelId);
         PruneFoldEntries(dateTime);
         foldEntries[foldKey] = new FoldEntry(message, dateTime);
@@ -176,9 +161,7 @@ public class ChatMessageManager
             globalViewCache.Clear();
             foreach (var entry in entries)
             {
-                if (entry.ChannelId is null
-                    || !channelsById.TryGetValue(entry.ChannelId.Value, out var channel)
-                    || channel.EnabledInGlobal)
+                if (entry.ChannelId is null || IsChannelEnabledInGlobal(entry.ChannelId.Value))
                 {
                     globalViewCache.Add(entry.Item);
                 }
@@ -193,7 +176,7 @@ public class ChatMessageManager
         if (activeViewRevision != revision || activeViewCachedTabIndex != activeTabIndex)
         {
             activeViewCache.Clear();
-            int targetChannelId = channels[activeTabIndex].Id;
+            int targetChannelId = channels[activeTabIndex].ID;
             foreach (var entry in entries)
             {
                 if (entry.ChannelId is null || entry.ChannelId.Value == targetChannelId)
@@ -219,19 +202,17 @@ public class ChatMessageManager
             return;
 
         lastPruneTime = now;
-        DateTime cutoff = now.AddSeconds(-Math.Max(FoldWindowSeconds * 6, 120));
+        DateTime cutoff = now.AddSeconds(-Math.Max(MiaoNetModule.Settings.FoldWindowSeconds * 6, 120));
         foreach (var pair in foldEntries.Where(p => p.Value.LastTime < cutoff).ToList())
             foldEntries.Remove(pair.Key);
     }
 
     public void CleanUp()
     {
-        entries.Clear();
+        CleanHistory();
         channels.Clear();
-        channelsById.Clear();
-        foldEntries.Clear();
+        globalFilters.Clear();
         activeTabIndex = -1;
-        revision++;
     }
 
     public void CleanHistory()

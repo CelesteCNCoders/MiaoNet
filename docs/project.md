@@ -1,9 +1,8 @@
 ## 项目结构
 
 - `artifacts`: 项目启用了 `artifact` 风格的编译产物输出, 这里会存放相应的编译产物
-- `ChatInputBox`: 聊天栏以及聊天历史记录库
-  - `ChatInputBoxExample`: 分离的使用了 `ChatInputBox` 的示例项目
 - `MiaoNet.Client`: MiaoNet 客户端项目, 作为一个蔚蓝 Mod
+  - `Chat`: 聊天输入框、富文本、消息历史和频道标签页, 由 `Components/ChatComponent.cs` 管理
 - `MiaoNet.Server`: MiaoNet 服务端项目
 - `MiaoNet.Shared`: 共享项目, 包含 Client 以及 Server 共有的部分(例如包的结构定义)
 - `MiaoNet.UnitTest`: 一些单元测试(虽然现在没什么东西能测的), 引用了 `MiaoNet.Server` 项目,
