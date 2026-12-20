@@ -15,6 +15,32 @@ public static class MenuMiaoNetOptions
         menu.Add(item);
     }
 
+#if USE_CELEMIAO_AUTH
+    private const string LoginUrl =
+        "https://bbs.celemiao.com/oauth/authorize?" +
+        "client_id=bN8BOz8IjLk981LFLckBq3XzA6fsDC0d" +
+        "&response_type=code" +
+        "&redirect_uri=http://localhost:21472/auth" +
+        "&scope=celeste.read";
+
+    /// <summary>
+    /// Starts the local redirect listener and opens the browser
+    /// on the MiaoNet forum authorization page.
+    /// </summary>
+    public static void StartLogin()
+    {
+        ClientRC.Start();
+        int ret = SDL2.SDL.SDL_OpenURL(LoginUrl);
+        if (ret != 0)
+        {
+            TextInput.SetClipboardText(LoginUrl);
+            var context = MiaoNetModule.Instance.MiaoNetContext;
+            string msg = Dialog.Get("miaonet_options_login_open_failed");
+            context.StatusComponent.ShowStatusMessage(msg);
+        }
+    }
+#endif
+
     public static void BuildMenu(TextMenu menu, bool inGame)
     {
         MiaoNetModuleSettings settings = MiaoNetModule.Settings;
@@ -47,24 +73,7 @@ public static class MenuMiaoNetOptions
 #if USE_CELEMIAO_AUTH
         item = new TextMenu.Button(Dialog.Get("miaonet_options_login"))
         {
-            OnPressed = () =>
-            {
-                ClientRC.Start();
-
-                string url = "https://bbs.celemiao.com/oauth/authorize?" +
-                    "client_id=bN8BOz8IjLk981LFLckBq3XzA6fsDC0d" +
-                    "&response_type=code" +
-                    "&redirect_uri=http://localhost:21472/auth" +
-                    "&scope=celeste.read";
-                int ret = SDL2.SDL.SDL_OpenURL(url);
-                if (ret != 0)
-                {
-                    TextInput.SetClipboardText(url);
-                    var context = MiaoNetModule.Instance.MiaoNetContext;
-                    string msg = Dialog.Get("miaonet_options_login_open_failed");
-                    context.StatusComponent.ShowStatusMessage(msg);
-                }
-            }
+            OnPressed = StartLogin
         };
         menu.Add(item);
         item.AddDescription(menu, Dialog.Clean("miaonet_options_login_tip"));
@@ -402,36 +411,45 @@ public static class MenuMiaoNetOptions
 
         #endregion
 
+        if (!inGame)
+        {
+            item = new TextMenu.Button(Dialog.Get("miaonet_options_open_oobe")).Pressed(() =>
+            {
+                menu.SceneAs<Overworld>().Goto<OuiMiaoNetOobe>();
+            });
+            menu.Add(item);
+        }
+
         AddKeyBindingsSection(menu, inGame);
     }
 
-    private static void OpenEmoteEditor(TextMenu settingsMenu)
+    internal static void OpenEmoteEditor(TextMenu returnMenu)
     {
-        var scene = settingsMenu.Scene;
-        bool settingsMenuWasVisible = settingsMenu.Visible;
-        float settingsMenuX = settingsMenu.X;
-        settingsMenu.Focused = false;
+        var scene = returnMenu.Scene;
+        bool returnMenuWasVisible = returnMenu.Visible;
+        float returnMenuX = returnMenu.X;
+        returnMenu.Focused = false;
 
-        void ReturnToSettings()
+        void ReturnToMenu()
         {
             Audio.Play(SFX.ui_main_button_back);
-            settingsMenu.Visible = settingsMenuWasVisible;
+            returnMenu.Visible = returnMenuWasVisible;
             TweenMenuX(
-                settingsMenu,
-                settingsMenuX - Engine.Width,
-                settingsMenuX,
-                () => settingsMenu.Focused = true
+                returnMenu,
+                returnMenuX - Engine.Width,
+                returnMenuX,
+                () => returnMenu.Focused = true
             );
         }
 
-        var editorMenu = new MiaoNetEmoteEditorMenu(ReturnToSettings);
+        var editorMenu = new MiaoNetEmoteEditorMenu(ReturnToMenu);
         scene.Add(editorMenu);
         editorMenu.FlyIn();
         TweenMenuX(
-            settingsMenu,
-            settingsMenuX,
-            settingsMenuX - Engine.Width,
-            () => settingsMenu.Visible = false
+            returnMenu,
+            returnMenuX,
+            returnMenuX - Engine.Width,
+            () => returnMenu.Visible = false
         );
     }
 

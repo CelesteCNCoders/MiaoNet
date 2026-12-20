@@ -292,6 +292,8 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
 
     [YamlIgnore] public bool GroupPhotoMode { get; set; }
 
+    public bool ShownOobe { get; set; }
+
     #endregion
 
     public MiaoNetModuleSettings()

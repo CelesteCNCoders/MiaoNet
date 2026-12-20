@@ -16,3 +16,4 @@ CelesteNet 的一个重写, 以期望应对数以百计的蔚蓝联机玩家.
 ## Credits
 
 - sky scale: 绘制了直播模式以及合影模式的图标(`live_mode.png`, `group_photo_mode.png`)
+- OOBE 的内容来自 MiaoNet 论坛 [Dilant](https://bbs.celemiao.com/u/Dilant)  的帖子[蔚蓝 MiaoNet 群服联机上手指南](https://bbs.celemiao.com/d/531-wei-lan-miaonet-qun-fu-lian-ji-shang-shou-zhi-nan)。
