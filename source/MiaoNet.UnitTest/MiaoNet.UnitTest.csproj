@@ -25,6 +25,9 @@
     <Compile Include="..\MiaoNet.Client\Data\ClientState.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.Client\Data\OnlineChannel.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.Client\Data\OnlinePlayer.cs" LinkBase="0-Shared" />
+    <Compile Include="..\MiaoNet.Client\Game\Settings\AvatarShape.cs" LinkBase="0-Shared" />
+    <Compile Include="..\MiaoNet.Client\Game\Settings\AvatarConfig.cs" LinkBase="0-Shared" />
+    <Compile Include="..\MiaoNet.Client\Misc\AvatarShapeMask.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.Client\Misc\LogTags.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.Client\Command\MiaoNetCommand.cs" LinkBase="0-Shared/Command" />
     <Compile Include="..\MiaoNet.Client\Misc\SR.cs" LinkBase="0-Shared/Command" />

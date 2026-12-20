@@ -180,6 +180,13 @@ public static class MenuMiaoNetOptions
         menu.Add(item);
         item.AddDescription(menu, Dialog.Clean("miaonet_options_show_avatar_tip"));
 
+        item = new EnumSlider<AvatarShape>(
+            Dialog.Get("miaonet_options_avatar_shape"),
+            shape => Dialog.Get($"miaonet_options_avatar_shape_{shape}"),
+            settings.AvatarShape
+        ).Change(shape => settings.AvatarShape = shape);
+        menu.Add(item);
+
         item = new TextMenu.OnOff(
             Dialog.Get("miaonet_options_show_own_name"), settings.ShowOwnName
         ).Change(v => settings.ShowOwnName = v);

@@ -59,7 +59,7 @@ public sealed class ClientPacketProcessorTests
         ClientState state = new(new PacketClientInitial(
             channelID, 1, new(1, "self", "", "", Color.White),
             [new(channelID, new ChannelInfo("main"))], [], [], new("", ""), ""
-        ), showAvatar: false);
+        ), new AvatarConfig(showAvatar: false, shape: AvatarShape.Rectangle));
         state.OnPlayerLocationChanged(new("map", AreaMode.Normal, "room"));
         OnlinePlayer remote = state.OnNewPlayerJoined(channelID, 2, new(2, "remote", "", "", Color.White), PlayerGlobalFlags.None);
         remote.Location = state.Self.Location;

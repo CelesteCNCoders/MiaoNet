@@ -10,29 +10,40 @@ namespace Celeste.Mod.MiaoNet;
 /// </summary>
 internal sealed class AvatarLoader
 {
-    public void Load(int playerID, PlayerInfo playerInfo, Action<Action> postIfCurrent)
+    public void Load(
+        int playerID,
+        PlayerInfo playerInfo,
+        AvatarConfig avatarConfig,
+        Action<Action> postIfCurrent
+    )
     {
         string sid = MiaoNetEmojiRegistry.GetAvatarEmojiId(playerID);
-        postIfCurrent(() => MiaoNetEmojiRegistry.RegisterAvatar(sid, GFX.Gui["miaonet/placeholder_avatar"]));
-        _ = LoadAsync(sid, playerID, playerInfo, postIfCurrent);
+        postIfCurrent(() => RegisterAvatar(sid, GFX.Gui["miaonet/placeholder_avatar"], avatarConfig));
+        _ = LoadAsync(sid, playerID, playerInfo, avatarConfig, postIfCurrent);
     }
 
     public static void Unload() => MiaoNetEmojiRegistry.UnregisterAvatars();
 
-    private static async Task LoadAsync(string sid, int playerID, PlayerInfo playerInfo, Action<Action> postIfCurrent)
+    private static async Task LoadAsync(
+        string sid,
+        int playerID,
+        PlayerInfo playerInfo,
+        AvatarConfig avatarConfig,
+        Action<Action> postIfCurrent
+    )
     {
         try
         {
             if (string.IsNullOrEmpty(playerInfo.AvatarUrl))
             {
-                postIfCurrent(() => MiaoNetEmojiRegistry.RegisterAvatar(sid, GFX.Gui["miaonet/missing_avatar"]));
+                postIfCurrent(() => RegisterAvatar(sid, GFX.Gui["miaonet/missing_avatar"], avatarConfig));
                 return;
             }
 
             if (!Uri.TryCreate(playerInfo.AvatarUrl, UriKind.Absolute, out Uri? uri))
             {
                 Logger.Warn(LT.MiaoNetAvatar, $"Invalid URL \"{playerInfo.AvatarUrl}\" for player {playerInfo.DisplayName}.");
-                postIfCurrent(() => MiaoNetEmojiRegistry.RegisterAvatar(sid, GFX.Gui["miaonet/missing_avatar"]));
+                postIfCurrent(() => RegisterAvatar(sid, GFX.Gui["miaonet/missing_avatar"], avatarConfig));
                 return;
             }
 
@@ -44,7 +55,7 @@ internal sealed class AvatarLoader
                 try
                 {
                     avatarTexture = VirtualContent.CreateTexture(avatarPath);
-                    MiaoNetEmojiRegistry.RegisterAvatar(sid, new MTexture(avatarTexture), avatarTexture);
+                    RegisterAvatar(sid, new MTexture(avatarTexture), avatarConfig, avatarTexture);
                     avatarTexture = null;
                 }
                 catch (Exception e)
@@ -52,7 +63,7 @@ internal sealed class AvatarLoader
                     avatarTexture?.Dispose();
                     Logger.Error(LT.MiaoNetAvatar, $"Failed to create a texture from \"{playerInfo.AvatarUrl}\" for player {playerInfo.DisplayName}.");
                     Logger.LogDetailed(e);
-                    MiaoNetEmojiRegistry.RegisterAvatar(sid, GFX.Gui["miaonet/missing_avatar"]);
+                    RegisterAvatar(sid, GFX.Gui["miaonet/missing_avatar"], avatarConfig);
                 }
             });
         }
@@ -63,7 +74,35 @@ internal sealed class AvatarLoader
                 $"Error while preparing the avatar of {playerInfo} (id {playerID}), url: {playerInfo.AvatarUrl}."
             );
             Logger.LogDetailed(e);
-            postIfCurrent(() => MiaoNetEmojiRegistry.RegisterAvatar(sid, GFX.Gui["miaonet/missing_avatar"]));
+            postIfCurrent(() => RegisterAvatar(sid, GFX.Gui["miaonet/missing_avatar"], avatarConfig));
+        }
+    }
+
+    private static void RegisterAvatar(
+        string sid,
+        MTexture source,
+        AvatarConfig avatarConfig,
+        VirtualTexture? ownedSource = null
+    )
+    {
+        if (avatarConfig.Shape == AvatarShape.Rectangle)
+        {
+            MiaoNetEmojiRegistry.RegisterAvatar(sid, source, ownedSource);
+            return;
+        }
+
+        VirtualTexture shapedTexture = AvatarTextureProcessor.CreateShapedTexture(source, avatarConfig.Shape);
+        bool registered = false;
+        try
+        {
+            MiaoNetEmojiRegistry.RegisterAvatar(sid, new MTexture(shapedTexture), shapedTexture);
+            registered = true;
+            ownedSource?.Dispose();
+        }
+        finally
+        {
+            if (!registered)
+                shapedTexture.Dispose();
         }
     }
 }

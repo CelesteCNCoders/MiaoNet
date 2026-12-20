@@ -29,6 +29,11 @@ miaonet_options_show_avatar= Show Avatar
 miaonet_options_show_avatar_tip=
 	Whether to display your and others' avatars.
 	This doesn't affect the connection to the server.
+	Changes take effect after reconnecting.
+miaonet_options_avatar_shape= Avatar Shape
+miaonet_options_avatar_shape_rectangle= Rectangle
+miaonet_options_avatar_shape_circle= Circle
+miaonet_options_avatar_shape_roundedrectangle= Rounded Rectangle
 miaonet_options_show_own_name= Show Own Name
 miaonet_options_player_light= Add Lights To Other Players
 miaonet_options_ui= UI

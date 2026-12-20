@@ -16,10 +16,10 @@ partial class MiaoNetContext
 
     private sealed class ConnectingState : ConnectionState
     {
-        public ConnectingState(MiaoNetSessionLifetime lifetime, bool showAvatar) : base(lifetime)
-            => ShowAvatar = showAvatar;
+        public ConnectingState(MiaoNetSessionLifetime lifetime, AvatarConfig avatarConfig) : base(lifetime)
+            => AvatarConfig = avatarConfig;
 
-        public bool ShowAvatar { get; }
+        public AvatarConfig AvatarConfig { get; }
         public ConnectionEstablishStage? DisplayedStage { get; set; }
     }
 
@@ -92,7 +92,10 @@ partial class MiaoNetContext
             ClientConnectionOptions.DefaultConnectTimeout,
             ClientConnectionOptions.DefaultIdleTimeout
         );
-        connectionState = new ConnectingState(MiaoNetSessionLifetime.Start(options), settings.ShowAvatar);
+        connectionState = new ConnectingState(
+            MiaoNetSessionLifetime.Start(options),
+            settings.GetAvatarConfig()
+        );
         StatusComponent.ShowStatusMessage(ConnectionStatus.Connecting, true);
     }
 

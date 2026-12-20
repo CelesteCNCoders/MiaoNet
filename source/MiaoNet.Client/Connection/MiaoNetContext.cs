@@ -199,7 +199,7 @@ public sealed partial class MiaoNetContext
         ConnectedState connected = new(
             connecting.Lifetime,
             session,
-            new ClientState(packetClientInitial, connecting.ShowAvatar)
+            new ClientState(packetClientInitial, connecting.AvatarConfig)
         );
         connectionState = connected;
         ClientInitialized?.Invoke(connected.ClientState);
@@ -218,7 +218,8 @@ public sealed partial class MiaoNetContext
 
     private void StartAvatarLoads(ConnectedState connected, PacketClientInitial packetClientInitial)
     {
-        if (!connected.ClientState.ShowAvatar)
+        AvatarConfig avatarConfig = connected.ClientState.AvatarConfig;
+        if (!avatarConfig.ShowAvatar)
             return;
 
         Action<Action> postIfCurrent = action => QueueOnMainThread(() =>
@@ -228,19 +229,24 @@ public sealed partial class MiaoNetContext
         });
 
         foreach (var p in packetClientInitial.Players)
-            avatarLoader.Load(p.PlayerID, p.PlayerInfo, postIfCurrent);
-        avatarLoader.Load(packetClientInitial.PlayerID, packetClientInitial.SelfPlayerInfo, postIfCurrent);
+            avatarLoader.Load(p.PlayerID, p.PlayerInfo, avatarConfig, postIfCurrent);
+        avatarLoader.Load(packetClientInitial.PlayerID, packetClientInitial.SelfPlayerInfo, avatarConfig, postIfCurrent);
     }
 
     private void LoadAvatarFor(OnlinePlayer player)
     {
-        ClientState? state = ClientState;
-        if (state is null || !state.ShowAvatar)
+        if (connectionState is not ConnectedState connected)
+            return;
+
+        ClientState state = connected.ClientState;
+        AvatarConfig avatarConfig = state.AvatarConfig;
+        if (!avatarConfig.ShowAvatar)
             return;
 
         avatarLoader.Load(
             player.ID,
             player.Info,
+            avatarConfig,
             action => QueueOnMainThread(() =>
             {
                 // A player who left within this session must not get a late registration.
