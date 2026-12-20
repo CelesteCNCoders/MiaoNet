@@ -23,6 +23,7 @@ public sealed class MiaoNetModule : EverestModule
 
     private static readonly DetourConfig RootConfig = new("MiaoNet");
     private static readonly DetourConfig RootBeforeAllConfig = new("MiaoNet.BeforeAll", before: ["*"]);
+    private static ILHook? playerUpdateHook;
 
     public MiaoNetContext MiaoNetContext => miaoNetContext ??= new();
 
@@ -69,6 +70,7 @@ public sealed class MiaoNetModule : EverestModule
             Everest.Events.Level.OnExit += Level_OnExit;
             Everest.Events.Level.OnLoadLevel += Level_OnLoadLevel;
             IL.Celeste.Level.Update += Level_Update;
+            playerUpdateHook = new(typeof(Player).GetMethod("orig_Update")!, Player_orig_Update);
             SpriteIDTracker.Load();
             IL.Celeste.Leader.GainFollower += Leader_GainFollower;
             On.Celeste.Overworld.Begin += Overworld_Begin;
@@ -110,6 +112,8 @@ public sealed class MiaoNetModule : EverestModule
         Everest.Events.Level.OnExit -= Level_OnExit;
         Everest.Events.Level.OnLoadLevel -= Level_OnLoadLevel;
         IL.Celeste.Level.Update -= Level_Update;
+        playerUpdateHook?.Dispose();
+        playerUpdateHook = null;
         SpriteIDTracker.Unload();
         IL.Celeste.Leader.GainFollower -= Leader_GainFollower;
         On.Celeste.Overworld.Begin -= Overworld_Begin;
@@ -273,6 +277,20 @@ public sealed class MiaoNetModule : EverestModule
             self.Position = NextPlayerSpawnPosition.Value;
             NextPlayerSpawnPosition = null;
         }
+    }
+
+    private static void Player_orig_Update(ILContext il)
+    {
+        ILCursor cur = new(il);
+        cur.GotoNext(MoveType.After,
+            ins => ins.MatchStfld<Player>(nameof(Player.StrawberriesBlocked))
+        );
+        cur.EmitLdarg0();
+        cur.EmitDelegate(static (Player player) =>
+        {
+            if (Settings.GroupPhotoMode)
+                player.StrawberriesBlocked = true;
+        });
     }
 
     private static EventInstance Player_Play(On.Celeste.Player.orig_Play orig, Player self, string sound, string? param, float value)
