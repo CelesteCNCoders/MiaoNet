@@ -1,4 +1,5 @@
 using MiaoNet.Shared;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace MiaoNet.Server;
@@ -10,13 +11,15 @@ internal sealed class ServerPlayerRegistration
     private readonly IOptionsMonitor<AnnouncementsOptions> announcements;
     private readonly IOptionsMonitor<ChatChannelOptions> chatChannelOptions;
     private readonly ServerPacketBroadcaster broadcaster;
+    private readonly ILogger<ServerPlayerRegistration> logger;
 
     public ServerPlayerRegistration(
         ServerState state,
         IReadOnlyList<ServerChatChannel> chatChannels,
         IOptionsMonitor<AnnouncementsOptions> announcements,
         IOptionsMonitor<ChatChannelOptions> chatChannelOptions,
-        ServerPacketBroadcaster broadcaster
+        ServerPacketBroadcaster broadcaster,
+        ILogger<ServerPlayerRegistration> logger
     )
     {
         this.state = state;
@@ -24,16 +27,25 @@ internal sealed class ServerPlayerRegistration
         this.announcements = announcements;
         this.chatChannelOptions = chatChannelOptions;
         this.broadcaster = broadcaster;
+        this.logger = logger;
     }
 
     public void Register(
         ServerPlayer player,
         LanguageCode language,
-        ServerConnectionLifecycle lifecycle
+        ServerConnectionLifecycle lifecycle,
+        params IReadOnlyList<ModProtocolInfo> netMods
     )
     {
         using (state.StateLock.AcquireWriteLock())
         {
+            player.ProtocolIDs = state.RegisterModProtocols(netMods);
+            if (netMods.Count > 0)
+            {
+                string protocols = string.Join(", ", netMods.Select((protocol, index) =>
+                    $"{protocol.Name} v{protocol.Version} (id {player.ProtocolIDs[index]})"));
+                logger.LogInformation(AppEvents.NetMod, "{player} registered NetMod protocols: {protocols}.", player, protocols);
+            }
             PacketClientInitial initial = CreateInitialPacket(player, language);
             if (!player.Endpoint.TryQueuePacket(initial))
                 throw new IOException($"Could not queue the initial snapshot for {player}.");
@@ -41,7 +53,7 @@ internal sealed class ServerPlayerRegistration
             state.AddPlayer(player);
             lifecycle.MarkRegistered();
 
-            NotifyJoined(player);
+            NotifyJoined(player, initial.Players);
         }
     }
 
@@ -69,7 +81,8 @@ internal sealed class ServerPlayerRegistration
                 visiblePlayer.ID,
                 visiblePlayer.Info,
                 sameChannel ? visiblePlayer.Location : PlayerLocation.Empty,
-                sameChannel ? visiblePlayer.GlobalFlags : PlayerGlobalFlags.None
+                sameChannel ? visiblePlayer.GlobalFlags : PlayerGlobalFlags.None,
+                SharedProtocols(player, visiblePlayer)
             );
         }).ToList();
 
@@ -85,26 +98,26 @@ internal sealed class ServerPlayerRegistration
             chatInfos,
             playerInfos,
             new(strings.PlayerJoined, strings.PlayerLeft),
-            strings.PlayerJoinMessage
+            strings.PlayerJoinMessage,
+            player.ProtocolIDs
         );
     }
 
-    private void NotifyJoined(ServerPlayer player)
+    private static int[] SharedProtocols(ServerPlayer player, ServerPlayer other)
     {
-        PacketPlayerJoined joined = new(player.Channel.ID, player.ID, player.Info);
-        if (!player.Channel.IsPrivate)
-        {
-            broadcaster.Queue(joined, state.Players.Values.Where(c => c.ID != player.ID));
-            return;
-        }
+        if (player.ProtocolIDs.Length == 0 || other.ProtocolIDs.Length == 0)
+            return [];
+        return player.ProtocolIDs.Where(id => other.ProtocolIDs.Contains(id)).ToArray();
+    }
 
-        broadcaster.Queue(
-            joined,
-            player.Channel.Players.Where(c => c.ID != player.ID)
-        );
-        broadcaster.Queue(
-            new PacketPlayerJoined(ChannelInfo.PrivateChannelVirtualID, player.ID, player.Info),
-            state.Players.Values.Where(c => c.ID != player.ID && !player.Channel.Players.Contains(c))
-        );
+    private void NotifyJoined(ServerPlayer player, IReadOnlyCollection<PacketClientInitial.Player> peers)
+    {
+        foreach (var peer in peers)
+        {
+            ServerPlayer recipient = state.Players[peer.PlayerID];
+            bool hidden = player.Channel.IsPrivate && recipient.Channel != player.Channel;
+            int channelID = hidden ? ChannelInfo.PrivateChannelVirtualID : player.Channel.ID;
+            recipient.Endpoint.TryQueuePacket(new PacketPlayerJoined(channelID, player.ID, player.Info, peer.ProtocolIDs));
+        }
     }
 }

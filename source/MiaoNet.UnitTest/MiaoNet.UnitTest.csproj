@@ -30,6 +30,7 @@
     <Compile Include="..\MiaoNet.Client\Misc\SR.cs" LinkBase="0-Shared/Command" />
     <Compile Include="..\MiaoNet.Client\Misc\PFormat.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.ClientShared\Session\*.cs" LinkBase="0-Shared/Session" />
+    <Compile Include="..\MiaoNet.ClientShared\NetMod\*.cs" LinkBase="0-Shared/NetMod" />
     <Compile Include="..\MiaoNet.ClientShared\Request\*.cs" LinkBase="0-Shared/Request" />
     <Compile Include="..\MiaoNet.ClientShared\BestEffortCleanup.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.ClientShared\ClientPacketDispatcher.cs" LinkBase="0-Shared" />

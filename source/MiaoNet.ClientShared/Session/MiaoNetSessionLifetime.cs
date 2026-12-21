@@ -187,6 +187,14 @@ public sealed class MiaoNetSessionLifetime : IDisposable, IAsyncDisposable
                 };
             }
 
+            if (initial.ProtocolIDs.Length != options.Handshake.NetMods.Count)
+            {
+                throw new ConnectionException(current, ClientSharedSR.UnexpectedNetModProtocolCount)
+                {
+                    FailureKind = ConnectionFailureKind.InvalidInitialData,
+                };
+            }
+
             MiaoNetSession session = new(connection, initial, ack);
             connection = null;
             return session;

@@ -2,6 +2,9 @@ namespace MiaoNet.Shared;
 
 internal static class SR
 {
+    public const string InvalidModProtocol = "Invalid NetMod protocol declaration or ID.";
+    public const string InvalidModAudience = "Invalid NetMod audience.";
+    public const string InvalidModPayload = "Invalid NetMod message size.";
     public const string MissingPooledString
         = "A pooled string(id {0}) is missing but doesn't contain value.";
     public const string PooledStringValueNotMatch

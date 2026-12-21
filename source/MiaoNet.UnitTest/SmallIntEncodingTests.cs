@@ -73,7 +73,8 @@ public class SmallIntEncodingTests
         PacketPlayerJoined packet = RoundTrip(new PacketPlayerJoined(
             channelID: 2,
             playerID: 4321,
-            new PlayerInfo(1, "name", "prefix", "avatar", Color.White)
+            new PlayerInfo(1, "name", "prefix", "avatar", Color.White),
+            protocolIDs: []
         ));
 
         Assert.AreEqual(2, packet.ChannelID);

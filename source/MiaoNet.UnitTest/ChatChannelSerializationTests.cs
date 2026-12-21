@@ -61,7 +61,8 @@ public sealed class ChatChannelSerializationTests
             chatChannels,
             Array.Empty<PacketClientInitial.Player>(),
             new PlayerPresenceMessage("join", "leave"),
-            "welcome"
+            "welcome",
+            protocolIDs: []
         );
 
         byte[] bytes = RefBinarySerialization.Serialize(original);

@@ -1,11 +1,12 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using MiaoNet.ClientShared;
 using MiaoNet.Shared;
 
 namespace Celeste.Mod.MiaoNet;
 
-public sealed class ClientState
+public sealed class ClientState : IModPlayerDirectory
 {
     private readonly Dictionary<int, OnlinePlayer> players;
     private readonly Dictionary<int, OnlineChannel> channels;
@@ -286,4 +287,13 @@ public sealed class ClientState
             SelfLocationChanged?.Invoke();
         return result;
     }
+
+    IModPlayer IModPlayerDirectory.Self => Self;
+
+    IReadOnlyCollection<IModPlayer> IModPlayerDirectory.Players
+        => players.Values;
+
+    IModPlayer? IModPlayerDirectory.FindPlayer(int id)
+        => TryGetPlayerOrSelf(id, out var player) ? player : null;
+
 }

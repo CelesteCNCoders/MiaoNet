@@ -20,6 +20,7 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<IServerPacketHandler, ServerPlayerLocationPacketHandler>();
         services.AddSingleton<IServerPacketHandler, ServerChatPacketHandler>();
         services.AddSingleton<IServerPacketHandler, ServerPlayerEventPacketHandler>();
+        services.AddSingleton<IServerPacketHandler, ServerModPacketHandler>();
         services.AddSingleton<IServerPacketHandler, ServerPlayerInteractionPacketHandler>();
         services.AddSingleton<IServerPacketHandler>(p => new ServerTeleportPacketHandler(
             p.GetRequiredService<ILogger<ServerTeleportPacketHandler>>(), p.GetRequiredService<ServerState>(),

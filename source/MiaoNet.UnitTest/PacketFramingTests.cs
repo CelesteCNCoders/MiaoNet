@@ -24,7 +24,8 @@ public sealed class PacketFramingTests
             Array.Empty<ChatChannelInfo>(),
             Array.Empty<PacketClientInitial.Player>(),
             new PlayerPresenceMessage(string.Empty, string.Empty),
-            string.Empty
+            string.Empty,
+            protocolIDs: []
         );
         ByteArrayBufferWriter output = new();
 
@@ -351,6 +352,53 @@ public sealed class PacketFramingTests
         Assert.IsTrue(parsed);
         Assert.IsInstanceOfType<PacketSendChatMessage>(packet.Packet);
         Assert.AreEqual(0L, sequence.Length);
+    }
+
+    [TestMethod]
+    public async Task ModFramesPreserveTargetsAndOpaquePayloadAcrossForwarding()
+    {
+        int[] targets = [2, 128, int.MaxValue];
+        var audience = Audience.Players(targets);
+        targets[0] = 99;
+        byte[] payload = new byte[PacketModSend.MaxPayloadSize];
+        payload[0] = 255;
+        payload[^1] = 42;
+        using var outgoing = new MemoryStream(WriteFrame(new PacketModSend(300, audience, payload)));
+        var request = await PacketFraming.ReadPacketAsync(outgoing, context, CancellationToken.None);
+        var sent = (PacketModSend)request!.Value.Packet;
+        CollectionAssert.AreEqual(new[] { 2, 128, int.MaxValue }, sent.Audience.Targets.ToArray());
+        using var incoming = new MemoryStream(WriteFrame(
+            new PacketModDelivery(sent.ProtocolID, sent.Payload), PacketEnvelope.FromSender(42)));
+        var response = await PacketFraming.ReadPacketAsync(incoming, context, CancellationToken.None);
+        Assert.AreEqual(42, response!.Value.Envelope.SenderPlayerID);
+        var delivery = (PacketModDelivery)response.Value.Packet;
+        Assert.AreEqual(300, delivery.ProtocolID);
+        CollectionAssert.AreEqual(payload, delivery.Payload);
+    }
+
+    [TestMethod]
+    public void ModFramesRejectInvalidRoutesAndPayloadSizes()
+    {
+        Assert.ThrowsExactly<InvalidDataException>(() => RefBinarySerialization.Deserialize<PacketModSend>([1, 255, 1]));
+        Assert.ThrowsExactly<InvalidDataException>(() => RefBinarySerialization.Deserialize<PacketModSend>([1, (byte)AudienceScope.Players, 0, 1]));
+        Assert.ThrowsExactly<InvalidDataException>(() => RefBinarySerialization.Deserialize<PacketModSend>([1, (byte)AudienceScope.Map]));
+        byte[] oversized = RefBinarySerialization.Serialize(new PacketModSend(1, Audience.Map, new byte[PacketModSend.MaxPayloadSize + 1]));
+        Assert.ThrowsExactly<InvalidDataException>(() => RefBinarySerialization.Deserialize<PacketModSend>(oversized));
+    }
+
+    [TestMethod]
+    public void HandshakePreservesProtocolOrderAndRejectsInvalidDeclarations()
+    {
+        static HandshakeData RoundTrip(params ModProtocolInfo[] protocols)
+            => RefBinarySerialization.Deserialize<HandshakeData>(RefBinarySerialization.Serialize(
+                new HandshakeData(LanguageCode.English, false, [], protocols)));
+
+        ModProtocolInfo a = new("示例", 2), b = new("示例", 1);
+        CollectionAssert.AreEqual(new[] { a, b }, RoundTrip(a, b).NetMods.ToArray());
+        Assert.ThrowsExactly<InvalidDataException>(() => RoundTrip(a, a));
+        Assert.ThrowsExactly<InvalidDataException>(() => RoundTrip(new ModProtocolInfo(" ", 1)));
+        Assert.ThrowsExactly<InvalidDataException>(() => RoundTrip(Enumerable.Range(0, ModProtocolInfo.MaxCount + 1)
+            .Select(i => new ModProtocolInfo($"Mod{i}", 1)).ToArray()));
     }
 
     private byte[] WriteFrame(IContextualPacket packet, PacketEnvelope envelope = default)

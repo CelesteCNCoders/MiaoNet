@@ -1,0 +1,1 @@
+dashshooter_kill_message= (0) made (1) explode!

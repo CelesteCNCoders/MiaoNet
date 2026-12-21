@@ -10,6 +10,8 @@ public sealed class ServerState : IPlayerScope, IDisposable
 {
     internal ReaderWriterLockSlim StateLock { get; } = new();
 
+    private const int MaxModProtocols = 16384;
+    private readonly Dictionary<ModProtocolInfo, int> modProtocols = new();
     private int nextPlayerID;
     private int nextChannelID;
 
@@ -41,6 +43,30 @@ public sealed class ServerState : IPlayerScope, IDisposable
 
     public void Dispose() 
         => StateLock.Dispose();
+
+    internal int[] RegisterModProtocols(IReadOnlyList<ModProtocolInfo> protocols)
+    {
+        Debug.Assert(StateLock.IsWriteLockHeld);
+        if (protocols.Count == 0)
+            return [];
+
+        int remaining = MaxModProtocols - modProtocols.Count;
+        if (protocols.Count > remaining && protocols.Count(p => !modProtocols.ContainsKey(p)) > remaining)
+            throw new InvalidDataException("The server's NetMod protocol table is full.");
+
+        int[] ids = new int[protocols.Count];
+        for (int i = 0; i < ids.Length; i++)
+        {
+            ModProtocolInfo protocol = protocols[i];
+            if (!modProtocols.TryGetValue(protocol, out int id))
+            {
+                id = modProtocols.Count + 1;
+                modProtocols.Add(protocol, id);
+            }
+            ids[i] = id;
+        }
+        return ids;
+    }
 
     public ServerChannel CreateNewChannel(ChannelInfo channelInfo)
     {

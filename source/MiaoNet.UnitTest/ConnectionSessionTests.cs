@@ -71,6 +71,20 @@ public sealed class ConnectionSessionTests
     }
 
     [TestMethod]
+    public async Task MissingModProtocolMappingFailsBeforePublishingSession()
+    {
+        using TcpListener listener = new(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        Task peer = ServeOneClientAsync(listener);
+        var options = OptionsFor(port) with { Handshake = new(0, false, [], [new("Demo", 1)]) };
+        using var lifetime = MiaoNetSessionLifetime.Start(options);
+        var error = await Assert.ThrowsExactlyAsync<ConnectionException>(() => lifetime.Established.WaitAsync(Bound));
+        Assert.AreEqual(ConnectionFailureKind.InvalidInitialData, error.FailureKind);
+        await peer.WaitAsync(Bound);
+    }
+
+    [TestMethod]
     public async Task IdleTimeout_EndsSessionWithoutInventingRemoteMessage()
     {
         using TcpListener listener = new(IPAddress.Loopback, 0);
@@ -398,7 +412,8 @@ public sealed class ConnectionSessionTests
             chatChannels: [],
             players: [],
             playerPresenceMessage: new PlayerPresenceMessage("", ""),
-            joinMessage: ""
+            joinMessage: "",
+            protocolIDs: []
         );
         ByteArrayBufferWriter initialFrame = new(256);
         PacketFraming.WritePacket(initialFrame, default, initial, new TestSerializationContext());

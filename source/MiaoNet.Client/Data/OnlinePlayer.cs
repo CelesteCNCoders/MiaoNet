@@ -1,8 +1,9 @@
+using MiaoNet.ClientShared;
 using MiaoNet.Shared;
 
 namespace Celeste.Mod.MiaoNet;
 
-public sealed class OnlinePlayer
+public sealed class OnlinePlayer : IModPlayer
 {
     public int ID { get; }
 

@@ -6,7 +6,8 @@ CelesteNet 的一个重写, 以期望应对数以百计的蔚蓝联机玩家.
 
 ## 项目
 
-有关项目结构和环境配置的内容可以参考 [docs/project.md](./docs/project.md).
+有关项目结构和环境配置的内容可以参考 [docs/project.md](./docs/project.md).  
+有关允许第三方 Mod 通过 MiaoNet 发送自定义数据的 `NetMod` API，可以参考 [docs/netmod.md](./docs/netmod.md).
 
 ## LICENSE
 

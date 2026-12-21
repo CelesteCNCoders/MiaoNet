@@ -6,7 +6,11 @@ namespace MiaoNet.Server;
 [DebuggerDisplay("{Info} at {Location}")]
 public sealed class ServerPlayer
 {
+    private const int ModBytesPerMillisecond = 128;
     private readonly TokenBucket fireworksTokenBucket;
+    private readonly TokenBucket modTraffic = new(interval: 8, maxStored: 2000);
+
+    internal int[] ProtocolIDs { get; set; } = [];
 
     internal IPlayerEndpoint Endpoint { get; }
 
@@ -39,4 +43,7 @@ public sealed class ServerPlayer
     // no concurrent needed
     public bool TryConsumeFireworksToken()
         => fireworksTokenBucket.TryConsume();
+
+    internal bool TryConsumeModTraffic(int payloadSize)
+        => modTraffic.TryConsume((payloadSize + ModBytesPerMillisecond - 1) / ModBytesPerMillisecond);
 }

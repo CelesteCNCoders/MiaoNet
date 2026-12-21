@@ -14,10 +14,12 @@ public sealed class PacketClientInitial : IContextlessPacket<PacketClientInitial
 
         public PlayerGlobalFlags GlobalFlags { get; }
 
+        public int[] ProtocolIDs { get; }
+
         public Player(
             int channelID, int playerID,
             PlayerInfo playerInfo, PlayerLocation location,
-            PlayerGlobalFlags globalFlags
+            PlayerGlobalFlags globalFlags, int[] protocolIDs
         )
         {
             ChannelID = channelID;
@@ -25,6 +27,7 @@ public sealed class PacketClientInitial : IContextlessPacket<PacketClientInitial
             PlayerInfo = playerInfo;
             Location = location;
             GlobalFlags = globalFlags;
+            ProtocolIDs = protocolIDs;
         }
 
         public void Serialize(ref RefBinaryWriter writer)
@@ -34,6 +37,7 @@ public sealed class PacketClientInitial : IContextlessPacket<PacketClientInitial
             writer.Write(PlayerInfo);
             writer.Write(Location);
             writer.Write((ushort)GlobalFlags);
+            ModProtocolInfo.WriteIDs(ref writer, ProtocolIDs);
         }
 
         public static Player Deserialize(ref RefBinaryReader reader)
@@ -41,7 +45,7 @@ public sealed class PacketClientInitial : IContextlessPacket<PacketClientInitial
             return new(
                 reader.Read7BitEncodedInt(), reader.Read7BitEncodedInt(),
                 reader.Read<PlayerInfo>(), reader.Read<PlayerLocation>(),
-                (PlayerGlobalFlags)reader.ReadUInt16()
+                (PlayerGlobalFlags)reader.ReadUInt16(), ModProtocolInfo.ReadIDs(ref reader)
             );
         }
     }
@@ -84,6 +88,8 @@ public sealed class PacketClientInitial : IContextlessPacket<PacketClientInitial
 
     public string JoinMessage { get; }
 
+    public int[] ProtocolIDs { get; }
+
     public PacketClientInitial(
         int channelID, int playerID,
         PlayerInfo selfPlayerInfo,
@@ -91,7 +97,8 @@ public sealed class PacketClientInitial : IContextlessPacket<PacketClientInitial
         IReadOnlyCollection<ChatChannelInfo> chatChannels,
         IReadOnlyCollection<Player> players,
         PlayerPresenceMessage playerPresenceMessage,
-        string joinMessage
+        string joinMessage,
+        int[] protocolIDs
     )
     {
         ChannelID = channelID;
@@ -102,6 +109,7 @@ public sealed class PacketClientInitial : IContextlessPacket<PacketClientInitial
         Players = players;
         PlayerPresenceMessage = playerPresenceMessage;
         JoinMessage = joinMessage;
+        ProtocolIDs = protocolIDs;
     }
 
     public static PacketClientInitial Deserialize(ref RefBinaryReader reader)
@@ -112,7 +120,8 @@ public sealed class PacketClientInitial : IContextlessPacket<PacketClientInitial
             reader.ReadArray<ChatChannelInfo>(),
             reader.ReadArray<Player>(),
             reader.Read<PlayerPresenceMessage>(),
-            reader.ReadString()
+            reader.ReadString(),
+            ModProtocolInfo.ReadIDs(ref reader)
         );
 
     public void Serialize(ref RefBinaryWriter writer)
@@ -125,5 +134,6 @@ public sealed class PacketClientInitial : IContextlessPacket<PacketClientInitial
         writer.Write(Players);
         writer.Write(PlayerPresenceMessage);
         writer.Write(JoinMessage);
+        ModProtocolInfo.WriteIDs(ref writer, ProtocolIDs);
     }
 }

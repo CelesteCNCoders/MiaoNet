@@ -58,7 +58,7 @@ public sealed class ClientPacketProcessorTests
         int channelID = ChannelInfo.MainChannelID;
         ClientState state = new(new PacketClientInitial(
             channelID, 1, new(1, "self", "", "", Color.White),
-            [new(channelID, new ChannelInfo("main"))], [], [], new("", ""), ""
+            [new(channelID, new ChannelInfo("main"))], [], [], new("", ""), "", []
         ), showAvatar: false);
         state.OnPlayerLocationChanged(new("map", AreaMode.Normal, "room"));
         OnlinePlayer remote = state.OnNewPlayerJoined(channelID, 2, new(2, "remote", "", "", Color.White), PlayerGlobalFlags.None);

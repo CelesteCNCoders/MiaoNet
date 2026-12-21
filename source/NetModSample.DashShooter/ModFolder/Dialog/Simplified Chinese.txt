@@ -1,0 +1,1 @@
+dashshooter_kill_message= (0) 让 (1) 爆炸了！

@@ -19,6 +19,7 @@ public sealed partial class MiaoNetContext
     private readonly ComponentHost componentHost;
     private readonly MainThreadRequestAdapter requestAdapter;
     private readonly ClientPacketProcessor packetProcessor;
+    private readonly ModNetwork network;
 
     private bool hasComponentFocus;
 
@@ -83,8 +84,9 @@ public sealed partial class MiaoNetContext
 
     public StatusComponent StatusComponent => componentHost.StatusComponent;
 
-    public MiaoNetContext()
+    internal MiaoNetContext(ModNetwork network)
     {
+        this.network = network;
         RuntimeHelpers.RunClassConstructor(typeof(MiaoNetFont).TypeHandle);
 
         mainThreadQueue = new();
@@ -93,6 +95,9 @@ public sealed partial class MiaoNetContext
         packetProcessor = new(frameBuffer, requestHandler);
         packetProcessor.PlayerJoined += LoadAvatarFor;
         componentHost = new(this);
+        packetProcessor.PlayerProtocolsReceived += network.PlayerJoined;
+        packetProcessor.PlayerLeft += network.PlayerLeft;
+        packetProcessor.ModMessageReceived += network.Receive;
     }
 
     public void QueueConnect()
@@ -214,6 +219,7 @@ public sealed partial class MiaoNetContext
         if (!ReferenceEquals(connectionState, connected))
             return;
         StartAvatarLoads(connected, packetClientInitial);
+        network.Connect(connecting.Protocols, packetClientInitial, connected.ClientState, session.TryQueuePacket);
     }
 
     private void StartAvatarLoads(ConnectedState connected, PacketClientInitial packetClientInitial)

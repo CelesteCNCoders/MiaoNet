@@ -16,8 +16,13 @@ partial class MiaoNetContext
 
     private sealed class ConnectingState : ConnectionState
     {
-        public ConnectingState(MiaoNetSessionLifetime lifetime, bool showAvatar) : base(lifetime)
-            => ShowAvatar = showAvatar;
+        public ConnectingState(MiaoNetSessionLifetime lifetime, bool showAvatar, ModProtocolSnapshot protocols) : base(lifetime)
+        {
+            ShowAvatar = showAvatar;
+            Protocols = protocols;
+        }
+
+        public ModProtocolSnapshot Protocols { get; }
 
         public bool ShowAvatar { get; }
         public ConnectionEstablishStage? DisplayedStage { get; set; }
@@ -56,6 +61,7 @@ partial class MiaoNetContext
 
         var settings = MiaoNetModule.Settings;
         var language = GameLanguage.GetLanguageCode(Dialog.Language.Id);
+        ModProtocolSnapshot protocols = network.CreateSnapshot();
 #if USE_CELEMIAO_AUTH
         string? authenticationCode = ClientRC.AuthenticationCode;
         byte[]? tokenData = settings.TokenData;
@@ -67,7 +73,7 @@ partial class MiaoNetContext
         byte[] authenticationData = authenticationCode is not null
             ? Encoding.UTF8.GetBytes(authenticationCode)
             : tokenData!.ToArray();
-        HandshakeData handshakeData = new(language, authenticationCode is not null, authenticationData, []);
+        HandshakeData handshakeData = new(language, authenticationCode is not null, authenticationData, protocols.Protocols);
 #else
         string? name = settings.Name;
         if (string.IsNullOrEmpty(name))
@@ -82,7 +88,7 @@ partial class MiaoNetContext
         }
         var color = settings.Color is null ? Color.White : Calc.HexToColor(settings.Color);
         PlayerInfo playerInfo = new(-1, name, settings.Prefix ?? "", settings.AvatarUrl ?? "", color);
-        HandshakeData handshakeData = new(language, false, RefBinarySerialization.Serialize(playerInfo), []);
+        HandshakeData handshakeData = new(language, false, RefBinarySerialization.Serialize(playerInfo), protocols.Protocols);
 #endif
         ClientConnectionOptions options = new(
             TargetServer,
@@ -92,8 +98,18 @@ partial class MiaoNetContext
             ClientConnectionOptions.DefaultConnectTimeout,
             ClientConnectionOptions.DefaultIdleTimeout
         );
-        connectionState = new ConnectingState(MiaoNetSessionLifetime.Start(options), settings.ShowAvatar);
+        connectionState = new ConnectingState(MiaoNetSessionLifetime.Start(options), settings.ShowAvatar, protocols);
         StatusComponent.ShowStatusMessage(ConnectionStatus.Connecting, true);
+    }
+
+    internal void OnProtocolsChanged()
+    {
+        pendingConnect = false;
+        if (connectionState is ConnectingState or ConnectedState)
+        {
+            StatusComponent.ShowStatusMessage(Dialog.Get("miaonet_connection_status_mods_changed"));
+            BeginDisconnect();
+        }
     }
 
     private void BeginDisconnect()
@@ -112,6 +128,7 @@ partial class MiaoNetContext
 
         List<CleanupStep> cleanupSteps =
         [
+            new("disconnect mod protocols", network.Disconnect),
             new("complete disconnected requests", requestAdapter.Disconnect),
             new("clear frame queues", frameBuffer.Clear),
         ];

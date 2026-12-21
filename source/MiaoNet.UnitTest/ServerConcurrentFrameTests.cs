@@ -118,7 +118,7 @@ public sealed class ServerConcurrentFrameTests
     {
         int channel = ChannelInfo.MainChannelID;
         ClientState client = new(new PacketClientInitial(channel, viewer, server.Players[viewer].Info,
-            [new(channel, new ChannelInfo("main"))], [], [], new("", ""), ""), showAvatar: false);
+            [new(channel, new ChannelInfo("main"))], [], [], new("", ""), "", []), showAvatar: false);
         foreach (var peer in server.Players.Values.Where(c => c.ID != viewer))
             client.OnNewPlayerJoined(channel, peer.ID, peer.Info, PlayerGlobalFlags.None);
         ClientPacketProcessor processor = new(new PlayerFrameBuffer(), new ClientRequestHandler());

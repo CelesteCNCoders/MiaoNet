@@ -6,6 +6,9 @@
   <Folder Name="/Documentation/">
     <File Path="README.md" />
   </Folder>
+  <Folder Name="/samples/">
+    <Project Path="source/NetModSample.DashShooter/NetModSample.DashShooter.csproj" />
+  </Folder>
   <Folder Name="/Solution Items/">
     <File Path=".editorconfig" />
     <File Path=".gitignore" />

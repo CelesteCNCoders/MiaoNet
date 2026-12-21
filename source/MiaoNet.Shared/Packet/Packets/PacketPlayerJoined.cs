@@ -8,11 +8,14 @@ public sealed class PacketPlayerJoined : IContextlessPacket<PacketPlayerJoined>
 
     public PlayerInfo PlayerInfo { get; }
 
-    public PacketPlayerJoined(int channelID, int playerID, PlayerInfo playerInfo)
+    public int[] ProtocolIDs { get; }
+
+    public PacketPlayerJoined(int channelID, int playerID, PlayerInfo playerInfo, int[] protocolIDs)
     {
         ChannelID = channelID;
         PlayerID = playerID;
         PlayerInfo = playerInfo;
+        ProtocolIDs = protocolIDs;
     }
 
     public void Serialize(ref RefBinaryWriter writer)
@@ -20,8 +23,12 @@ public sealed class PacketPlayerJoined : IContextlessPacket<PacketPlayerJoined>
         writer.Write7BitEncodedInt(ChannelID);
         writer.Write7BitEncodedInt(PlayerID);
         writer.Write(PlayerInfo);
+        ModProtocolInfo.WriteIDs(ref writer, ProtocolIDs);
     }
 
     public static PacketPlayerJoined Deserialize(ref RefBinaryReader reader)
-        => new(reader.Read7BitEncodedInt(), reader.Read7BitEncodedInt(), reader.Read<PlayerInfo>());
+        => new(
+            reader.Read7BitEncodedInt(), reader.Read7BitEncodedInt(),
+            reader.Read<PlayerInfo>(), ModProtocolInfo.ReadIDs(ref reader)
+        );
 }

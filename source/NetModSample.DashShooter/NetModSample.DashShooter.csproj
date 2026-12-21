@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="CelesteMod.props" />
+
+  <PropertyGroup>
+    <AssemblyName>NetModSample.DashShooter</AssemblyName>
+    <RootNamespace>MiaoNet.NetModSample.DashShooter</RootNamespace>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseCelesteAnalyzer>false</UseCelesteAnalyzer>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MiaoNet.Client\MiaoNet.Client.csproj" Private="false" />
+  </ItemGroup>
+
+  <Import Project="CelesteMod.targets" />
+</Project>

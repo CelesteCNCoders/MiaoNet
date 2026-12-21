@@ -2,37 +2,15 @@ namespace MiaoNet.Shared;
 
 public sealed class HandshakeData : IRefBinarySerializable<HandshakeData>
 {
-    public sealed class NetMod : IRefBinarySerializable<NetMod>
-    {
-        public Version Version { get; set; }
-
-        public string Name { get; set; }
-
-        public NetMod(Version version, string name)
-        {
-            Version = version;
-            Name = name;
-        }
-
-        public void Serialize(ref RefBinaryWriter writer)
-        {
-            writer.Write(Version);
-            writer.Write(Name);
-        }
-
-        public static NetMod Deserialize(ref RefBinaryReader reader)
-            => new(reader.ReadVersion(), reader.ReadString());
-    }
-
     public LanguageCode LanguageCode { get; }
 
     public bool IsAuthorize { get; }
 
     public byte[] AuthenticationData { get; }
 
-    public IReadOnlyList<NetMod> NetMods { get; }
+    public IReadOnlyList<ModProtocolInfo> NetMods { get; }
 
-    public HandshakeData(LanguageCode languageCode, bool isAuthorize, byte[] authenticationData, IReadOnlyList<NetMod> netMods)
+    public HandshakeData(LanguageCode languageCode, bool isAuthorize, byte[] authenticationData, IReadOnlyList<ModProtocolInfo> netMods)
     {
         LanguageCode = languageCode;
         IsAuthorize = isAuthorize;
@@ -55,7 +33,16 @@ public sealed class HandshakeData : IRefBinarySerializable<HandshakeData>
         bool isAuthorize = reader.ReadBoolean();
         ushort authDataLength = reader.ReadUInt16();
         byte[] authData = reader.ReadSpan(authDataLength).ToArray();
-        NetMod[] netMods = reader.ReadArray<NetMod>();
+        int count = reader.ReadUInt16();
+        if (count > ModProtocolInfo.MaxCount)
+            throw new InvalidDataException(SR.InvalidModProtocol);
+        ModProtocolInfo[] netMods = new ModProtocolInfo[count];
+        for (int i = 0; i < count; i++)
+        {
+            netMods[i] = reader.Read<ModProtocolInfo>();
+            if (netMods.AsSpan(0, i).Contains(netMods[i]))
+                throw new InvalidDataException(SR.InvalidModProtocol);
+        }
         return new HandshakeData(LanguageCode, isAuthorize, authData, netMods);
     }
 }
