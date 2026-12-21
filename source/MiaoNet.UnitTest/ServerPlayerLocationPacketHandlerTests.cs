@@ -18,7 +18,7 @@ public sealed class ServerPlayerLocationPacketHandlerTests
         ServerPlayer sender = CreatePlayer(channel, 1, oldLocation, state, out _);
         ServerPlayer recipient = CreatePlayer(channel, 2, oldLocation, CreatePlayerState(default), out Channel<EnvelopedPacket> recipientQueue);
 
-        CreateDispatcher().DispatchPacket(sender, default, new PacketPlayerLocationChanged(newLocation, null));
+        CreateDispatcher().DispatchPacket(sender, default, new PacketPlayerLocationChanged(1, newLocation, null));
 
         Assert.AreEqual(newLocation, sender.Location);
         Assert.AreSame(state, sender.State);
@@ -41,7 +41,7 @@ public sealed class ServerPlayerLocationPacketHandlerTests
         CreateDispatcher().DispatchPacket(
             sender,
             default,
-            new PacketPlayerLocationChanged(location, initialState)
+            new PacketPlayerLocationChanged(1, location, initialState)
         );
 
         Assert.IsTrue(senderQueue.Reader.TryRead(out EnvelopedPacket responseEnvelope));
@@ -69,7 +69,7 @@ public sealed class ServerPlayerLocationPacketHandlerTests
         CreateDispatcher().DispatchPacket(
             sender,
             default,
-            new PacketPlayerLocationChanged(newLocation, initialState)
+            new PacketPlayerLocationChanged(1, newLocation, initialState)
         );
 
         Assert.AreEqual(newLocation, sender.Location);
@@ -106,12 +106,14 @@ public sealed class ServerPlayerLocationPacketHandlerTests
         ServerPlayer peer = CreatePlayer(channel, 2, origin, CreatePlayerState(default), out _);
         var dispatcher = CreateDispatcher();
 
-        dispatcher.DispatchPacket(viewer, default, new PacketPlayerLocationChanged(debug, null));
-        dispatcher.DispatchPacket(viewer, default, new PacketPlayerLocationChanged(origin, CreatePlayerState(default)));
+        dispatcher.DispatchPacket(viewer, default, new PacketPlayerLocationChanged(127, debug, null));
+        dispatcher.DispatchPacket(viewer, default, new PacketPlayerLocationChanged(130, origin, CreatePlayerState(default)));
 
         Assert.IsTrue(queue.Reader.TryRead(out var first));
+        Assert.AreEqual(127, ((PacketPlayerLocationChangedResponse)first.Packet).MapEpoch);
         Assert.IsEmpty(((PacketPlayerLocationChangedResponse)first.Packet).Players);
         Assert.IsTrue(queue.Reader.TryRead(out var second));
+        Assert.AreEqual(130, ((PacketPlayerLocationChangedResponse)second.Packet).MapEpoch);
         Assert.AreEqual(peer.ID, ((PacketPlayerLocationChangedResponse)second.Packet).Players.Single().PlayerID);
         Assert.IsFalse(queue.Reader.TryRead(out _));
     }
@@ -127,7 +129,7 @@ public sealed class ServerPlayerLocationPacketHandlerTests
         ServerPlayer other = CreatePlayer(channel, 2, mapLocation, otherState, out Channel<EnvelopedPacket> otherQueue);
         ServerPacketDispatcher dispatcher = CreateDispatcher();
 
-        dispatcher.DispatchPacket(sender, default, new PacketPlayerLocationChanged(debugLocation, null));
+        dispatcher.DispatchPacket(sender, default, new PacketPlayerLocationChanged(1, debugLocation, null));
 
         Assert.IsNull(sender.State);
         Assert.AreEqual(debugLocation, sender.Location);
@@ -136,7 +138,7 @@ public sealed class ServerPlayerLocationPacketHandlerTests
         PacketPlayerLocationChangedResponse snapshot = (PacketPlayerLocationChangedResponse)snapshotEnvelope.Packet;
         Assert.AreEqual(other.ID, snapshot.Players.Single().PlayerID);
 
-        dispatcher.DispatchPacket(sender, default, new PacketPlayerLocationChanged(PlayerLocation.Empty, null));
+        dispatcher.DispatchPacket(sender, default, new PacketPlayerLocationChanged(1, PlayerLocation.Empty, null));
 
         Assert.IsNull(sender.State);
         Assert.AreEqual(PlayerLocation.Empty, sender.Location);
@@ -172,7 +174,7 @@ public sealed class ServerPlayerLocationPacketHandlerTests
         lockThread.Start();
         Assert.IsTrue(locked.Wait(TimeSpan.FromSeconds(2)));
         Task dispatch = Task.Run(() => dispatcher.DispatchPacket(
-            sender, default, new PacketPlayerLocationChanged(PlayerLocation.Empty, null)
+            sender, default, new PacketPlayerLocationChanged(1, PlayerLocation.Empty, null)
         ));
         try
         {
@@ -198,7 +200,7 @@ public sealed class ServerPlayerLocationPacketHandlerTests
         ServerPlayer sender = CreatePlayer(channel, 1, PlayerLocation.Empty, null, out _);
         PlayerLocation target = new("map", AreaMode.Normal, "room");
 
-        CreateDispatcher().DispatchPacket(sender, default, new PacketPlayerLocationChanged(target, null));
+        CreateDispatcher().DispatchPacket(sender, default, new PacketPlayerLocationChanged(1, target, null));
 
         Assert.IsFalse(sender.Endpoint.TryQueuePacket(new PacketPing()));
         Assert.AreEqual(PlayerLocation.Empty, sender.Location);
@@ -213,7 +215,7 @@ public sealed class ServerPlayerLocationPacketHandlerTests
         invalidState.FollowerInfos = new FollowerInfo[PlayerPacketValidator.MaxFollowersCount + 1];
         PlayerLocation target = new("map", AreaMode.Normal, "room");
 
-        CreateDispatcher().DispatchPacket(sender, default, new PacketPlayerLocationChanged(target, invalidState));
+        CreateDispatcher().DispatchPacket(sender, default, new PacketPlayerLocationChanged(1, target, invalidState));
 
         Assert.IsFalse(sender.Endpoint.TryQueuePacket(new PacketPing()));
         Assert.AreEqual(PlayerLocation.Empty, sender.Location);

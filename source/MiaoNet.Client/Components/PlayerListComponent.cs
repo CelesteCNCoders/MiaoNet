@@ -66,8 +66,8 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
         context.PacketProcessor.PlayerLeft += _ => listChanged = true;
         context.PacketProcessor.PlayerLocationChanged += (p, _) => movedPlayers.Add(p);
         context.PacketProcessor.PingDataReceived += () => pingsChanged = true;
-        context.PacketProcessor.SelfChannelMoved += _ => listChanged = true;
-        context.PacketProcessor.PlayerChannelMoved += (_, _) => listChanged = true;
+        context.PacketProcessor.SelfChannelMoved += () => listChanged = true;
+        context.PacketProcessor.PlayerChannelMoved += _ => listChanged = true;
 
         texPlayerDebugMap = GFX.Gui["miaonet/debug_map"];
         texPlayerPaused = GFX.Gui["miaonet/paused"];

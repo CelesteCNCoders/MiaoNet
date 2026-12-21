@@ -278,10 +278,23 @@ public sealed class ClientState
         throw new KeyNotFoundException(string.Format(CultureInfo.InvariantCulture, SR.PlayerNotFound, playerID));
     }
 
-    public PlayerLocation.ChangeResult OnPlayerLocationChanged(PlayerLocation location)
+    public int LocalMapEpoch { get; private set; }
+    internal int RemoteMapEpoch { get; set; }
+
+    // The snapshot marks the boundary between map streams on this connection.
+    public bool IsMapSynchronized => LocalMapEpoch == RemoteMapEpoch;
+
+    public PlayerLocation.ChangeResult OnPlayerLocationChanged(PlayerLocation location, bool forceFullChange = false)
     {
         PlayerLocation.ChangeResult result = Self.Location.GetChangeResult(location);
         Self.Location = location;
+        if (forceFullChange || result == PlayerLocation.ChangeResult.FullSync)
+        {
+            LocalMapEpoch++;
+            SelfState = null;
+            foreach (var player in players.Values)
+                player.State = null;
+        }
         if (result != PlayerLocation.ChangeResult.None)
             SelfLocationChanged?.Invoke();
         return result;

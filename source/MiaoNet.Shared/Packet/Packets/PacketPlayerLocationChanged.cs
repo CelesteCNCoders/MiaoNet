@@ -7,20 +7,25 @@ public sealed class PacketPlayerLocationChanged : IContextualPacket<PacketPlayer
 
     public PlayerState? InitialState { get; }
 
-    public PacketPlayerLocationChanged(PlayerLocation location, PlayerState? initialState)
+    public int MapEpoch { get; }
+
+    public PacketPlayerLocationChanged(int mapEpoch, PlayerLocation location, PlayerState? initialState)
     {
+        MapEpoch = mapEpoch;
         Location = location;
         InitialState = initialState;
     }
 
     public void Serialize(ref RefBinaryWriter writer, IPacketSerializationContext context)
     {
+        writer.Write7BitEncodedInt(MapEpoch);
         writer.Write(Location);
         writer.WriteNullable(InitialState, context.PooledStringManager);
     }
 
     public static PacketPlayerLocationChanged Deserialize(ref RefBinaryReader reader, IPacketSerializationContext context)
         => new PacketPlayerLocationChanged(
+            reader.Read7BitEncodedInt(),
             reader.Read<PlayerLocation>(),
             reader.ReadNullable<PlayerState, PooledStringManager>(context.PooledStringManager)
         );
@@ -62,14 +67,23 @@ public sealed class PacketPlayerLocationChangedResponse : IContextualPacket<Pack
     /// <summary>In-map players' state snapshots (ghost data).</summary>
     public IReadOnlyCollection<PlayerMovedInitialDataWithID> Players { get; }
 
-    public PacketPlayerLocationChangedResponse(IReadOnlyCollection<PlayerMovedInitialDataWithID> players)
+    public int MapEpoch { get; }
+
+    public PacketPlayerLocationChangedResponse(int mapEpoch, IReadOnlyCollection<PlayerMovedInitialDataWithID> players)
     {
+        MapEpoch = mapEpoch;
         Players = players;
     }
 
     public void Serialize(ref RefBinaryWriter writer, IPacketSerializationContext context)
-        => writer.Write(Players, context.PooledStringManager);
+    {
+        writer.Write7BitEncodedInt(MapEpoch);
+        writer.Write(Players, context.PooledStringManager);
+    }
 
     public static PacketPlayerLocationChangedResponse Deserialize(ref RefBinaryReader reader, IPacketSerializationContext context)
-        => new(reader.ReadArray<PlayerMovedInitialDataWithID, PooledStringManager>(context.PooledStringManager));
+        => new(
+            reader.Read7BitEncodedInt(),
+            reader.ReadArray<PlayerMovedInitialDataWithID, PooledStringManager>(context.PooledStringManager)
+        );
 }

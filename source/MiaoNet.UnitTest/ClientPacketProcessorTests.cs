@@ -7,6 +7,78 @@ namespace MiaoNet.UnitTest;
 public sealed class ClientPacketProcessorTests
 {
     [TestMethod]
+    public void ReturningToSameMapWaitsForLatestSnapshotButKeepsPresenceUpdates()
+    {
+        var (state, remote, _, processor) = CreateClient();
+        var envelope = PacketEnvelope.FromSender(remote.ID);
+        var origin = state.Self.Location;
+        PlayerLocation other = new("other", AreaMode.Normal, "room");
+        state.OnPlayerLocationChanged(other);
+        int stale = state.LocalMapEpoch;
+        state.OnPlayerLocationChanged(origin);
+        int snapshots = 0, interactions = 0;
+        processor.PlayerLocationChangeResponded += _ => snapshots++;
+        processor.PlayerGrabJumpOut += _ => interactions++;
+        processor.Dispatch(state, new(default, new PacketPlayerLocationChangedResponse(stale, [new(remote.ID, new(CreatePlayerState()))])));
+        processor.Dispatch(state, new(envelope, new PacketPlayerLocationChangedNotification(other, CreatePlayerState())));
+        processor.Dispatch(state, new(default, new PacketPlayerGrabJumpOut(remote.ID)));
+        Assert.AreEqual(other, remote.Location);
+        Assert.IsNull(remote.State);
+        Assert.AreEqual(0, snapshots);
+        Assert.AreEqual(0, interactions);
+
+        processor.Dispatch(state, new(envelope, new PacketPlayerLocationChangedNotification(origin, null)));
+        var current = CreatePlayerState();
+        processor.Dispatch(state, new(default, new PacketPlayerLocationChangedResponse(state.LocalMapEpoch, [new(remote.ID, new(current))])));
+        processor.Dispatch(state, new(default, new PacketPlayerGrabJumpOut(remote.ID)));
+        Assert.AreSame(current, remote.State);
+        Assert.AreEqual(1, snapshots);
+        Assert.AreEqual(1, interactions);
+    }
+
+    [TestMethod]
+    public void ForcedReloadAndExitInvalidateSnapshotsButRoomChangeDoesNot()
+    {
+        var (state, remote, _, processor) = CreateClient();
+        state.OnPlayerLocationChanged(new("map", AreaMode.Normal, "next"));
+        Assert.IsTrue(state.IsMapSynchronized);
+        state.OnPlayerLocationChanged(state.Self.Location, forceFullChange: true);
+        Assert.IsFalse(state.IsMapSynchronized);
+        Assert.IsNull(remote.State);
+        int pending = state.LocalMapEpoch;
+        state.OnPlayerLocationChanged(PlayerLocation.Empty);
+        processor.Dispatch(state, new(default, new PacketPlayerLocationChangedResponse(pending, [new(remote.ID, new(CreatePlayerState()))])));
+        Assert.IsFalse(state.IsMapSynchronized);
+        Assert.IsNull(remote.State);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void ChannelMovePublishesMembershipWithOnlySynchronizedMapState(bool synchronized)
+    {
+        var (state, remote, _, processor) = CreateClient();
+        var channel = state.OnNewChannelCreated(42, new ChannelInfo("next"));
+        processor.Dispatch(state, new(PacketEnvelope.FromSender(remote.ID),
+            new PacketPlayerChannelMovedNotification(channel.ID, null, null)));
+        if (!synchronized)
+            state.OnPlayerLocationChanged(PlayerLocation.Empty);
+
+        var snapshot = CreatePlayerState();
+        bool notified = false;
+        processor.SelfChannelMoved += () =>
+        {
+            Assert.AreSame(channel, state.SelfChannel);
+            Assert.AreSame(remote, state.SelfChannel.Players.Single());
+            Assert.AreSame(synchronized ? snapshot : null, remote.State);
+            notified = true;
+        };
+        processor.Dispatch(state, new(default, new PacketPlayerChannelMovedResponse(
+            channel.ID, [new(remote.ID, new(snapshot))], null)));
+        Assert.IsTrue(notified);
+    }
+
+    [TestMethod]
     public void RoomChangePreservesPendingFollowerFramesInOrder()
     {
         var (state, remote, buffer, processor) = CreateClient();
@@ -63,9 +135,11 @@ public sealed class ClientPacketProcessorTests
         state.OnPlayerLocationChanged(new("map", AreaMode.Normal, "room"));
         OnlinePlayer remote = state.OnNewPlayerJoined(channelID, 2, new(2, "remote", "", "", Color.White), PlayerGlobalFlags.None);
         remote.Location = state.Self.Location;
-        remote.State = CreatePlayerState();
         PlayerFrameBuffer buffer = new();
-        return (state, remote, buffer, new ClientPacketProcessor(buffer, new ClientRequestHandler()));
+        ClientPacketProcessor processor = new(buffer, new ClientRequestHandler());
+        processor.Dispatch(state, new(default, new PacketPlayerLocationChangedResponse(
+            state.LocalMapEpoch, [new(remote.ID, new(CreatePlayerState()))])));
+        return (state, remote, buffer, processor);
     }
 
     private static PlayerStateDelta CreateDelta(PlayerStateDelta.FrameFlags flags)

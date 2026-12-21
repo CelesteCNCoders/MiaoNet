@@ -12,6 +12,21 @@ public sealed class PacketFramingTests
     private readonly TestPacketSerializationContext context = new();
 
     [TestMethod]
+    [DataRow(127)]
+    [DataRow(128)]
+    [DataRow(int.MaxValue)]
+    public async Task MapEpochRoundTripsOnEntryAndSnapshot(int epoch)
+    {
+        PlayerLocation debug = new("map", AreaMode.Normal, string.Empty);
+        using var entry = new MemoryStream(WriteFrame(new PacketPlayerLocationChanged(epoch, debug, null)));
+        using var snapshot = new MemoryStream(WriteFrame(new PacketPlayerLocationChangedResponse(epoch, [])));
+        var move = await PacketFraming.ReadPacketAsync(entry, context, CancellationToken.None);
+        var response = await PacketFraming.ReadPacketAsync(snapshot, context, CancellationToken.None);
+        Assert.AreEqual(epoch, ((PacketPlayerLocationChanged)move!.Value.Packet).MapEpoch);
+        Assert.AreEqual(epoch, ((PacketPlayerLocationChangedResponse)response!.Value.Packet).MapEpoch);
+    }
+
+    [TestMethod]
     public void WritePacketRejectsPayloadLargerThanProtocolLimit()
     {
         string largeName = new('a', 33_000);

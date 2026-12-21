@@ -26,7 +26,7 @@ internal sealed class ClientPacketProcessor
     public event Action<OnlinePlayer>? PlayerJoined;
     public event Action<OnlinePlayer>? PlayerLeft;
     public event PlayerNotificationHandler<PacketPlayerFrame>? PlayerFrameNotification;
-    public event PlayerNotificationHandler<PacketPlayerLocationChangedNotification>? PlayerLocationChanged;
+    public event Action<OnlinePlayer, bool>? PlayerLocationChanged;
     public event Action<PacketPlayerLocationChangedResponse>? PlayerLocationChangeResponded;
     public event Action<OnlinePlayer?, PacketChatMessage>? ChatMessageReceived;
     public event Action<OnlinePlayer, EmoteData>? EmoteReceived;
@@ -38,8 +38,8 @@ internal sealed class ClientPacketProcessor
     public event Action<OnlinePlayer, PlayerPlayedAudio>? PlayerAudioPlayed;
     public event Action<OnlinePlayer, Vector2?>? PlayerGrabPlayer;
     public event Action<OnlinePlayer>? PlayerGrabJumpOut;
-    public event Action<PacketPlayerChannelMovedResponse>? SelfChannelMoved;
-    public event PlayerNotificationHandler<PacketPlayerChannelMovedNotification>? PlayerChannelMoved;
+    public event Action? SelfChannelMoved;
+    public event Action<OnlinePlayer>? PlayerChannelMoved;
     public event Action<PacketPlayerChannelMoveFailed>? SelfChannelMoveFailed;
 
     public void Dispatch(ClientState state, EnvelopedPacket frame)
@@ -103,6 +103,9 @@ internal sealed class ClientPacketProcessor
 
     private void HandlePacket(ClientState state, PacketEnvelope envelope, PacketPlayerFrame packet)
     {
+        if (!state.IsMapSynchronized)
+            return;
+
         var player = state.GetPlayer(envelope.SenderPlayerID);
         var playerState = player.State;
         if (playerState is not null)
@@ -123,22 +126,26 @@ internal sealed class ClientPacketProcessor
         int playerID = envelope.SenderPlayerID;
         var player = state.GetPlayer(playerID);
         player.Location = packet.Location;
-
-        bool roomOnly = packet.InitialState is null
+        var initialState = state.IsMapSynchronized ? packet.InitialState : null;
+        bool roomOnly = initialState is null
             && packet.Location.IsInMap
             && state.Self.Location.Map == packet.Location.Map;
 
         if (!roomOnly)
         {
-            player.State = packet.InitialState;
+            player.State = initialState;
             frameBuffer.Remove(playerID);
         }
 
-        PlayerLocationChanged?.Invoke(player, packet);
+        PlayerLocationChanged?.Invoke(player, roomOnly);
     }
 
     private void HandlePacket(ClientState state, PacketEnvelope envelope, PacketPlayerLocationChangedResponse packet)
     {
+        state.RemoteMapEpoch = packet.MapEpoch;
+        if (!state.IsMapSynchronized)
+            return;
+
         frameBuffer.Clear();
         foreach (var playerInMap in packet.Players)
             state.ApplyPlayerMovedInitialData(playerInMap);
@@ -155,18 +162,25 @@ internal sealed class ClientPacketProcessor
 
     private void HandlePacket(ClientState state, PacketEnvelope envelope, PacketEmote packet)
     {
+        if (!state.IsMapSynchronized)
+            return;
         var player = state.GetPlayer(envelope.SenderPlayerID);
         EmoteReceived?.Invoke(player, packet.Emote);
     }
 
     private void HandlePacket(ClientState state, PacketEnvelope envelope, PacketEmoteText packet)
     {
+        if (!state.IsMapSynchronized)
+            return;
         var player = state.GetPlayer(envelope.SenderPlayerID);
         EmoteTextReceived?.Invoke(player, packet.Text);
     }
 
     private void HandlePacket(ClientState state, PacketEnvelope envelope, PacketPlayerLiveState packet)
     {
+        if (!state.IsMapSynchronized)
+            return;
+
         var player = state.GetPlayer(envelope.SenderPlayerID);
         if (packet.Type is not LiveStateType.Die)
         {
@@ -201,21 +215,26 @@ internal sealed class ClientPacketProcessor
 
     private void HandlePacket(ClientState state, PacketEnvelope envelope, PacketPlayerGrabPlayer packet)
     {
-        PlayerGrabPlayer?.Invoke(state.GetPlayer(packet.PlayerID), packet.IsRelease ? packet.Force : null);
+        if (state.IsMapSynchronized)
+            PlayerGrabPlayer?.Invoke(state.GetPlayer(packet.PlayerID), packet.IsRelease ? packet.Force : null);
     }
 
     private void HandlePacket(ClientState state, PacketEnvelope envelope, PacketPlayerGrabJumpOut packet)
     {
-        PlayerGrabJumpOut?.Invoke(state.GetPlayer(packet.PlayerID));
+        if (state.IsMapSynchronized)
+            PlayerGrabJumpOut?.Invoke(state.GetPlayer(packet.PlayerID));
     }
 
     private void HandlePacket(ClientState state, PacketEnvelope envelope, PacketPlayerPlayedAudio packet)
     {
-        PlayerAudioPlayed?.Invoke(state.GetPlayer(envelope.SenderPlayerID), packet.PlayerPlayedAudio);
+        if (state.IsMapSynchronized)
+            PlayerAudioPlayed?.Invoke(state.GetPlayer(envelope.SenderPlayerID), packet.PlayerPlayedAudio);
     }
 
     private void HandlePacket(ClientState state, PacketEnvelope envelope, PacketCreateFireworks packet)
     {
+        if (!state.IsMapSynchronized)
+            return;
         var player = state.Players[envelope.SenderPlayerID];
         PlayerCreatedFireworks?.Invoke(player, packet.Color, packet.InitialSpeed);
     }
@@ -223,23 +242,23 @@ internal sealed class ClientPacketProcessor
     private void HandlePacket(ClientState state, PacketEnvelope envelope, PacketPlayerChannelMovedResponse packet)
     {
         state.OnSelfChannelMove(packet.ChannelID, packet.ChannelPlayers);
-        if (packet.Players is not null)
+        if (state.IsMapSynchronized && packet.Players is not null)
         {
             foreach (var playerInMap in packet.Players)
                 state.ApplyPlayerMovedInitialData(playerInMap);
         }
         frameBuffer.Clear();
-        SelfChannelMoved?.Invoke(packet);
+        SelfChannelMoved?.Invoke();
     }
 
     private void HandlePacket(ClientState state, PacketEnvelope envelope, PacketPlayerChannelMovedNotification packet)
     {
         int playerID = envelope.SenderPlayerID;
-        state.OnPlayerChannelMove(playerID, packet.ChannelID, packet.Presence, out var pl);
-        if (packet.InitialData is not null)
-            state.ApplyPlayerMovedInitialData(playerID, packet.InitialData.Value);
+        state.OnPlayerChannelMove(playerID, packet.ChannelID, packet.Presence, out var player);
+        if (state.IsMapSynchronized && packet.InitialData is not null)
+            state.ApplyPlayerMovedInitialData(player, packet.InitialData.Value);
         frameBuffer.Remove(playerID);
-        PlayerChannelMoved?.Invoke(pl, packet);
+        PlayerChannelMoved?.Invoke(player);
     }
 
     private void HandlePacket(ClientState state, PacketEnvelope envelope, PacketChannelCreated packet)

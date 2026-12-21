@@ -61,6 +61,7 @@ public sealed partial class MainComponent : MiaoNetComponent
 
     public override void OnDisconnected()
     {
+        pendingMapChanged = false;
         foreach (var pair in ghosts)
             pair.Value.RemoveSelf();
         ghosts.Clear();
@@ -112,10 +113,7 @@ public sealed partial class MainComponent : MiaoNetComponent
 
         // location update
         if (pendingMapChanged)
-        {
             SafeGuard.Assert(TryGetAndSendState(level, PlayerLocation.FetchFrom(level.Session)));
-            pendingMapChanged = false;
-        }
 
         if (player is null || player.Dead)
             return;
@@ -453,7 +451,8 @@ public sealed partial class MainComponent : MiaoNetComponent
         };
 
         ClientState.SelfState = initialState.Clone();
-        context.QueuePacket(new PacketPlayerLocationChanged(location, initialState));
+        pendingMapChanged = false;
+        context.QueuePacket(new PacketPlayerLocationChanged(ClientState.LocalMapEpoch, location, initialState));
         return true;
     }
 
@@ -462,15 +461,18 @@ public sealed partial class MainComponent : MiaoNetComponent
     {
         if (!HasState)
             return;
-        var changeResult = ClientState.OnPlayerLocationChanged(location);
+        var state = ClientState;
+        var changeResult = state.OnPlayerLocationChanged(location, forceFullChange);
         bool fullSync = forceFullChange || changeResult is PlayerLocation.ChangeResult.FullSync;
         if (changeResult is PlayerLocation.ChangeResult.None && !fullSync)
             return;
 
         TryDisableGroupPhotoModeAndTip();
-
+        int epoch = state.LocalMapEpoch;
         if (fullSync)
         {
+            context.FrameBuffer.Clear();
+            pendingMapChanged = false;
             Level? level = Engine.Scene as Level;
             CleanUpWatching();
             CleanUpGhosts(level);
@@ -478,40 +480,28 @@ public sealed partial class MainComponent : MiaoNetComponent
 
             if (location.IsInMap)
             {
-                if (level is not null)
+                if (level is not null && !TryGetAndSendState(level, location))
                 {
                     // we assume player will at least exists in 2 frames...
-                    if (!TryGetAndSendState(level, location))
+                    level.OnEndOfFrame += () =>
                     {
-                        level.OnEndOfFrame += () =>
-                        {
-                            bool sentState = TryGetAndSendState(level, location);
-                            SafeGuard.Assert(sentState);
-                        };
-                    }
+                        if (context.ClientState == state && state.LocalMapEpoch == epoch && state.SelfState is null)
+                            SafeGuard.Assert(TryGetAndSendState(level, state.Self.Location));
+                    };
                 }
                 else if (Engine.Scene is LevelLoader)
                 {
-                    if (pendingMapChanged)
-                        Logger.Warn(LT.MiaoNet, "pendingMapChanged is still true, this is unexpected.");
                     pendingMapChanged = true;
-                }
-                else
-                {
-                    ClientState.SelfState = null;
                 }
             }
             else
             {
-                context.QueuePacket(new PacketPlayerLocationChanged(location, null));
+                context.QueuePacket(new PacketPlayerLocationChanged(epoch, location, null));
             }
-
-            foreach (var pair in ClientState.Players)
-                pair.Value.State = null;
         }
-        else
+        else if (state.SelfState is not null)
         {
-            context.QueuePacket(new PacketPlayerLocationChanged(location, null));
+            context.QueuePacket(new PacketPlayerLocationChanged(epoch, location, null));
         }
 
         void TryDisableGroupPhotoModeAndTip()
@@ -534,19 +524,11 @@ public sealed partial class MainComponent : MiaoNetComponent
         ghosts.Clear();
     }
 
-    private void Context_PlayerLocationChanged(OnlinePlayer player, PacketPlayerLocationChangedNotification packet)
+    private void Context_PlayerLocationChanged(OnlinePlayer player, bool roomOnly)
     {
-        Logger.Debug(LT.MiaoNet, $"Location changing: {player.Info.Name} -> {packet.Location}");
-        if (Engine.Scene is not Level level)
-            return;
-
-        bool roomOnly = packet.InitialState is null
-            && packet.Location.IsInMap
-            && ClientState.Self.Location.Map == packet.Location.Map;
-
-        if (roomOnly)
-            return;
-        HandleLocationChanging(level, player);
+        Logger.Debug(LT.MiaoNet, $"Location changing: {player.Info.Name} -> {player.Location}");
+        if (!roomOnly && Engine.Scene is Level level)
+            HandleLocationChanging(level, player);
     }
 
     private void Context_PlayerLocationChangeResponded(PacketPlayerLocationChangedResponse packet)
@@ -653,8 +635,8 @@ public sealed partial class MainComponent : MiaoNetComponent
         if (!HasState)
             return;
         CleanUpInteractions(player.SceneAs<Level>());
-        var state = ClientState.SelfState!;
-        if (!state.StateFlags.HasFlag(PlayerStateFlags.Dead))
+        var state = ClientState.SelfState;
+        if (state is not null && !state.StateFlags.HasFlag(PlayerStateFlags.Dead))
         {
             state.StateFlags |= PlayerStateFlags.Dead;
             PacketPlayerLiveState packet = new(LiveStateType.Die, direction);
@@ -722,22 +704,22 @@ public sealed partial class MainComponent : MiaoNetComponent
             ghost.OnPlayAudio(audio.Event);
     }
 
-    private void Context_PlayerChannelMoved(OnlinePlayer player, PacketPlayerChannelMovedNotification notification)
+    private void Context_PlayerChannelMoved(OnlinePlayer player)
     {
         if (Engine.Scene is not Level level)
             return;
         HandleLocationChanging(level, player);
     }
 
-    private void Context_SelfChannelMoved(PacketPlayerChannelMovedResponse response)
+    private void Context_SelfChannelMoved()
     {
         if (Engine.Scene is not Level level)
             return;
         CleanUpGhosts(level);
-        if (response.Players is not null)
+        foreach (var player in ClientState.SelfChannel.Players)
         {
-            foreach (var p in response.Players)
-                HandleLocationChanging(level, ClientState.GetPlayer(p.PlayerID));
+            if (player.State is not null)
+                HandleLocationChanging(level, player);
         }
     }
 

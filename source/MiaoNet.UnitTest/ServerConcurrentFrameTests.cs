@@ -80,12 +80,15 @@ public sealed class ServerConcurrentFrameTests
     private static IEnumerable<IContextualPacket> BuildScript(int id, Func<int, int, PlayerLocation> location)
     {
         PlayerLocation previous = PlayerLocation.Empty;
+        int epoch = 0;
         for (int round = 0; round < Rounds; round++)
         {
             var next = location(id, round);
             bool reset = next.IsInMap && (!previous.IsInMap || previous.Map != next.Map);
             int first = round * Frames;
-            yield return new PacketPlayerLocationChanged(next, reset ? new PlayerState
+            if (reset || next.IsInDebugMap)
+                epoch++;
+            yield return new PacketPlayerLocationChanged(epoch, next, reset ? new PlayerState
             {
                 Position = new(id, first), Animation = "idle", AnimationFrame = (ushort)first,
                 Scale = Vector2.One, StateFlags = PlayerStateFlags.None, Dashes = 0, DeltaTime = 0,
@@ -130,11 +133,9 @@ public sealed class ServerConcurrentFrameTests
             if (item.Packet is PacketPlayerLocationChangedResponse snapshot)
             {
                 // The response marks the receiver's map boundary in the outbound stream.
-                client.OnPlayerLocationChanged(entries.Dequeue());
+                client.OnPlayerLocationChanged(entries.Dequeue(), forceFullChange: true);
                 var visible = client.Players.Values.Where(p => p.Location.IsInMap && p.Location.Map == client.Self.Location.Map);
                 CollectionAssert.AreEquivalent(visible.Select(p => p.ID).ToArray(), snapshot.Players.Select(p => p.PlayerID).ToArray(), $"viewer {viewer}");
-                foreach (var peer in client.Players.Values)
-                    peer.State = null;
                 processor.Dispatch(client, item);
                 continue;
             }

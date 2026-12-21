@@ -58,7 +58,7 @@ internal sealed class ServerPlayerLocationPacketHandler : IServerPacketHandler
                     {
                         // The snapshot marks map entry even when this observer creates the map.
                         var mapPlayers = debugMap?.GetPlayerMovedInitialDatas(player) ?? [];
-                        player.Endpoint.TryQueuePacket(new PacketPlayerLocationChangedResponse(mapPlayers));
+                        player.Endpoint.TryQueuePacket(new PacketPlayerLocationChangedResponse(packet.MapEpoch, mapPlayers));
                     }
 
                     channel.OnPlayerMapMove(player, oldLocation.Map, newLocation.Map);
@@ -113,7 +113,7 @@ internal sealed class ServerPlayerLocationPacketHandler : IServerPacketHandler
             {
                 PacketPlayerLocationChangedNotification generalPacket = new(newLocation, null);
                 var mapPlayers = mapTo?.GetPlayerMovedInitialDatas(player) ?? [];
-                PacketPlayerLocationChangedResponse responsePacket = new(mapPlayers);
+                PacketPlayerLocationChangedResponse responsePacket = new(packet.MapEpoch, mapPlayers);
                 PacketEnvelope playerEnvelope = PacketEnvelope.FromSender(player.ID);
 
                 broadcaster.Queue(
