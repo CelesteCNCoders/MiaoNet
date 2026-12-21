@@ -47,22 +47,32 @@ public sealed class ChatText
     }
 
     public static ImmutableArray<ChatTextSegment> Parse(string input, Color defaultColor)
-        => ParseCore(input.AsSpan(), defaultColor, input);
+        => ParseCore(input.AsSpan(), defaultColor, ChatTextStyle.None, input);
+
+    public static ImmutableArray<ChatTextSegment> Parse(string input, Color defaultColor, ChatTextStyle defaultStyle)
+        => ParseCore(input.AsSpan(), defaultColor, defaultStyle, input);
 
     public static ImmutableArray<ChatTextSegment> Parse(ReadOnlySpan<char> input, Color defaultColor)
-        => ParseCore(input, defaultColor, null);
+        => ParseCore(input, defaultColor, ChatTextStyle.None, null);
 
-    private static ImmutableArray<ChatTextSegment> ParseCore(ReadOnlySpan<char> input, Color defaultColor, string? source)
+    public static ImmutableArray<ChatTextSegment> Parse(
+        ReadOnlySpan<char> input, Color defaultColor, ChatTextStyle defaultStyle
+    )
+        => ParseCore(input, defaultColor, defaultStyle, null);
+
+    private static ImmutableArray<ChatTextSegment> ParseCore(
+        ReadOnlySpan<char> input, Color defaultColor, ChatTextStyle defaultStyle, string? source
+    )
     {
         if (input.IsEmpty)
             return ImmutableArray<ChatTextSegment>.Empty;
         if (!input.Contains('\\'))
-            return [new ChatTextSegment(defaultColor, source ?? input.ToString())];
+            return [new ChatTextSegment(defaultStyle, defaultColor, source ?? input.ToString())];
 
         var segmentsBuilder = ImmutableArray.CreateBuilder<ChatTextSegment>();
 
         var currentColor = defaultColor;
-        var currentStyle = ChatTextStyle.None;
+        var currentStyle = defaultStyle;
 
         var sb = new StringBuilder(input.Length);
 
@@ -85,7 +95,7 @@ public sealed class ChatText
                 case 'r':
                     FlushSegment(segmentsBuilder, sb, currentStyle, currentColor);
                     currentColor = defaultColor;
-                    currentStyle = ChatTextStyle.None;
+                    currentStyle = defaultStyle;
                     stateChanged = true;
                     break;
                 case 'u':
@@ -211,6 +221,12 @@ public sealed class ChatText
     public static ChatText Create(string input, Color defaultColor)
         => new(Parse(input, defaultColor));
 
+    public static ChatText Create(string input, Color defaultColor, ChatTextStyle defaultStyle)
+        => new(Parse(input, defaultColor, defaultStyle));
+
     public static ChatText Create(ReadOnlySpan<char> input, Color defaultColor)
         => new(Parse(input, defaultColor));
+
+    public static ChatText Create(ReadOnlySpan<char> input, Color defaultColor, ChatTextStyle defaultStyle)
+        => new(Parse(input, defaultColor, defaultStyle));
 }
