@@ -17,6 +17,8 @@ public static class MiaoNetFont
 
     public static int ENZhsLineHeight => ENZhsFontSize.LineHeight;
 
+    private static readonly ChatTextDecorationMetrics Decorations;
+
     static MiaoNetFont()
     {
         // don't trigger cctor call too early...
@@ -31,6 +33,12 @@ public static class MiaoNetFont
         ENZhsBaseSize = langEN.FontFaceSize;
         PixelFont font = SimpleMergeFont(langEN.Font, langZhs.Font);
         ENZhsFont = font;
+
+        // PixelFont omits OpenType decoration metrics. Use one set of glyph landmarks for all scripts.
+        var glyphs = ENZhsFontSize.Characters;
+        var x = glyphs['x'];
+        var g = glyphs['g'];
+        Decorations = new ChatTextDecorationMetrics(x.YOffset, x.Texture.Height, g.YOffset + g.Texture.Height);
     }
 
     private static PixelFont SimpleMergeFont(PixelFont first, PixelFont second)
@@ -111,75 +119,70 @@ public static class MiaoNetFont
     public static bool CanRender(int character)
         => ENZhsFontSize.Characters.ContainsKey(character);
 
-    public static void Draw(ChatText text, Vector2 position, float yJustify, Vector2 scale, float alpha)
+    private static Color DrawSegment(ChatTextSegment segment, Vector2 position, Vector2 justify, Vector2 scale, float alpha)
     {
-        float curX = position.X;
-        float curY = position.Y;
-
-
-        foreach (var seg in text.Segments)
-        {
-            Vector2 size = Measure(seg.Text);
-            size *= scale;
-
-            if (!seg.Style.HasFlag(ChatTextStyle.Outline))
-            {
-                Draw(
-                    seg.Text,
-                    new Vector2(curX, curY),
-                    new Vector2(0f, yJustify),
-                    scale,
-                    seg.Color * alpha
-                );
-            }
-            else
-            {
-                DrawOutline(
-                    seg.Text,
-                    new Vector2(curX, curY),
-                    new Vector2(0f, yJustify),
-                    scale,
-                    seg.Color * alpha
-                );
-            }
-
-            if (seg.Style.HasFlag(ChatTextStyle.Underscore))
-            {
-                float lineHeight = ENZhsLineHeight * scale.Y;
-                float thinkness = Math.Max(2f, scale.Y * 4f * lineHeight / 96f);
-
-                float yOffset = size.Y * (1f - yJustify);
-                Monocle.Draw.Line(
-                    new Vector2(curX, curY + yOffset),
-                    new Vector2(curX + size.X, curY + yOffset),
-                    seg.Color * alpha,
-                    thinkness
-                );
-            }
-
-            if (seg.Style.HasFlag(ChatTextStyle.Strikethrough))
-            {
-                float lineHeight = ENZhsLineHeight * scale.Y;
-                float thinkness = Math.Max(2f, scale.Y * 4f * lineHeight / 96f);
-
-                float yOffset = size.Y * (1f - yJustify) - size.Y / 2f;
-                Monocle.Draw.Line(
-                    new Vector2(curX, curY + yOffset),
-                    new Vector2(curX + size.X, curY + yOffset),
-                    seg.Color * alpha,
-                    thinkness
-                );
-            }
-
-            curX += size.X;
-        }
+        var color = segment.Color * alpha;
+        if (segment.Style.HasFlag(ChatTextStyle.Outline))
+            DrawOutline(segment.Text, position, justify, scale, color);
+        else
+            Draw(segment.Text, position, justify, scale, color);
+        return color;
     }
 
-    public static float Measure(ChatText text)
+    private static ChatTextLayout Layout(ChatText text)
+        => text.FontLayout ??= new ChatTextLayout(text, ENZhsLineHeight, static value => Measure(value).X);
+
+    public static float Measure(ChatText text) => MeasureSize(text).X;
+
+    public static Vector2 MeasureSize(ChatText text)
     {
-        float width = 0f;
-        foreach (var seg in text.Segments)
-            width += Measure(seg.Text).X;
-        return width;
+        if (text.Segments.IsEmpty)
+            return Vector2.Zero;
+        if (text.CanDrawDirectly)
+        {
+            if (text.DirectSize is (float width, float height))
+                return new Vector2(width, height);
+            var size = Measure(text.Segments[0].Text);
+            text.DirectSize = (size.X, size.Y);
+            return size;
+        }
+
+        var layout = Layout(text);
+        return new Vector2(layout.Width, layout.Height);
+    }
+
+    public static void Draw(ChatText text, Vector2 position, float yJustify, Vector2 scale, float alpha)
+        => Draw(text, position, new Vector2(0f, yJustify), scale, alpha);
+
+    /// <summary>Horizontal justification applies to each line; vertical justification applies to the entire block.</summary>
+    public static void Draw(ChatText text, Vector2 position, Vector2 justify, Vector2 scale, float alpha)
+    {
+        if (text.Segments.IsEmpty)
+            return;
+        if (text.CanDrawDirectly)
+        {
+            DrawSegment(text.Segments[0], position, justify, scale, alpha);
+            return;
+        }
+
+        var layout = Layout(text);
+        var (underlineTop, strikeTop, thickness) = Decorations.Scale(scale.Y);
+        foreach (var run in layout.Runs)
+        {
+            var segment = run.Segment;
+            var origin = position + new Vector2(layout.GetX(run, justify.X), layout.GetY(run, justify.Y)) * scale;
+            var color = DrawSegment(segment, origin, Vector2.Zero, scale, alpha);
+
+            if ((segment.Style & (ChatTextStyle.Underscore | ChatTextStyle.Strikethrough)) == 0)
+                continue;
+
+            // Snap endpoints rather than widths so adjacent colors share a pixel boundary.
+            float left = MathF.Round(origin.X);
+            float width = MathF.Round(origin.X + run.Width * scale.X) - left;
+            if (segment.Style.HasFlag(ChatTextStyle.Underscore))
+                Monocle.Draw.Rect(left, MathF.Round(origin.Y + underlineTop), width, thickness, color);
+            if (segment.Style.HasFlag(ChatTextStyle.Strikethrough))
+                Monocle.Draw.Rect(left, MathF.Round(origin.Y + strikeTop), width, thickness, color);
+        }
     }
 }
