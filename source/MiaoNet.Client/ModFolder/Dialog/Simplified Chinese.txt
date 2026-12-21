@@ -63,7 +63,7 @@ miaonet_oobe_emote_shortcut_header= 表情快捷键
 miaonet_oobe_emote_shortcut_desc=
 	在地图内按下数字键 1 ~ 8，即可发送对应键位绑定的表情，
 	地图内的玩家都会看到。
-	你可以在设置中修改「发送表情 1 ~ 8」的键位。
+	你可以在设置中编辑表情以及对应的快捷键。
 
 miaonet_oobe_emote_command_header= 文本表情
 miaonet_oobe_emote_command_desc=
@@ -134,10 +134,7 @@ miaonet_oobe_chat_scopes_desc=
 	在「全部」标签页发送的消息，会发送到「公屏」聊天域。
 	玩家进出消息、服务器公告和私聊消息
 	会在所有标签页显示。
-	你也可以临时指定一条消息发往的聊天域：
-	「/global-chat」或「/gc」、
-	「/channel-chat」或「/cc」、
-	「/map-chat」或「/mc」。
+	输入框为空时按下 |，即可循环切换下一条消息的发送聊天域。
 
 miaonet_oobe_photo_header= 合影模式
 miaonet_oobe_photo_desc=

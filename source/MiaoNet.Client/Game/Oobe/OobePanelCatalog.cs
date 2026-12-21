@@ -92,7 +92,8 @@ internal static class OobePanelCatalog
                 return
                 [
                     new OobePanelLayout.TextBlock("miaonet_oobe_chat_scopes_desc",
-                        OobeParagraphLayout.InputKey(Keys.LeftShift), OobeParagraphLayout.InputKey(Keys.Left), OobeParagraphLayout.InputKey(Keys.Right)
+                        OobeParagraphLayout.InputKey(Keys.LeftShift), OobeParagraphLayout.InputKey(Keys.Left), OobeParagraphLayout.InputKey(Keys.Right),
+                        OobeParagraphLayout.InputKey(Keys.Tab)
                     ),
                     new OobePanelLayout.ImageRow(OobeScreenshots.ChatBox)
                 ];

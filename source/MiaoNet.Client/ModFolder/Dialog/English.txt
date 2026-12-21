@@ -77,8 +77,7 @@ miaonet_oobe_emote_shortcut_desc=
 	Press 1 ~ 8 in a map to send the emote bound to that
 	key;
 	everyone in the map sees it.
-	The "Send Emote 1 ~ 8" keys can be changed in the
-	options.
+	You can edit emotes and their key bindings in the options.
 
 miaonet_oobe_emote_command_header= Text Emotes
 miaonet_oobe_emote_command_desc=
@@ -156,9 +155,8 @@ miaonet_oobe_chat_scopes_desc=
 	scope.
 	Join / leave messages, server announcements and
 	whispers show up in every tab.
-	You can also send a single message to a specific scope:
-	"/global-chat" or "/gc", "/channel-chat" or "/cc",
-	"/map-chat" or "/mc".
+	With the input box empty, press | to cycle the chat scope
+	for your next message.
 
 miaonet_oobe_photo_header= Group Photo Mode
 miaonet_oobe_photo_desc=
