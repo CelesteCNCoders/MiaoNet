@@ -110,7 +110,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
             string? foldKey = null;
             ChatText? foldedText = null;
             if (settings.MessageFolding)
-                (foldKey, foldedText) = ChatMessageFactory.CreateFoldInfo(ClientState, player, packet, received.Content);
+                (foldKey, foldedText) = ChatMessageFactory.CreateFoldInfo(ClientState, player, packet, received);
 
             messages.AddChatMessage(packet.DateTime, received.Text, channelID, foldKey, foldedText);
         }

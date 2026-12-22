@@ -13,6 +13,12 @@ internal sealed class DelayedConnectComponent : GameComponent
         this.delay = delay;
     }
 
+    public static void CancelAll(Game game)
+    {
+        foreach (DelayedConnectComponent component in game.Components.OfType<DelayedConnectComponent>().ToArray())
+            game.Components.Remove(component);
+    }
+
     public override void Update(GameTime gameTime)
     {
         if (timer.Elapsed < delay)

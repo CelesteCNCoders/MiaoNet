@@ -33,16 +33,10 @@ public static class MenuMiaoNetOptions
             context.IsConnecting || context.IsConnected
         ).Change(v =>
         {
-            // Leaving the switch on while connecting cancels the connection.
             if (v)
-            {
-                if (!context.IsConnecting && !context.IsConnected)
-                    context.Connect();
-            }
+                context.Connect();
             else
-            {
                 context.Disconnect();
-            }
         });
         // The previous connection is still being released; nothing can be started yet.
         item.Disabled = context.IsDisconnecting;

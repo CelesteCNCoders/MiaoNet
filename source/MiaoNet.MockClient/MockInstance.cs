@@ -85,14 +85,30 @@ public sealed class MockInstance : IAsyncDisposable
         Task frameTask = FrameLoop(connection, token);
         Task receivingTask = HandlePacketsAsync(connection, token);
 
-        ConnectionEnd end = await lifetime.Completion;
+        Task firstCompleted = await Task.WhenAny(lifetime.Completion, frameTask, receivingTask);
+        if (firstCompleted != lifetime.Completion)
+        {
+            instanceCts.Cancel();
+            lifetime.RequestClose();
+        }
+
+        ConnectionEndInfo end = await lifetime.Completion;
         Log($"Session ended: {end}.");
         Exception? error = end.Error;
         if (error is not null)
             Log(error.ToString());
 
         instanceCts.Cancel();
-        await Task.WhenAll(frameTask, receivingTask).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        try
+        {
+            await Task.WhenAll(frameTask, receivingTask);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        { }
+        catch (Exception e)
+        {
+            Log($"Background task failed: {e}");
+        }
     }
 
     private async Task HandlePacketsAsync(MiaoNetSession connection, CancellationToken token)

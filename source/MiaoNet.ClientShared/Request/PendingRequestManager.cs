@@ -17,7 +17,7 @@ internal sealed class PendingRequestManager
     {
         public required Type ExpectedType { get; init; }
         public required Action<IPacketResponse> OnMatched { get; init; }
-        public required Action<RequestResultKind, ConnectionEnd?> OnFailed { get; init; }
+        public required Action<RequestResultKind, ConnectionEndInfo?> OnFailed { get; init; }
         public required CancellationTokenSource TimeoutSource { get; init; }
         public CancellationTokenRegistration CancellationRegistration { get; set; }
     }
@@ -27,7 +27,7 @@ internal sealed class PendingRequestManager
     private readonly TimeProvider timeProvider;
 
     // Published exactly once by FailAll so post-close requests report the real end.
-    private readonly TaskCompletionSource<ConnectionEnd> terminalEndTcs =
+    private readonly TaskCompletionSource<ConnectionEndInfo> terminalEndTcs =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private int currentRequestID;
@@ -175,7 +175,7 @@ internal sealed class PendingRequestManager
             pending.Remove(requestId);
         }
 
-        Release(entry, fromCancellationCallback: false);
+        Release(entry);
         entry.OnMatched((IPacketResponse)packet);
         return ResponseMatch.Matched;
     }
@@ -188,7 +188,7 @@ internal sealed class PendingRequestManager
     }
 
     /// <summary>Resolves every outstanding and future request with the end of the session.</summary>
-    internal void FailAll(ConnectionEnd end)
+    internal void FailAll(ConnectionEndInfo end)
     {
         ArgumentNullException.ThrowIfNull(end);
 
@@ -206,7 +206,7 @@ internal sealed class PendingRequestManager
 
         foreach (PendingRequest entry in entries)
         {
-            Release(entry, fromCancellationCallback: false);
+            Release(entry);
             entry.OnFailed(RequestResultKind.ConnectionEnded, end);
         }
 
@@ -239,7 +239,7 @@ internal sealed class PendingRequestManager
             return;
         }
 
-        if (!TryTake(id, out PendingRequest entry, fromCancellationCallback: false))
+        if (!TryTake(id, out PendingRequest entry))
             return;
 
         entry.OnFailed(RequestResultKind.TimedOut, null);
@@ -247,11 +247,11 @@ internal sealed class PendingRequestManager
 
     private void OnCanceled(int id)
     {
-        if (TryTake(id, out PendingRequest entry, fromCancellationCallback: true))
+        if (TryTake(id, out PendingRequest entry))
             entry.OnFailed(RequestResultKind.Canceled, null);
     }
 
-    private bool TryTake(int id, out PendingRequest entry, bool fromCancellationCallback)
+    private bool TryTake(int id, out PendingRequest entry)
     {
         lock (gate)
         {
@@ -259,17 +259,13 @@ internal sealed class PendingRequestManager
                 return false;
         }
 
-        Release(entry, fromCancellationCallback);
+        Release(entry);
         return true;
     }
 
-    private static void Release(PendingRequest entry, bool fromCancellationCallback)
+    private static void Release(PendingRequest entry)
     {
-        // Disposing the registration that is currently running deadlocks, so the
-        // cancellation path leaves its own registration alone.
-        if (!fromCancellationCallback)
-            entry.CancellationRegistration.Dispose();
-
+        entry.CancellationRegistration.Dispose();
         entry.TimeoutSource.Cancel();
         entry.TimeoutSource.Dispose();
     }

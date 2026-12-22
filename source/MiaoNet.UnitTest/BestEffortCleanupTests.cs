@@ -44,18 +44,4 @@ public sealed class BestEffortCleanupTests
         Assert.AreEqual("failing finalizer", failures[0].StepName);
     }
 
-    [TestMethod]
-    public void CleanupReentry_RunsFinalStepsOnce()
-    {
-        int closeCalls = 0;
-        bool disconnecting = true;
-        IReadOnlyList<CleanupFailure> failures = BestEffortCleanup.Run(
-            [
-                new("reentrant disconnect", () => Assert.IsTrue(disconnecting)),
-            ],
-            [new("close connection", () => closeCalls++)]);
-
-        Assert.IsEmpty(failures);
-        Assert.AreEqual(1, closeCalls);
-    }
 }

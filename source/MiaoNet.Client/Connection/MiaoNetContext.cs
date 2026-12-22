@@ -89,14 +89,11 @@ public sealed partial class MiaoNetContext
 
         mainThreadQueue = new();
         requestAdapter = new();
-        ClientRequestHandler requestHandler = new(this);
+        ClientRequestPacketHandler requestHandler = new(this);
         packetProcessor = new(frameBuffer, requestHandler);
         packetProcessor.PlayerJoined += LoadAvatarFor;
         componentHost = new(this);
     }
-
-    public void QueueConnect()
-        => mainThreadQueue.Enqueue(new Action(Connect));
 
     public void QueueOnMainThread(Action action)
         => mainThreadQueue.Enqueue(action);
@@ -306,14 +303,15 @@ public sealed partial class MiaoNetContext
     /// </summary>
     public void Request<TResponse>(
         IPacketRequest<TResponse> request,
-        Action<RequestResult<TResponse>> onCompleted
+        Action<RequestResult<TResponse>> onCompleted,
+        TimeSpan? timeout = null
     ) where TResponse : IPacketResponse
     {
         SafeGuard.Assert(connectionState is ConnectedState);
         ConnectedState connected = (ConnectedState)connectionState;
         Task<RequestResult<TResponse>> task = connected.Session.RequestAsync(
             request,
-            DefaultRequestTimeout,
+            timeout ?? DefaultRequestTimeout,
             CancellationToken.None
         );
         requestAdapter.Track(

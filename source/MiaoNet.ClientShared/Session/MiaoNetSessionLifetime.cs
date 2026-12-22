@@ -8,7 +8,7 @@ public sealed class MiaoNetSessionLifetime : IDisposable, IAsyncDisposable
 {
     private readonly object publicationGate = new();
     private readonly TaskCompletionSource<MiaoNetSession> established = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly TaskCompletionSource<ConnectionEnd> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<ConnectionEndInfo> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource closeRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int stage = -1;
 
@@ -28,7 +28,7 @@ public sealed class MiaoNetSessionLifetime : IDisposable, IAsyncDisposable
     public Task<MiaoNetSession> Established => established.Task;
 
     /// <summary>Completes without faulting after release, including when establishment failed or was cancelled.</summary>
-    public Task<ConnectionEnd> Completion => completion.Task;
+    public Task<ConnectionEndInfo> Completion => completion.Task;
 
     public static MiaoNetSessionLifetime Start(ClientConnectionOptions options)
     {
@@ -71,10 +71,10 @@ public sealed class MiaoNetSessionLifetime : IDisposable, IAsyncDisposable
     {
         SingleThreadedSynchronizationContext context = new();
         SynchronizationContext.SetSynchronizationContext(context);
-        Task<ConnectionEnd> run = RunAsync(options);
+        Task<ConnectionEndInfo> run = RunAsync(options);
         context.ProcessLoop(run);
 
-        ConnectionEnd end;
+        ConnectionEndInfo end;
         try
         {
             end = run.GetAwaiter().GetResult();
@@ -101,7 +101,7 @@ public sealed class MiaoNetSessionLifetime : IDisposable, IAsyncDisposable
         completion.SetResult(end);
     }
 
-    private async Task<ConnectionEnd> RunAsync(ClientConnectionOptions options)
+    private async Task<ConnectionEndInfo> RunAsync(ClientConnectionOptions options)
     {
         if (closeRequested.Task.IsCompleted)
             return new(ConnectionEndKind.Cancelled, null, null);

@@ -8,15 +8,18 @@ public delegate Task ServerPacketHandler<TPacket>(MiaoClientConnection connectio
 
 public sealed class ServerPacketHandlerRegister
 {
-    public Dictionary<Type, ServerPacketHandler<IContextualPacket>> Dictionary { get; set; } = new();
+    private readonly Dictionary<Type, ServerPacketHandler<IContextualPacket>> dictionary = new();
 
     public void Register<TPacket>(ServerPacketHandler<TPacket> handler) where TPacket : IContextualPacket
     {
         Task HandlePacketAsync(MiaoClientConnection c, PacketEnvelope envelope, IContextualPacket p)
             => handler(c, envelope, (TPacket)p);
 
-        Dictionary.Add(typeof(TPacket), HandlePacketAsync);
+        dictionary.Add(typeof(TPacket), HandlePacketAsync);
     }
+
+    public FrozenDictionary<Type, ServerPacketHandler<IContextualPacket>> ToFrozenDictionary()
+        => dictionary.ToFrozenDictionary();
 }
 
 public sealed class ServerPacketDispatcher
@@ -25,7 +28,7 @@ public sealed class ServerPacketDispatcher
 
     public ServerPacketDispatcher(ServerPacketHandlerRegister register)
     {
-        dictionary = register.Dictionary.Select(pair => new KeyValuePair<Type, ServerPacketHandler<IContextualPacket>>(pair.Key, pair.Value)).ToFrozenDictionary();
+        dictionary = register.ToFrozenDictionary();
     }
 
     public async ValueTask<bool> DispatchPacketAsync(MiaoClientConnection connection, PacketEnvelope envelope, IContextualPacket packet)

@@ -270,7 +270,11 @@ partial class MiaoNetCommand
 
         context.TipMessage(PFormat.Format(Dialog.Get("miaonet_commands_teleport_tip"), player.Info.Name));
 
-        context.Request(new PacketTeleportRequest(player.ID), OnCompleted);
+        context.Request(
+            new PacketTeleportRequest(player.ID),
+            OnCompleted,
+            TimeSpan.FromSeconds(13)
+        );
 
         void OnCompleted(RequestResult<PacketTeleportResponse> result)
         {

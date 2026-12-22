@@ -38,14 +38,14 @@ public static class ChatMessageFactory
     // The key and the line to show once folded, for player messages only.
     // Channel chats drop the sender name since messages from different senders fold together,
     // while private messages fold per sender so their prefix and name stay accurate.
-    public static (string? Key, ChatText? FoldedText) CreateFoldInfo(ClientState state, OnlinePlayer? sender, PacketChatMessage packet, ImmutableArray<ChatTextSegment> content)
+    public static (string? Key, ChatText? FoldedText) CreateFoldInfo(ClientState state, OnlinePlayer? sender, PacketChatMessage packet, ReceivedChatMessage received)
     {
         if (packet.Type == ChatMessageType.Channel && packet.ChatChannelID is int channelID)
         {
             ChatText foldedText = state.TryGetChatChannel(channelID, out var channel)
                 && !string.IsNullOrEmpty(channel.Prefix)
-                ? CreatePrefixedContent(channel.Color, channel.Prefix, content)
-                : new ChatText(content);
+                ? CreatePrefixedContent(channel.Color, channel.Prefix, received.Content)
+                : new ChatText(received.Content);
             return (string.Create(CultureInfo.InvariantCulture, $"ch:{channelID}:{packet.Content}"), foldedText);
         }
 
@@ -53,7 +53,7 @@ public static class ChatMessageFactory
         {
             return (
                 string.Create(CultureInfo.InvariantCulture, $"pm:{packet.SourcePlayer}:{packet.Content}"),
-                CreatePrivateChat(state, sender!, content)
+                received.Text
             );
         }
 

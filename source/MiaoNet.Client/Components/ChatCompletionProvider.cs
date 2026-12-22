@@ -102,9 +102,7 @@ internal sealed class ChatCompletionProvider
                     return GetPlayerNameCompletions(state.SelfChannel.Players, part);
                 case CommandSegmentType.PlayerSameMap:
                     return GetPlayerNameCompletions(state.SelfChannel.Players.Where(p =>
-                        !state.Self.Location.IsEmpty
-                        && !p.Location.IsInDebugMap
-                        && p.Location.Map == state.Self.Location.Map), part);
+                        PlayerSyncPolicy.ShouldSyncFrom(sameChannel: true, state.Self.Location, p.Location)), part);
                 case CommandSegmentType.Channel:
                     return from pair in state.Channels
                            let c = pair.Value

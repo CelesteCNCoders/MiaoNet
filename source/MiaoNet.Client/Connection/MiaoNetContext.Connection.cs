@@ -192,6 +192,10 @@ partial class MiaoNetContext
         }
         catch (Exception e)
         {
+#if USE_CELEMIAO_AUTH
+            if (e is ConnectionException { AuthenticationResult: AuthenticationResultType.InvalidTokenData })
+                ClientRC.AuthenticationCode = null;
+#endif
             StatusComponent.ShowStatusMessage(DescribeEstablishFailure(e));
             EndGameConnection(connecting.Lifetime);
             return;
@@ -202,11 +206,15 @@ partial class MiaoNetContext
 
     private void CompleteSession(ConnectedState connected)
     {
-        StatusComponent.ShowStatusMessage(DescribeEnd(connected.Lifetime.Completion.Result));
+        ConnectionEndInfo end = connected.Lifetime.Completion.Result;
+        if (end.Kind == ConnectionEndKind.RemoteDisconnect)
+            Logger.Info(LT.MiaoNetConnection, $"Received a disconnect packet: reason {end.RemoteReason}, message \"{end.Message}\".");
+
+        StatusComponent.ShowStatusMessage(DescribeEnd(end));
         EndGameConnection(connected.Lifetime);
     }
 
-    private static string DescribeEnd(ConnectionEnd end)
+    private static string DescribeEnd(ConnectionEndInfo end)
         => end.Kind switch
         {
             ConnectionEndKind.RemoteDisconnect when end.RemoteReason is DisconnectReason.Kicked && end.Message is not null
@@ -238,7 +246,8 @@ partial class MiaoNetContext
                             => ConnectionStatus.InvalidTokenData,
                         AuthenticationResultType.InternalServerError => ConnectionStatus.InternalServerError,
                         AuthenticationResultType.InvalidPlayerName => ConnectionStatus.InvalidPlayerName,
-                        AuthenticationResultType.Suspended => ConnectionStatus.Suspended,
+                        AuthenticationResultType.Suspended
+                            => connectionException.DeniedReason ?? ConnectionStatus.Suspended,
                         _ => connectionException.DeniedReason ?? ConnectionStatus.DisconnectedExceptionally,
                     },
                 ConnectionFailureKind.InvalidInitialData => ConnectionStatus.DisconnectedExceptionally,

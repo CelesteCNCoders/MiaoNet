@@ -102,6 +102,7 @@ public sealed class MiaoNetModule : EverestModule
 
     public override void Unload()
     {
+        DelayedConnectComponent.CancelAll(Celeste.Instance);
         miaoNetContext?.Disconnect();
         ClientRC.Stop();
         Everest.Events.Level.OnCreatePauseMenuButtons -= Level_OnCreatePauseMenuButtons;
