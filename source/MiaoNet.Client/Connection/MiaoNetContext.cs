@@ -441,17 +441,44 @@ public sealed partial class MiaoNetContext : IPacketSerializationContext
         }
     }
 
-    public static void BeginRender()
+    public static void BeginRender() => BeginRender(RasterizerState.CullNone);
+
+    private static void BeginRender(RasterizerState rasterizer)
     {
         Draw.SpriteBatch.Begin(
             SpriteSortMode.Deferred,
             BlendState.AlphaBlend,
             SamplerState.LinearClamp,
             DepthStencilState.None,
-            RasterizerState.CullNone,
+            rasterizer,
             null,
             Engine.ScreenMatrix
         );
+    }
+
+    internal readonly struct VerticalClip : IDisposable
+    {
+        private static readonly RasterizerState Scissor = new() { CullMode = CullMode.None, ScissorTestEnable = true };
+        private readonly Rectangle previous;
+
+        public VerticalClip(float top, float bottom)
+        {
+            EndRender();
+            var device = Engine.Instance.GraphicsDevice;
+            previous = device.ScissorRectangle;
+            var viewport = device.Viewport;
+            int y = viewport.Y + (int)MathF.Round(top * Engine.ScreenMatrix.M22);
+            int end = viewport.Y + (int)MathF.Round(bottom * Engine.ScreenMatrix.M22);
+            device.ScissorRectangle = new Rectangle(viewport.X, y, viewport.Width, end - y);
+            BeginRender(Scissor);
+        }
+
+        public void Dispose()
+        {
+            EndRender();
+            Engine.Instance.GraphicsDevice.ScissorRectangle = previous;
+            BeginRender();
+        }
     }
 
     public static void EndRender()

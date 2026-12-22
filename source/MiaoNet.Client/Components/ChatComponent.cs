@@ -36,7 +36,8 @@ public sealed partial class ChatComponent : MiaoNetComponent
 
     private bool active;
     private readonly ChatInputBox inputBox;
-    private readonly ChatMessageManager messages = new();
+    private readonly ChatUIConfig chatUIConfig;
+    private readonly ChatMessageManager messages;
     private readonly ChatMessageListView messageList;
     private readonly ChatTabListView tabs;
 
@@ -54,13 +55,15 @@ public sealed partial class ChatComponent : MiaoNetComponent
     public ChatComponent(MiaoNetContext context)
         : base(context)
     {
+        chatUIConfig = new(MiaoNetModule.Settings);
         inputHistory = new();
+        messages = new(chatUIConfig);
         dummyOverlay = new();
         cmdParser = new(MiaoNetCommand.Commands);
         chatMessageFactory = new(context);
         inputBox = new(new ChatCompletionProvider(context, cmdParser));
         inputBox.EmptyTabPressed += sendTarget.Cycle;
-        messageList = new(messages);
+        messageList = new(messages, chatUIConfig);
         tabs = new(messages);
         ResetChat();
 
@@ -444,13 +447,13 @@ public sealed partial class ChatComponent : MiaoNetComponent
 
     public override void Render()
     {
-        float scale = MiaoNetModule.Settings.ChatUIScaleValue;
-        messageList.Render(active, scale);
+        var layout = chatUIConfig.GetLayout(active);
+        messageList.Render(active, layout);
         if (active)
         {
-            tabs.Render(scale);
+            tabs.Render(layout);
             var indicator = GetSendTargetIndicator();
-            inputBox.Render(scale, indicator?.DisplayName, indicator?.Color ?? Color.White);
+            inputBox.Render(layout, indicator?.DisplayName, indicator?.Color ?? Color.White);
         }
     }
 }

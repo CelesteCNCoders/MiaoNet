@@ -2,17 +2,38 @@ using Microsoft.Xna.Framework.Input;
 
 namespace Celeste.Mod.MiaoNet;
 
-internal sealed class ChatMessageListView(ChatMessageManager chatMessageManager)
+internal sealed class ChatMessageListView
 {
     private record struct ChatMessageViewState(float ShowTimer, float FadeOut = 1f, float CounterPopTimer = 0f);
     private readonly Dictionary<ChatItem, ChatMessageViewState> viewStates = new();
+    private readonly ChatMessageManager chatMessageManager;
+    private readonly ChatUIConfig config;
 
     private float lastMouseScrollWheelValue;
-    private float targetScroll;
-    private float scroll;
+    private readonly ChatScroll<ChatItem> scroll;
+    private float pendingScroll;
+    private (float Height, float Width, float Scale, float Padding)? scrollMetrics;
+
+    public bool IsAtBottom => scroll.IsAtBottom;
+
+    public ChatMessageListView(ChatMessageManager chatMessageManager, ChatUIConfig config)
+    {
+        this.chatMessageManager = chatMessageManager;
+        this.config = config;
+        scroll = new(item => item.GetHeight(config));
+        chatMessageManager.ViewReset += ResetScroll;
+        chatMessageManager.MessageRemoving += item =>
+        {
+            if (!IsAtBottom)
+            {
+                scroll.Remove(chatMessageManager.ActiveChatLog.LastIndexOf(item));
+                scrollMetrics = null;
+            }
+        };
+    }
 
     private IReadOnlyList<ChatItem> GetChatLog(bool active)
-        => active ? chatMessageManager.ActiveChatLog : MiaoNetModule.Settings.NewMessagesShowing switch
+        => active ? chatMessageManager.ActiveChatLog : config.NewMessagesShowing switch
         {
             NewMessageShowingMode.WithTab => chatMessageManager.ActiveChatLog,
             NewMessageShowingMode.HideAll => [],
@@ -27,37 +48,17 @@ internal sealed class ChatMessageListView(ChatMessageManager chatMessageManager)
         if (!viewStates.TryGetValue(key, out var viewState))
         {
             // a freshly folded line appears with its counter pop animation playing
-            int showDuration = MiaoNetModule.Settings.ChatDisplayDuration;
             viewState = key.RepeatCount > 1
-                ? new(showDuration, CounterPopTimer: FoldCounter.PopDuration)
-                : new(showDuration);
+                ? new(config.ShowDuration, CounterPopTimer: FoldCounter.PopDuration)
+                : new(config.ShowDuration);
         }
         return viewState;
     }
 
-    private float ClampScrollValue(float value, bool active)
-    {
-        var settings = MiaoNetModule.Settings;
-        // can we avoid recalculating these?
-        const float Margin = 16f;
-        const float Padding = 8f;
-        const float MessageYPadding = 8f;
-
-        float lineHeight = MiaoNetFont.ENZhsLineHeight * settings.ChatUIScaleValue;
-        float messageLineHeight = lineHeight + 2 * MessageYPadding;
-        float totalMessagesHeight = GetChatLog(active).Count * messageLineHeight;
-
-        float baseY = Engine.Height - Margin - lineHeight * 1.5f - Padding;
-        float maxHeightV = (active ? settings.ActiveChatHeightValue : settings.IdleChatHeightValue) * baseY;
-        maxHeightV = (int)(maxHeightV / messageLineHeight) * messageLineHeight;
-
-        return Math.Clamp(value, 0f, Math.Max(totalMessagesHeight - maxHeightV, 0f));
-    }
-
     public void ResetScroll()
     {
-        targetScroll = 0f;
-        scroll = 0f;
+        pendingScroll = 0f;
+        scroll.Reset();
     }
 
     public void Update(bool active)
@@ -76,10 +77,20 @@ internal sealed class ChatMessageListView(ChatMessageManager chatMessageManager)
         else if (MInput.Keyboard.Check(Keys.PageDown))
             scrollDelta -= KeyboardScrollSpeed * Engine.RawDeltaTime;
 
-        targetScroll += scrollDelta;
-        targetScroll = ClampScrollValue(targetScroll, active);
-        float maxMove = Math.Max(Math.Abs(targetScroll - scroll), 8f) * 8f * Engine.RawDeltaTime;
-        scroll = Calc.Approach(scroll, targetScroll, maxMove);
+        if (active)
+        {
+            pendingScroll += scrollDelta;
+            var layout = config.GetLayout(active);
+            var metrics = (layout.MessageHeight, config.MessageWidth, layout.Scale, config.MessageYPadding);
+            if (pendingScroll != 0f || scrollMetrics != metrics)
+            {
+                float maxMove = Math.Max(Math.Abs(pendingScroll), 8f) * 8f * Engine.RawDeltaTime;
+                float step = Math.Clamp(pendingScroll, -maxMove, maxMove);
+                pendingScroll = scroll.Move(chatMessageManager.ActiveChatLog, step, layout.MessageHeight)
+                    ? pendingScroll - step : 0f;
+                scrollMetrics = metrics;
+            }
+        }
 
         var fullChatLog = chatMessageManager.AllChatLog;
         for (int i = fullChatLog.Count - 1; i >= 0; i--)
@@ -119,84 +130,27 @@ internal sealed class ChatMessageListView(ChatMessageManager chatMessageManager)
         }
     }
 
-    public void Render(bool active, float scale)
+    public void Render(bool active, ChatUILayout layout)
     {
         var chatLog = GetChatLog(active);
-        if (chatLog.Count == 0)
+        if (chatLog.Count == 0 || (!active && getOrInitViewState(chatLog[^1]).FadeOut == 0f))
             return;
 
-        var settings = MiaoNetModule.Settings;
-        const float Margin = 16f;
-        const float Padding = 8f;
-
-        float lineHeight = MiaoNetFont.ENZhsLineHeight * scale;
-        float inputBoxTopY = Engine.Height - Margin - lineHeight - Padding * 2f;
-        float tabViewTopY = inputBoxTopY - lineHeight - Padding * 2f;
-
-        float messageLineHeight = lineHeight + 2 * settings.ChatMessagePadding;
-
-        float baseY = active ? tabViewTopY : inputBoxTopY;
-        Vector2 baseLoc = new Vector2(Margin, baseY);
-
-        float curY = baseLoc.Y;
-        int firstVisibleMessageIndex = chatLog.Count - 1;
-
-        if (active)
+        float bottom = layout.MessageBottom + scroll.Offset;
+        float clipTop = active ? layout.MessageTop : layout.IdleClipTop(chatLog[^1].GetHeight(config), config.MessageYPadding);
+        using var clip = new MiaoNetContext.VerticalClip(clipTop, layout.MessageBottom);
+        for (int i = scroll.BottomIndex(chatLog.Count); i >= 0 && bottom > layout.MessageTop; i--)
         {
-            curY += scroll;
-
-            for (int i = chatLog.Count - 1; i >= 0; i--)
-            {
-                if (curY > baseLoc.Y)
-                {
-                    curY -= messageLineHeight;
-                    continue;
-                }
-                firstVisibleMessageIndex = i;
-                break;
-            }
-        }
-
-        if (firstVisibleMessageIndex + 1 < chatLog.Count)
-        {
-            float pCurY = curY + messageLineHeight;
-            float alpha = 1f - (pCurY - baseLoc.Y) / messageLineHeight;
-            DrawSingleMessage(chatLog[firstVisibleMessageIndex + 1], baseLoc.X, pCurY, alpha);
-        }
-
-        float maxHeightV = (active ? settings.ActiveChatHeightValue : settings.IdleChatHeightValue) * baseY;
-        maxHeightV = (int)(maxHeightV / messageLineHeight) * messageLineHeight;
-        int nextInvisibleMessageIndex = -1;
-        for (int i = firstVisibleMessageIndex; i >= 0; i--)
-        {
-            if (curY < baseLoc.Y - maxHeightV)
-            {
-                nextInvisibleMessageIndex = i;
-                break;
-            }
-
-            if (!DrawSingleMessage(chatLog[i], baseLoc.X, curY, 1f))
-                break;
-
-            curY -= messageLineHeight;
-        }
-        if (nextInvisibleMessageIndex > 0)
-        {
-            float alpha = 1f - (baseLoc.Y - maxHeightV - curY) / messageLineHeight;
-            DrawSingleMessage(chatLog[nextInvisibleMessageIndex], baseLoc.X, curY, alpha);
-        }
-
-        bool DrawSingleMessage(ChatItem item, float x, float y, float alpha)
-        {
+            var item = chatLog[i];
             var state = getOrInitViewState(item);
-            float fade = active ? 1f : state.FadeOut;
-            if (fade == 0f)
-                return false;
-
-            item.Render(x, y, fade * alpha, settings.ChatBackgroundOpacityValue, settings.ChatTextOpacityValue,
-                settings.ChatMessagePadding, scale, settings.FancyFoldCounter, counterAnimClock,
+            if (!active && state.FadeOut == 0f)
+                break;
+            float height = item.GetHeight(config);
+            if (!active && i != chatLog.Count - 1 && !layout.FitsIdleMessage(bottom, height))
+                break;
+            item.Render(ChatUILayout.Margin, bottom, height, active ? 1f : state.FadeOut, config, counterAnimClock,
                 1f - state.CounterPopTimer / FoldCounter.PopDuration);
-            return true;
+            bottom -= height;
         }
     }
 

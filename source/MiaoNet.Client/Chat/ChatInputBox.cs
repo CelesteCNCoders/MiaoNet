@@ -269,17 +269,18 @@ internal sealed class ChatInputBox
         suppressCompletions = true;
     }
 
-    public void Render(float scale, string? prefix, Color prefixColor)
+    public void Render(ChatUILayout layout, string? prefix, Color prefixColor)
     {
-        const float Margin = 16f;
-        const float Padding = 8f;
+        const float Margin = ChatUILayout.Margin;
+        const float Padding = ChatUILayout.Padding;
 
-        Vector2 baseLoc = new Vector2(Margin, Engine.Height - Margin);
+        Vector2 baseLoc = new Vector2(Margin, layout.InputBoxBottom);
         Vector2 textBaseLoc = baseLoc + new Vector2(Padding, -Padding);
 
+        float scale = layout.Scale;
         Vector2 fontScale = Vector2.One * scale;
-        float lineHeight = MiaoNetFont.ENZhsLineHeight * scale;
-        float height = lineHeight + 2 * Padding;
+        float lineHeight = layout.LineHeight;
+        float height = layout.InputBoxHeight;
         Draw.Rect(
             position: baseLoc - Vector2.UnitY * height,
             width: Engine.Width - 2 * Margin,
