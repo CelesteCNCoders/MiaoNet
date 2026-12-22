@@ -45,6 +45,10 @@ set EVEREST_LOG_FILENAME=log_miaonet_2
 start Celeste.exe
 ```
 
+#### 文本输入
+
+目前 `MiaoNet` 涉及文本处理的地方，例如聊天栏、玩家列表等地方**不支持** Unicode，或者说不会处理码点、字素簇或语素边界等问题，全部以每一个 `char` 作为一个字符来处理。
+
 ### `MiaoNet.Server`
 
 服务端基于 `.NET 10.0`, 和通常的 `.NET` 项目构建一样.

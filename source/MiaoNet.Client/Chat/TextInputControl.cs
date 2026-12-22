@@ -8,14 +8,22 @@ internal sealed class TextInputControl
 
     private static readonly VirtualButton leftButton;
     private static readonly VirtualButton rightButton;
+    private static readonly Func<string, float> measureTextWidth = static text => MiaoNetFont.Measure(text).X;
 
     private readonly TextBuffer buffer = new();
+    private readonly TextInputViewport viewport = new();
+    private readonly List<VisibleTextSegment> visibleSegments = new(3);
     private bool showCaret = true;
     private float caretTimer = CaretBlinkInterval;
     private string? imeEditingText;
     private int imeEditingStart;
     private bool active;
     private bool inputPaused;
+    private bool displayStateDirty = true;
+    private string displayText = string.Empty;
+    private int compositionStart;
+    private int compositionEnd;
+    private int virtualCaret;
 
     public string Text => buffer.Text;
     public string TextBeforeCaret => buffer.TextBeforeCaret;
@@ -23,6 +31,7 @@ internal sealed class TextInputControl
     public int CaretPosition => buffer.CaretPosition;
     public bool IsInputPaused => inputPaused;
     public bool HasImeComposition => !string.IsNullOrEmpty(imeEditingText);
+    public float CaretOffset { get; private set; }
 
     public event Action? TextChanged;
     public event Action? TextOrCaretChanged;
@@ -40,8 +49,18 @@ internal sealed class TextInputControl
 
     public TextInputControl()
     {
-        buffer.TextChanged += () => TextChanged?.Invoke();
-        buffer.TextOrCaretChanged += () => TextOrCaretChanged?.Invoke();
+        buffer.TextChanged += () =>
+        {
+            displayStateDirty = true;
+            viewport.Invalidate();
+            TextChanged?.Invoke();
+        };
+        buffer.TextOrCaretChanged += () =>
+        {
+            displayStateDirty = true;
+            viewport.Invalidate();
+            TextOrCaretChanged?.Invoke();
+        };
     }
 
     public void Activate()
@@ -63,12 +82,13 @@ internal sealed class TextInputControl
         }
         active = false;
         inputPaused = false;
-        imeEditingText = null;
+        SetImeEditingText(null, 0);
     }
 
     public void Clear()
     {
         buffer.Clear();
+        viewport.Reset();
         SetAlwaysShowCaretTimer();
     }
 
@@ -82,7 +102,7 @@ internal sealed class TextInputControl
         {
             TextInput.OnInput -= OnCharInput;
             TextInputEXT.TextEditing -= OnTextEditing;
-            imeEditingText = null;
+            SetImeEditingText(null, 0);
         }
         else
         {
@@ -95,6 +115,7 @@ internal sealed class TextInputControl
     public void SetText(string text)
     {
         buffer.SetText(text);
+        viewport.Reset();
         SetAlwaysShowCaretTimer();
     }
 
@@ -174,8 +195,17 @@ internal sealed class TextInputControl
 
     private void OnTextEditing(string? text, int start, int length)
     {
+        SetImeEditingText(text, start);
+    }
+
+    private void SetImeEditingText(string? text, int start)
+    {
+        if (imeEditingText == text && imeEditingStart == start)
+            return;
         imeEditingText = text;
         imeEditingStart = start;
+        displayStateDirty = true;
+        viewport.Invalidate();
     }
 
     private void SetAlwaysShowCaretTimer()
@@ -189,30 +219,39 @@ internal sealed class TextInputControl
         Vector2 fontScale = Vector2.One * scale;
         float lineHeight = MiaoNetFont.ENZhsLineHeight * scale;
         Vector2 textBaseLoc = new(bounds.Left, bounds.Bottom);
-        Vector2 pos = textBaseLoc;
-        Vector2 sizeBeforeCaret = MiaoNetFont.Measure(buffer.TextBeforeCaret) * scale;
-        MiaoNetFont.Draw(buffer.TextBeforeCaret, pos, Vector2.UnitY, fontScale, Color.White);
-        pos.X += sizeBeforeCaret.X;
-
-        Vector2 sizeImeEditing = Vector2.Zero;
-        if (imeEditingText is not null)
+        if (displayStateDirty)
         {
-            sizeImeEditing = MiaoNetFont.Measure(imeEditingText) * scale;
-            MiaoNetFont.Draw(imeEditingText, pos, Vector2.UnitY, fontScale, Color.Gray);
-            pos.X += sizeImeEditing.X;
+            string composition = imeEditingText ?? string.Empty;
+            compositionStart = buffer.TextBeforeCaret.Length;
+            compositionEnd = compositionStart + composition.Length;
+            displayText = composition.Length == 0
+                ? buffer.Text
+                : string.Concat(buffer.TextBeforeCaret, composition, buffer.TextAfterCaret);
+            virtualCaret = compositionStart + Math.Clamp(imeEditingStart, 0, composition.Length);
+            displayStateDirty = false;
         }
-        MiaoNetFont.Draw(buffer.TextAfterCaret, pos, Vector2.UnitY, fontScale, Color.White);
+
+        TextInputView visible = viewport.Update(
+            displayText,
+            virtualCaret,
+            bounds.Width,
+            scale,
+            measureTextWidth,
+            out bool recalculated);
+        if (recalculated)
+            UpdateVisibleSegments(visible, scale);
+
+        Vector2 pos = textBaseLoc;
+        foreach (VisibleTextSegment segment in visibleSegments)
+        {
+            MiaoNetFont.Draw(segment.Text, pos, Vector2.UnitY, fontScale, segment.Color);
+            pos.X += segment.Width;
+        }
+        CaretOffset = visible.CaretOffset;
 
         if (showCaret && active && !inputPaused)
         {
-            float width = sizeBeforeCaret.X;
-            if (imeEditingText is not null)
-            {
-                Vector2 sizeBeforeImeStart = MiaoNetFont.Measure(imeEditingText.Substring(0, Math.Min(imeEditingStart, imeEditingText.Length))) * scale;
-                width += sizeBeforeImeStart.X;
-            }
-
-            Vector2 fromLoc = textBaseLoc + new Vector2(width, 0f);
+            Vector2 fromLoc = textBaseLoc + new Vector2(CaretOffset, 0f);
             Vector2 toLoc = fromLoc - new Vector2(0f, lineHeight);
             Draw.Line(fromLoc, toLoc, Color.White, 2f);
         }
@@ -221,11 +260,11 @@ internal sealed class TextInputControl
         float xScale = view.X / Engine.Width;
         float yScale = view.Y / Engine.Height;
         Vector2 viewPos = new Vector2(Engine.Viewport.X, Engine.Viewport.Y) +
-            new Vector2((textBaseLoc.X + sizeBeforeCaret.X) * xScale, bounds.Top * yScale);
+            new Vector2((textBaseLoc.X + CaretOffset) * xScale, bounds.Top * yScale);
         Rectangle finalRect = new Rectangle(
             (int)viewPos.X,
             (int)viewPos.Y,
-            Math.Max(1, (int)(sizeImeEditing.X * xScale)),
+            1,
             (int)(bounds.Height * yScale)
         );
         // Known issue: with only a few pinyin letters typed, the candidate window covers
@@ -233,4 +272,23 @@ internal sealed class TextInputControl
         // project shows the same thing, so this is probably an SDL2-side issue.
         TextInputEXT.SetInputRectangle(finalRect);
     }
+
+    private void UpdateVisibleSegments(TextInputView visible, float scale)
+    {
+        visibleSegments.Clear();
+        AddVisibleSegment(visible.Start, Math.Min(visible.End, compositionStart), Color.White, scale);
+        AddVisibleSegment(Math.Max(visible.Start, compositionStart), Math.Min(visible.End, compositionEnd), Color.Gray, scale);
+        AddVisibleSegment(Math.Max(visible.Start, compositionEnd), visible.End, Color.White, scale);
+    }
+
+    private void AddVisibleSegment(int start, int end, Color color, float scale)
+    {
+        if (start >= end)
+            return;
+        string text = displayText[start..end];
+        float width = measureTextWidth(text) * scale;
+        visibleSegments.Add(new VisibleTextSegment(text, color, width));
+    }
+
+    private readonly record struct VisibleTextSegment(string Text, Color Color, float Width);
 }

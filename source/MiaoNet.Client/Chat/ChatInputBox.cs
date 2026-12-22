@@ -197,8 +197,7 @@ internal sealed class ChatInputBox
         if (!inputControl.IsInputPaused && HasCompletions)
         {
             const float CompletionsPadding = 4f;
-            float sizeBeforeCaret = MiaoNetFont.Measure(inputControl.TextBeforeCaret).X * scale;
-            Vector2 cBaseLoc = textBaseLoc + new Vector2(sizeBeforeCaret, -lineHeight - Padding);
+            Vector2 cBaseLoc = textBaseLoc + new Vector2(inputControl.CaretOffset, -lineHeight - Padding);
             Vector2 cTextBaseLoc = cBaseLoc + new Vector2(CompletionsPadding, -CompletionsPadding);
             float width = 0f;
             float totalHeight = lineHeight * completions.Count;
