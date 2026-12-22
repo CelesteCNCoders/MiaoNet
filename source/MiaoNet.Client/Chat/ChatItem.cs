@@ -4,8 +4,9 @@ namespace Celeste.Mod.MiaoNet;
 
 internal sealed class ChatItem
 {
-    private string? dateTimeText;
-    private ChatText messageText;
+    private readonly string? dateTimeText;
+    private readonly ChatText messageText;
+    private ChatTextLayout? messageLayout;
 
     private const float MessageXPadding = 8f;
 
@@ -30,16 +31,27 @@ internal sealed class ChatItem
         this.messageText = messageText;
     }
 
+    private ChatTextLayout GetLayout(ChatUIConfig config)
+    {
+        float maxWidth = ChatUIConfig.MaxMessageWidth * ChatUIConfig.AutoWrapThreshold / config.Scale;
+        if (messageLayout is null || messageLayout.MaxWidth != maxWidth)
+            messageLayout = MiaoNetFont.Layout(messageText, maxWidth);
+        return messageLayout;
+    }
+
+    public float GetHeight(ChatUIConfig config)
+        => GetLayout(config).Height * config.Scale + 2 * config.MessageYPadding;
+
     public void Render(
-        float x, float y, float fade, ChatUIConfig config,
+        float x, float y, float messageLineHeight, float fade, ChatUIConfig config,
         float counterAnimClock, float counterPopProgress
     )
     {
         float scale = config.Scale;
         float lineHeight = MiaoNetFont.ENZhsLineHeight * scale;
-        float messageLineHeight = lineHeight + 2 * config.MessageYPadding;
+        ChatTextLayout layout = GetLayout(config);
         float timeTextMaxWidth = TimeTextWidthRatio * lineHeight + 2 * TimeTextXPadding;
-        float messageWidth = MiaoNetFont.Measure(messageText) * scale;
+        float messageWidth = layout.Width * scale;
         float lineWidth = messageWidth;
         if (dateTimeText is not null)
             lineWidth += timeTextMaxWidth;
@@ -76,16 +88,17 @@ internal sealed class ChatItem
         float drawAlpha = fade * config.TextOpacity;
 
         float curX = x + MessageXPadding;
-        float curY = y - config.MessageYPadding;
+        float firstLineY = y - config.MessageYPadding - layout.Height * scale + lineHeight;
 
         if (dateTimeText is not null)
         {
-            MiaoNetFont.Draw(dateTimeText, new Vector2(curX + TimeTextXPadding, curY),
+            MiaoNetFont.Draw(dateTimeText, new Vector2(curX + TimeTextXPadding, firstLineY),
                 Vector2.UnitY, Vector2.One * scale, Color.CornflowerBlue * drawAlpha);
             curX += timeTextMaxWidth;
         }
 
-        MiaoNetFont.Draw(messageText, new Vector2(curX, curY), 1f, Vector2.One * scale, drawAlpha);
+        MiaoNetFont.Draw(layout, new Vector2(curX, y - config.MessageYPadding),
+            Vector2.UnitY, Vector2.One * scale, drawAlpha);
 
         if (counterText is not null)
         {
@@ -104,8 +117,6 @@ internal sealed class ChatItem
                 counterColor * drawAlpha
             );
         }
-
-        return;
 
         static void DrawSnappedRect(float x, float y, float width, float height, Color color)
         {

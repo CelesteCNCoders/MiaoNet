@@ -3,7 +3,6 @@ namespace Celeste.Mod.MiaoNet;
 internal sealed class ChatTabListView
 {
     private readonly ChatMessageManager messages;
-    private readonly ChatUIConfig config;
 
     public string InitialTabTitle { get; set; } = string.Empty;
 
@@ -13,21 +12,19 @@ internal sealed class ChatTabListView
     /// </summary>
     public int? FocusedTabIndex { get; set; }
 
-    public ChatTabListView(ChatMessageManager messages, ChatUIConfig config)
+    public ChatTabListView(ChatMessageManager messages)
     {
         this.messages = messages;
-        this.config = config;
     }
 
-    public void Render()
+    public void Render(ChatUILayout layout)
     {
-        const float Margin = 16f;
-        const float Padding = 8f;
+        const float Margin = ChatUILayout.Margin;
+        const float Padding = ChatUILayout.Padding;
 
-        float scale = config.Scale;
-        float lineHeight = MiaoNetFont.ENZhsLineHeight * scale;
-        float inputBoxTopY = Engine.Height - Margin - lineHeight - Padding * 2f;
-        Vector2 baseLoc = new Vector2(Margin, inputBoxTopY - Padding);
+        float scale = layout.Scale;
+        float lineHeight = layout.LineHeight;
+        Vector2 baseLoc = new Vector2(Margin, layout.TabsBottom);
         float curX = baseLoc.X;
 
         var channels = messages.Channels;

@@ -61,10 +61,10 @@ public sealed partial class ChatComponent : MiaoNetComponent
         dummyOverlay = new();
         cmdParser = new(MiaoNetCommand.Commands);
         chatMessageFactory = new(context);
-        inputBox = new(new ChatCompletionProvider(context, cmdParser), chatUIConfig);
+        inputBox = new(new ChatCompletionProvider(context, cmdParser));
         inputBox.EmptyTabPressed += sendTarget.Cycle;
         messageList = new(messages, chatUIConfig);
-        tabs = new(messages, chatUIConfig);
+        tabs = new(messages);
         ResetChat();
 
         context.ClientInitialized += Context_ClientInitialized;
@@ -447,12 +447,13 @@ public sealed partial class ChatComponent : MiaoNetComponent
 
     public override void Render()
     {
-        messageList.Render(active);
+        var layout = chatUIConfig.GetLayout(active);
+        messageList.Render(active, layout);
         if (active)
         {
-            tabs.Render();
+            tabs.Render(layout);
             var indicator = GetSendTargetIndicator();
-            inputBox.Render(indicator?.DisplayName, indicator?.Color ?? Color.White);
+            inputBox.Render(layout, indicator?.DisplayName, indicator?.Color ?? Color.White);
         }
     }
 }

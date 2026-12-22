@@ -38,6 +38,15 @@ internal sealed class ChatMessageManager
     private int activeViewCachedTabIndex = int.MinValue;
     private readonly List<ChatItem> activeViewCache = new();
 
+    public event Action<ChatItem, int?>? MessageAdded;
+    public event Action<ChatItem>? MessageRemoving;
+    public event Action? ViewReset;
+
+    public bool IsVisibleInCurrentTab(int? channelId)
+        => channelId is null || (activeTabIndex < 0
+            ? IsChannelEnabledInGlobal(channelId.Value)
+            : channelId == ActiveChannelId);
+
     public int ActiveTabIndex => activeTabIndex;
 
     public int? ActiveChannelId => activeTabIndex < 0 ? null : channels[activeTabIndex].ID;
@@ -74,6 +83,8 @@ internal sealed class ChatMessageManager
 
         globalFilters[channelId] = enabled;
         revision++;
+        if (activeTabIndex < 0)
+            ViewReset?.Invoke();
     }
 
     public void CycleTabForward()
@@ -85,10 +96,18 @@ internal sealed class ChatMessageManager
     private void CycleTab(int offset)
     {
         int totalTabs = channels.Count + 1;
-        activeTabIndex = (((activeTabIndex + 1 + offset) % totalTabs) + totalTabs) % totalTabs - 1;
+        SelectTab((((activeTabIndex + 1 + offset) % totalTabs) + totalTabs) % totalTabs - 1);
     }
 
-    public void SelectGlobalTab() => activeTabIndex = -1;
+    private void SelectTab(int index)
+    {
+        if (activeTabIndex == index)
+            return;
+        activeTabIndex = index;
+        ViewReset?.Invoke();
+    }
+
+    public void SelectGlobalTab() => SelectTab(-1);
 
     public void AddLocalChat(ChatText text)
         => AppendEntry(new ChatItem(text), null);
@@ -134,6 +153,7 @@ internal sealed class ChatMessageManager
     {
         entries.Add(new ChatLogEntry(message, channelId));
         revision++;
+        MessageAdded?.Invoke(message, channelId);
     }
 
     private void RemoveEntry(ChatItem item)
@@ -142,6 +162,8 @@ internal sealed class ChatMessageManager
         {
             if (ReferenceEquals(entries[i].Item, item))
             {
+                if (IsVisibleInCurrentTab(entries[i].ChannelId))
+                    MessageRemoving?.Invoke(item);
                 entries.RemoveAt(i);
                 revision++;
                 return;
@@ -227,5 +249,6 @@ internal sealed class ChatMessageManager
         entries.Clear();
         foldEntries.Clear();
         revision++;
+        ViewReset?.Invoke();
     }
 }

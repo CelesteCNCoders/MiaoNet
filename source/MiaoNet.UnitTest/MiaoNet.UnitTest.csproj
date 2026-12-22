@@ -24,6 +24,8 @@
     <Compile Include="..\MiaoNet.ClientShared\ConnectionLifecycleCoordinator.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.ClientShared\BestEffortCleanup.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.Shared\SafeGuard.cs" LinkBase="0-Shared/Command" />
+    <Compile Include="..\MiaoNet.Client\Chat\ChatScroll.cs" LinkBase="0-Shared/Chat" />
+    <Compile Include="..\MiaoNet.Client\Chat\ChatUILayout.cs" LinkBase="0-Shared/Chat" />
     <Compile Include="..\MiaoNet.Client\Chat\ChatText*.cs" LinkBase="0-Shared/Chat" />
     <Compile Include="..\MiaoNet.Client\Data\ChatMentionColorizer.cs" LinkBase="0-Shared/ChatInput" />
     <Compile Include="..\MiaoNet.Client\Parsing\ChatFreeTextScanner.cs" LinkBase="0-Shared/Parsing" />

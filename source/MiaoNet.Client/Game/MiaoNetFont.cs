@@ -165,7 +165,15 @@ public static class MiaoNetFont
             return;
         }
 
-        var layout = Layout(text);
+        Draw(Layout(text), position, justify, scale, alpha);
+    }
+
+    internal static ChatTextLayout Layout(ChatText text, float maxWidth)
+        => new(text, ENZhsLineHeight, static value => ENZhsFontSize.orig_Measure(value).X,
+            maxWidth, static value => Emoji.Apply(value));
+
+    internal static void Draw(ChatTextLayout layout, Vector2 position, Vector2 justify, Vector2 scale, float alpha)
+    {
         var (underlineTop, strikeTop, thickness) = Decorations.Scale(scale.Y);
         foreach (var run in layout.Runs)
         {

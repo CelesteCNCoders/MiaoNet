@@ -2,6 +2,9 @@ namespace Celeste.Mod.MiaoNet;
 
 internal sealed class ChatUIConfig
 {
+    public const float MaxMessageWidth = 640f;
+    public const float AutoWrapThreshold = 0.9f;
+
     private readonly MiaoNetModuleSettings settings;
 
     public float Scale => settings.ChatUIScaleValue;
@@ -12,9 +15,9 @@ internal sealed class ChatUIConfig
 
     public float TextOpacity => settings.ChatTextOpacityValue;
 
-    public float IdleHeight => settings.IdleChatHeightValue;
-
-    public float ActiveHeight => settings.ActiveChatHeightValue;
+    public ChatUILayout GetLayout(bool active)
+        => new(Engine.Height, Scale, MiaoNetFont.ENZhsLineHeight, active,
+            active ? settings.ActiveChatHeightValue : settings.IdleChatHeightValue);
 
     public float ShowDuration => settings.ChatDisplayDuration;
 

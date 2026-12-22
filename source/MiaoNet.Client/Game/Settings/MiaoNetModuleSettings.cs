@@ -100,13 +100,14 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
         set { field = value; NotifySettingsChanged(SettingsCategory.VisualsUI); }
     } = 8;
 
-    public int IdleChatHeight
+    // Store tenths so existing settings retain their proportions.
+    public float IdleChatHeight
     {
         get;
         set { field = value; NotifySettingsChanged(SettingsCategory.VisualsUI); }
     } = 4;
 
-    public int ActiveChatHeight
+    public float ActiveChatHeight
     {
         get;
         set { field = value; NotifySettingsChanged(SettingsCategory.VisualsUI); }

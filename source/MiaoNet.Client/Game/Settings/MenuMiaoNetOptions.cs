@@ -202,14 +202,14 @@ public static class MenuMiaoNetOptions
         ).Change(v => settings.ChatDisplayDuration = v);
         uiSubMenu.Add(item);
 
-        item = new TextMenuExt.IntSlider(
-            Dialog.Get("miaonet_options_idle_chat_height"), 1, 10, settings.IdleChatHeight
-        ).Change(v => settings.IdleChatHeight = v);
+        item = new TextMenu.Slider(
+            Dialog.Get("miaonet_options_idle_chat_height"), static v => $"{v * 5}%", 1, 20, (int)(settings.IdleChatHeight * 2)
+        ).Change(v => settings.IdleChatHeight = v / 2f);
         uiSubMenu.Add(item);
 
-        item = new TextMenuExt.IntSlider(
-            Dialog.Get("miaonet_options_active_chat_height"), 1, 10, settings.ActiveChatHeight
-        ).Change(v => settings.ActiveChatHeight = v);
+        item = new TextMenu.Slider(
+            Dialog.Get("miaonet_options_active_chat_height"), static v => $"{v * 5}%", 1, 20, (int)(settings.ActiveChatHeight * 2)
+        ).Change(v => settings.ActiveChatHeight = v / 2f);
         uiSubMenu.Add(item);
 
         // folding details follow the master switch
