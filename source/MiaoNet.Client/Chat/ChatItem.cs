@@ -8,12 +8,6 @@ internal sealed class ChatItem
     private readonly ChatText messageText;
     private ChatTextLayout? messageLayout;
 
-    private const float MessageXPadding = 8f;
-
-    // width of "00:00:00", the max width of the time text, though we need to avoid hardcoding...
-    private const float TimeTextWidthRatio = 3.5625f;
-    private const float TimeTextXPadding = 2f;
-
     // small left gap between the message text and the repeat counter
     private const float RepeatCounterGap = 4f;
 
@@ -33,7 +27,7 @@ internal sealed class ChatItem
 
     private ChatTextLayout GetLayout(ChatUIConfig config)
     {
-        float maxWidth = ChatUIConfig.MaxMessageWidth * ChatUIConfig.AutoWrapThreshold / config.Scale;
+        float maxWidth = ChatUILayout.TextWidth(config.MessageWidth, config.Scale, MiaoNetFont.ENZhsLineHeight, dateTimeText is not null);
         if (messageLayout is null || messageLayout.MaxWidth != maxWidth)
             messageLayout = MiaoNetFont.Layout(messageText, maxWidth);
         return messageLayout;
@@ -50,7 +44,7 @@ internal sealed class ChatItem
         float scale = config.Scale;
         float lineHeight = MiaoNetFont.ENZhsLineHeight * scale;
         ChatTextLayout layout = GetLayout(config);
-        float timeTextMaxWidth = TimeTextWidthRatio * lineHeight + 2 * TimeTextXPadding;
+        float timeTextMaxWidth = ChatUILayout.TimestampWidth(lineHeight);
         float messageWidth = layout.Width * scale;
         float lineWidth = messageWidth;
         if (dateTimeText is not null)
@@ -80,19 +74,19 @@ internal sealed class ChatItem
         DrawSnappedRect(
             x,
             y - messageLineHeight,
-            lineWidth + 2 * MessageXPadding,
+            lineWidth + 2 * ChatUILayout.Padding,
             messageLineHeight,
             Color.Black * fade * config.BackgroundOpacity
         );
 
         float drawAlpha = fade * config.TextOpacity;
 
-        float curX = x + MessageXPadding;
+        float curX = x + ChatUILayout.Padding;
         float firstLineY = y - config.MessageYPadding - layout.Height * scale + lineHeight;
 
         if (dateTimeText is not null)
         {
-            MiaoNetFont.Draw(dateTimeText, new Vector2(curX + TimeTextXPadding, firstLineY),
+            MiaoNetFont.Draw(dateTimeText, new Vector2(curX + ChatUILayout.TimeTextPadding, firstLineY),
                 Vector2.UnitY, Vector2.One * scale, Color.CornflowerBlue * drawAlpha);
             curX += timeTextMaxWidth;
         }

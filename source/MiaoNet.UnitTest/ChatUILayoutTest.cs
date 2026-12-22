@@ -6,6 +6,19 @@ namespace MiaoNet.UnitTest;
 public sealed class ChatUILayoutTest
 {
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void WrapWidth_AlignsMessageBackgroundWithGuide(bool timestamp)
+    {
+        const float scale = 0.5f;
+        const float fontHeight = 64f;
+        const float width = 1416f;
+        float textWidth = ChatUILayout.TextWidth(width, scale, fontHeight, timestamp);
+        float column = timestamp ? ChatUILayout.TimestampWidth(fontHeight * scale) : 0f;
+        Assert.AreEqual(width, textWidth * scale + column + 2 * ChatUILayout.Padding);
+    }
+
+    [TestMethod]
     public void IdleMessages_RequireHalfVisibilityAndAtMostOneLineOfOverflow()
     {
         var layout = new ChatUILayout(600, 1, 20, false, 0.5f);

@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Globalization;
 
 namespace Celeste.Mod.MiaoNet;
 
@@ -117,33 +116,33 @@ internal sealed class ChatTextLayout
             Runs.Count = lineStart;
             x = 0f;
             string text = string.Concat(runs.Select(run => run.Segment.Text));
-            int[] starts = StringInfo.ParseCombiningCharacters(text);
+            int length = text.Length;
             int runIndex = 0;
             int runStart = 0;
             int first = 0;
-            while (first < starts.Length)
+            while (first < length)
             {
                 int end = FindFit(first);
-                if (end < starts.Length)
+                if (end < length)
                 {
                     int word = end;
-                    while (word > first && !char.IsWhiteSpace(text[starts[word]]))
+                    while (word > first && !char.IsWhiteSpace(text[word]))
                         word--;
                     if (word > first)
                         end = word;
                 }
                 int next = end;
-                while (end > first && char.IsWhiteSpace(text[starts[end - 1]]))
+                while (end > first && char.IsWhiteSpace(text[end - 1]))
                     end--;
-                while (next < starts.Length && char.IsWhiteSpace(text[starts[next]]))
+                while (next < length && char.IsWhiteSpace(text[next]))
                     next++;
-                x = Slice(starts[first], end == starts.Length ? text.Length : starts[end], emit: true);
+                x = Slice(first, end, emit: true);
                 first = next;
-                if (first < starts.Length)
+                if (first < length)
                 {
                     Widths.Add(x);
                     x = 0f;
-                    while (runStart + runs[runIndex].Segment.Text.Length <= starts[first])
+                    while (runStart + runs[runIndex].Segment.Text.Length <= first)
                         runStart += runs[runIndex++].Segment.Text.Length;
                 }
             }
@@ -152,12 +151,11 @@ internal sealed class ChatTextLayout
             int FindFit(int start)
             {
                 int low = start + 1;
-                int high = starts.Length + 1;
+                int high = length + 1;
                 while (low + 1 < high)
                 {
-                    int probe = high > starts.Length ? Math.Min(starts.Length, start + 2 * (low - start)) : (low + high) / 2;
-                    int stop = probe == starts.Length ? text.Length : starts[probe];
-                    if (Slice(starts[start], stop, emit: false) <= limit)
+                    int probe = high > length ? Math.Min(length, start + 2 * (low - start)) : (low + high) / 2;
+                    if (Slice(start, probe, emit: false) <= limit)
                         low = probe;
                     else
                         high = probe;

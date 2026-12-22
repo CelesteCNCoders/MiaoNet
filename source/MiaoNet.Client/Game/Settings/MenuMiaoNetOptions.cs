@@ -170,7 +170,7 @@ public static class MenuMiaoNetOptions
 
         #region UI
 
-        var uiSubMenu = new TextMenuExt.SubMenu(Dialog.Get("miaonet_options_ui"), false);
+        var uiSubMenu = new UIOptionsMenu(settings);
 
         item = new TextMenuExt.IntSlider(
             Dialog.Get("miaonet_options_player_list_ui_scale"), 1, 20, settings.PlayerListUIScale
@@ -202,15 +202,15 @@ public static class MenuMiaoNetOptions
         ).Change(v => settings.ChatDisplayDuration = v);
         uiSubMenu.Add(item);
 
-        item = new TextMenu.Slider(
-            Dialog.Get("miaonet_options_idle_chat_height"), static v => $"{v * 5}%", 1, 20, (int)(settings.IdleChatHeight * 2)
-        ).Change(v => settings.IdleChatHeight = v / 2f);
-        uiSubMenu.Add(item);
-
-        item = new TextMenu.Slider(
-            Dialog.Get("miaonet_options_active_chat_height"), static v => $"{v * 5}%", 1, 20, (int)(settings.ActiveChatHeight * 2)
-        ).Change(v => settings.ActiveChatHeight = v / 2f);
-        uiSubMenu.Add(item);
+        uiSubMenu.Add(new ChatSizeSlider(
+            Dialog.Get("miaonet_options_chat_width"), settings.ChatWidth, ChatGuide.Width
+        ).Change(v => settings.ChatWidth = v));
+        uiSubMenu.Add(new ChatSizeSlider(
+            Dialog.Get("miaonet_options_idle_chat_height"), (int)(settings.IdleChatHeight * 2), ChatGuide.IdleHeight
+        ).Change(v => settings.IdleChatHeight = v / 2f));
+        uiSubMenu.Add(new ChatSizeSlider(
+            Dialog.Get("miaonet_options_active_chat_height"), (int)(settings.ActiveChatHeight * 2), ChatGuide.ActiveHeight
+        ).Change(v => settings.ActiveChatHeight = v / 2f));
 
         // folding details follow the master switch
         var foldWindow = new TextMenuExt.IntSlider(
@@ -445,6 +445,66 @@ public static class MenuMiaoNetOptions
                 Engine.Scene.Entities.UpdateLists();
             };
         }));
+    }
+
+    private enum ChatGuide { Width, IdleHeight, ActiveHeight }
+
+    private sealed class ChatSizeSlider : TextMenu.Slider
+    {
+        public ChatGuide Guide { get; }
+
+        public ChatSizeSlider(string label, int value, ChatGuide guide)
+            : base(label, static v => $"{v * 5}%", guide == ChatGuide.Width ? 2 : 1, 20, value)
+        {
+            Guide = guide;
+        }
+    }
+
+    private sealed class UIOptionsMenu : TextMenuExt.SubMenu
+    {
+        private readonly ChatUIConfig config;
+        private float verticalAlpha;
+        private float horizontalAlpha;
+        private float width;
+        private float top;
+
+        public UIOptionsMenu(MiaoNetModuleSettings settings)
+            : base(Dialog.Get("miaonet_options_ui"), false)
+        {
+            config = new ChatUIConfig(settings);
+        }
+
+        public override void Update()
+        {
+            base.Update();
+            ChatGuide? guide = Focused && Current is ChatSizeSlider slider ? slider.Guide : null;
+            bool showHeight = guide is ChatGuide.IdleHeight or ChatGuide.ActiveHeight;
+            float dt = Engine.RawDeltaTime;
+            float blend = 1f - MathF.Exp(-24f * dt);
+            if (guide is not null)
+            {
+                width = verticalAlpha == 0f && horizontalAlpha == 0f
+                    ? config.MessageWidth : MathHelper.Lerp(width, config.MessageWidth, blend);
+                if (showHeight)
+                {
+                    float target = config.GetLayout(guide == ChatGuide.ActiveHeight).MessageTop;
+                    top = horizontalAlpha == 0f ? target : MathHelper.Lerp(top, target, blend);
+                }
+            }
+            verticalAlpha = Calc.Approach(verticalAlpha, guide == ChatGuide.Width ? 1f : 0f, dt * 8f);
+            horizontalAlpha = Calc.Approach(horizontalAlpha, showHeight ? 1f : 0f, dt * 8f);
+        }
+
+        public override void Render(Vector2 position, bool highlighted)
+        {
+            const float margin = ChatUILayout.Margin;
+            var color = Container.HighlightColor * (Container.Alpha * 0.65f);
+            if (verticalAlpha > 0f)
+                Draw.Rect(margin + width - 1f, margin, 2f, Engine.Height - 2 * margin, color * Ease.SineInOut(verticalAlpha));
+            if (horizontalAlpha > 0f)
+                Draw.Rect(margin, top - 1f, width, 2f, color * Ease.SineInOut(horizontalAlpha));
+            base.Render(position, highlighted);
+        }
     }
 
     private sealed class SyncModeSlider : TextMenu.Option<SyncMode>

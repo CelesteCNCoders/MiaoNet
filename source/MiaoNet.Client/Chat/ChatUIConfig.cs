@@ -2,12 +2,11 @@ namespace Celeste.Mod.MiaoNet;
 
 internal sealed class ChatUIConfig
 {
-    public const float MaxMessageWidth = 640f;
-    public const float AutoWrapThreshold = 0.9f;
-
     private readonly MiaoNetModuleSettings settings;
 
     public float Scale => settings.ChatUIScaleValue;
+
+    public float MessageWidth => (Engine.Width - 2 * ChatUILayout.Margin) * settings.ChatWidthValue;
 
     public float MessageYPadding => settings.ChatMessagePadding;
 

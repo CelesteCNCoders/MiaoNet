@@ -12,7 +12,7 @@ internal sealed class ChatMessageListView
     private float lastMouseScrollWheelValue;
     private readonly ChatScroll<ChatItem> scroll;
     private float pendingScroll;
-    private (float Height, float Scale, float Padding)? scrollMetrics;
+    private (float Height, float Width, float Scale, float Padding)? scrollMetrics;
 
     public bool IsAtBottom => scroll.IsAtBottom;
 
@@ -81,7 +81,7 @@ internal sealed class ChatMessageListView
         {
             pendingScroll += scrollDelta;
             var layout = config.GetLayout(active);
-            var metrics = (layout.MessageHeight, layout.Scale, config.MessageYPadding);
+            var metrics = (layout.MessageHeight, config.MessageWidth, layout.Scale, config.MessageYPadding);
             if (pendingScroll != 0f || scrollMetrics != metrics)
             {
                 float maxMove = Math.Max(Math.Abs(pendingScroll), 8f) * 8f * Engine.RawDeltaTime;

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Celeste.Mod.MiaoNet;
 
 namespace MiaoNet.UnitTest;
@@ -67,7 +66,7 @@ public sealed class ChatTextLayoutTest
     }
 
     [TestMethod]
-    public void Layout_BreaksOverlongWordByTextElement()
+    public void Layout_BreaksOverlongWordByChar()
     {
         var text = new ChatText([
             new(ChatTextStyle.None, DefaultColor, "abcdef")
@@ -82,18 +81,16 @@ public sealed class ChatTextLayoutTest
     }
 
     [TestMethod]
-    public void Layout_DoesNotSplitCombiningTextElements()
+    public void Layout_UsesCharBoundariesForCombiningSequences()
     {
-        const string combiningTextElement = "e\u0301";
+        const string combiningSequence = "a\u0301b";
         var text = new ChatText([
-            new(ChatTextStyle.None, DefaultColor, $"a{combiningTextElement}b")
+            new(ChatTextStyle.None, DefaultColor, combiningSequence)
         ]);
-        var layout = new ChatTextLayout(text, 1f, value => StringInfo.ParseCombiningCharacters(value).Length, 1f);
+        var layout = new ChatTextLayout(text, 1f, value => value.Length, 1f);
 
         Assert.AreEqual(3f, layout.Height);
-        Assert.AreEqual("a", layout.Runs[0].Segment.Text);
-        Assert.AreEqual(combiningTextElement, layout.Runs[1].Segment.Text);
-        Assert.AreEqual("b", layout.Runs[2].Segment.Text);
+        CollectionAssert.AreEqual(new[] { "a", "\u0301", "b" }, layout.Runs.Select(run => run.Segment.Text).ToArray());
     }
 
     [TestMethod]

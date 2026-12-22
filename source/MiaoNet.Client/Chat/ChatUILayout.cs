@@ -5,6 +5,17 @@ internal readonly struct ChatUILayout
     public const float Margin = 16f;
     public const float Padding = 8f;
 
+    public const float TimeTextPadding = 2f;
+
+    // Reserve a fixed column for HH:mm:ss, independent of the current timestamp.
+    public static float TimestampWidth(float lineHeight) => 3.5625f * lineHeight + 2 * TimeTextPadding;
+
+    public static float TextWidth(float messageWidth, float scale, float fontHeight, bool timestamp)
+    {
+        float column = timestamp ? TimestampWidth(fontHeight * scale) : 0f;
+        return (messageWidth - 2 * Padding - column) / scale;
+    }
+
     public float Scale { get; }
     public float LineHeight { get; }
     public float InputBoxHeight => LineHeight + 2 * Padding;

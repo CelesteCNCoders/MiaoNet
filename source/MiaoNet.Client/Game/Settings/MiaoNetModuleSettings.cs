@@ -100,6 +100,12 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
         set { field = value; NotifySettingsChanged(SettingsCategory.VisualsUI); }
     } = 8;
 
+    public int ChatWidth
+    {
+        get;
+        set { field = value; NotifySettingsChanged(SettingsCategory.VisualsUI); }
+    } = 15;
+
     // Store tenths so existing settings retain their proportions.
     public float IdleChatHeight
     {
@@ -178,6 +184,8 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
     [YamlIgnore] public float ChatBackgroundOpacityValue => ChatBackgroundOpacity / 10f;
 
     [YamlIgnore] public float ChatTextOpacityValue => ChatTextOpacity / 10f;
+
+    [YamlIgnore] public float ChatWidthValue => ChatWidth / 20f;
 
     [YamlIgnore] public float IdleChatHeightValue => IdleChatHeight / 10f;
 
