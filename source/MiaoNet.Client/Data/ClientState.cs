@@ -37,6 +37,8 @@ public sealed class ClientState
 
     public PlayerPresenceMessage PlayerPresenceMessage { get; }
 
+    public string JoinMessage { get; }
+
     public bool ShowAvatar { get; }
 
     public event Action? SelfLocationChanged;
@@ -44,6 +46,7 @@ public sealed class ClientState
     public ClientState(PacketClientInitial clientInitial, bool showAvatar)
     {
         PlayerPresenceMessage = clientInitial.PlayerPresenceMessage;
+        JoinMessage = clientInitial.JoinMessage;
         ShowAvatar = showAvatar;
         players = new();
         channels = new();

@@ -14,12 +14,8 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
     private readonly PlayerListEntryComparer pComparer;
     private readonly List<PlayerListChannelEntry> channelPlayerList;
 
-    private readonly MTexture texPlayerPaused;
-    private readonly MTexture texPlayerDebugMap;
-    private readonly MTexture texPlayerInteractions;
-    private readonly MTexture texLiveMode;
-    private readonly MTexture texTakingGolden;
-    private readonly MTexture texGroupPhotoMode;
+    internal readonly MTexture DebugMapIcon;
+    internal readonly (PlayerGlobalFlags Flag, MTexture Texture)[] StatusIcons;
 
     // -v ~ +v
     private const float PausedTexOffsetRange = 4f;
@@ -59,22 +55,31 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
         pComparer = new();
         channelPlayerList = new();
         context.ClientInitialized += Context_ClientInitialized;
-        // the events only record; the list is rebuilt lazily, when it is drawn. there are no channel
+        // Rebuild lazily when the game or the web app needs the list. There are no channel
         // created/removed events for now, so the channel list is walked as a whole, but the entries
         // themselves are reused: building one does AreaData, Dialog and GFX lookups.
         context.PacketProcessor.PlayerJoined += _ => listChanged = true;
         context.PacketProcessor.PlayerLeft += _ => listChanged = true;
         context.PacketProcessor.PlayerLocationChanged += (p, _) => movedPlayers.Add(p);
         context.PacketProcessor.PingDataReceived += () => pingsChanged = true;
-        context.PacketProcessor.SelfChannelMoved += _ => listChanged = true;
-        context.PacketProcessor.PlayerChannelMoved += (_, _) => listChanged = true;
+        context.PacketProcessor.PlayerGlobalFlagsChanged += (_, _) => Revision++;
+        // Moving channels also replaces location data without a location notification.
+        context.PacketProcessor.SelfChannelMoved += _ => listChanged = rebuildEntries = true;
+        context.PacketProcessor.PlayerChannelMoved += (player, _) =>
+        {
+            listChanged = true;
+            movedPlayers.Add(player);
+        };
 
-        texPlayerDebugMap = GFX.Gui["miaonet/debug_map"];
-        texPlayerPaused = GFX.Gui["miaonet/paused"];
-        texPlayerInteractions = GFX.Gui["miaonet/interactions"];
-        texLiveMode = GFX.Gui["miaonet/live_mode"];
-        texTakingGolden = GFX.Gui["miaonet/taking_golden"];
-        texGroupPhotoMode = GFX.Gui["miaonet/group_photo_mode"];
+        DebugMapIcon = GFX.Gui["miaonet/debug_map"];
+        StatusIcons = [
+            (PlayerGlobalFlags.Paused, GFX.Gui["miaonet/paused"]),
+            (PlayerGlobalFlags.Interactions, GFX.Gui["miaonet/interactions"]),
+            (PlayerGlobalFlags.LiveMode, GFX.Gui["miaonet/live_mode"]),
+            (PlayerGlobalFlags.TakingGolden, GFX.Gui["miaonet/taking_golden"]),
+            (PlayerGlobalFlags.GroupPhotoMode, GFX.Gui["miaonet/group_photo_mode"]),
+            (PlayerGlobalFlags.Watching, DebugMapIcon)
+        ];
 
         MiaoNetModule.Settings.SettingsChanged += Settings_SettingsChanged;
     }
@@ -238,9 +243,19 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
             MeasureAllEntries();
     }
 
-    // applies what the packets and the settings recorded since the last frame. called from Render.
+    internal int Revision { get; private set; }
+
+    internal IReadOnlyList<PlayerListChannelEntry> GetChannels()
+    {
+        ApplyListChanges();
+        return channelPlayerList;
+    }
+
     private void ApplyListChanges()
     {
+        if (listChanged || pingsChanged || movedPlayers.Count != 0)
+            Revision++;
+
         if (listChanged)
         {
             listChanged = false;
@@ -403,30 +418,15 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
         PlayerGlobalFlags flags = item.Player.GlobalFlags;
 
         float icons = 0f;
-        if (flags.HasFlag(PlayerGlobalFlags.Paused))
+        foreach (var (flag, texture) in StatusIcons)
         {
-            float texScale = lineHeight / texPlayerPaused.Height;
-            icons += texScale * texPlayerPaused.Width + 2 * PausedTexOffsetRange;
+            if (flags.HasFlag(flag))
+                icons += (lineHeight / texture.Height) * texture.Width + (flag == PlayerGlobalFlags.Paused ? 2 * PausedTexOffsetRange : 0);
         }
-
-        if (flags.HasFlag(PlayerGlobalFlags.Interactions))
-            icons += (lineHeight / texPlayerInteractions.Height) * texPlayerInteractions.Width;
-
-        if (flags.HasFlag(PlayerGlobalFlags.LiveMode))
-            icons += (lineHeight / texLiveMode.Height) * texLiveMode.Width;
-
-        if (flags.HasFlag(PlayerGlobalFlags.TakingGolden))
-            icons += (lineHeight / texTakingGolden.Height) * texTakingGolden.Width;
-
-        if (flags.HasFlag(PlayerGlobalFlags.GroupPhotoMode))
-            icons += (lineHeight / texGroupPhotoMode.Height) * texGroupPhotoMode.Width;
-
-        if (flags.HasFlag(PlayerGlobalFlags.Watching))
-            icons += (lineHeight / texPlayerDebugMap.Height) * texPlayerDebugMap.Width;
 
         item.IconsWidth = icons;
         item.MeasuredFlags = flags;
-        item.DebugMapWidth = (lineHeight / texPlayerDebugMap.Height) * texPlayerDebugMap.Width;
+        item.DebugMapWidth = (lineHeight / DebugMapIcon.Height) * DebugMapIcon.Width;
         item.AreaIconWidth = item.AreaIconTexture is null
             ? 0f
             : (lineHeight / item.AreaIconTexture.Height) * item.AreaIconTexture.Width;
@@ -462,7 +462,6 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
         if (!Active)
             return;
 
-        // the only reader of the model, and a closed list never gets here
         ApplyListChanges();
 
         /*
@@ -669,54 +668,16 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
                 );
                 x += item.NameWidth;
 
-                if (player.GlobalFlags.HasFlag(PlayerGlobalFlags.Paused))
+                foreach (var (flag, texture) in StatusIcons)
                 {
-                    x += PausedTexOffsetRange;
-
-                    float texScale = lineHeight / texPlayerPaused.Height;
-                    texPlayerPaused.Draw(new(x + pausedTexOffset, drawY), Vector2.Zero, Color.White, Vector2.One * texScale);
-
-                    x += texScale * texPlayerPaused.Width + PausedTexOffsetRange;
-                }
-
-                if (player.GlobalFlags.HasFlag(PlayerGlobalFlags.Interactions))
-                {
-                    float texScale = lineHeight / texPlayerInteractions.Height;
-                    texPlayerInteractions.Draw(new(x, drawY), Vector2.Zero, Color.White, Vector2.One * texScale);
-
-                    x += texScale * texPlayerInteractions.Width;
-                }
-
-                if (player.GlobalFlags.HasFlag(PlayerGlobalFlags.LiveMode))
-                {
-                    float texScale = lineHeight / texLiveMode.Height;
-                    texLiveMode.Draw(new(x, drawY), Vector2.Zero, Color.White, Vector2.One * texScale);
-
-                    x += texScale * texLiveMode.Width;
-                }
-
-                if (player.GlobalFlags.HasFlag(PlayerGlobalFlags.TakingGolden))
-                {
-                    float texScale = lineHeight / texTakingGolden.Height;
-                    texTakingGolden.Draw(new(x, drawY), Vector2.Zero, Color.White, Vector2.One * texScale);
-
-                    x += texScale * texTakingGolden.Width;
-                }
-
-                if (player.GlobalFlags.HasFlag(PlayerGlobalFlags.GroupPhotoMode))
-                {
-                    float texScale = lineHeight / texGroupPhotoMode.Height;
-                    texGroupPhotoMode.Draw(new(x, drawY), Vector2.Zero, Color.White, Vector2.One * texScale);
-
-                    x += texScale * texGroupPhotoMode.Width;
-                }
-
-                if (player.GlobalFlags.HasFlag(PlayerGlobalFlags.Watching))
-                {
-                    float texScale = lineHeight / texPlayerDebugMap.Height;
-                    texPlayerDebugMap.Draw(new(x, drawY), Vector2.Zero, Color.White, Vector2.One * texScale);
-
-                    x += texScale * texPlayerDebugMap.Width;
+                    if (!player.GlobalFlags.HasFlag(flag))
+                        continue;
+                    bool paused = flag == PlayerGlobalFlags.Paused;
+                    float padding = paused ? PausedTexOffsetRange : 0;
+                    float texScale = lineHeight / texture.Height;
+                    float drawX = x + padding + (paused ? pausedTexOffset : 0);
+                    texture.Draw(new(drawX, drawY), Vector2.Zero, Color.White, Vector2.One * texScale);
+                    x += texScale * texture.Width + 2 * padding;
                 }
 
                 // -- right to left drawing --
@@ -807,9 +768,9 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
                     }
                     else
                     {
-                        float texScale = lineHeight / texPlayerDebugMap.Height;
-                        texPlayerDebugMap.DrawJustified(new(x, drawY), Vector2.UnitX, Color.White, Vector2.One * texScale);
-                        x -= texScale * texPlayerDebugMap.Width;
+                        float texScale = lineHeight / DebugMapIcon.Height;
+                        DebugMapIcon.DrawJustified(new(x, drawY), Vector2.UnitX, Color.White, Vector2.One * texScale);
+                        x -= texScale * DebugMapIcon.Width;
                     }
                 }
 

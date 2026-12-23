@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="ClientRC/success.html" LogicalName="ClientRC.success.html" />
+    <EmbeddedResource Include="Companion\*.html;Companion\*.js;Companion\*.css" LogicalName="Companion.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <Import Project="CelesteMod.targets" />

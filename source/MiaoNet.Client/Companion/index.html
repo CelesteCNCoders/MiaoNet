@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>MiaoNet Web</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer blocking="render"></script>
+</head>
+<body>
+  <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="mountain" viewBox="0 0 24 24"><path d="M1 19 9 4l5 9 3-5 6 11Z"/><path d="m6 10 2 1.5L10 10l3 1"/></symbol>
+    <symbol id="bubble" viewBox="0 0 24 24"><path d="M4 16a9 9 0 1 1 4 4l-6 2Z"/><path d="M8 10h8m-8 4h5"/></symbol>
+    <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 6 0 0 1 14 0v2M16 3a4 4 0 0 1 0 8m2 3q5 1 4 7"/></symbol>
+    <symbol id="magnifier" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="plane" viewBox="0 0 24 24"><path d="M2 10 22 2l-8 20-4-9Zm8 3L22 2"/></symbol>
+  </svg>
+  <nav><button data-pane="chat"><svg><use href="#bubble"/></svg><span data-label="chat"></span></button>
+    <button data-pane="players"><svg><use href="#people"/></svg><span data-label="players"></span></button></nav>
+  <main id="panes" data-pane="chat">
+    <section id="chat">
+      <header><svg><use href="#bubble"/></svg><h2 data-label="chat"></h2><span class="badge" id="messageCount">0</span>
+        <select id="filter" aria-label="Filter"></select>
+      </header>
+      <div class="feed">
+        <div id="log" role="log" aria-live="polite" tabindex="0"></div>
+        <div class="empty" id="empty"><svg><use href="#mountain"/></svg><strong id="connection"></strong><span id="hint"></span></div>
+        <button id="latest" hidden></button>
+      </div>
+      <form id="composer">
+        <div class="targets">
+          <label for="target" data-label="to"></label><select id="target" disabled></select>
+          <span id="feedback" role="status"></span><span id="length">0 / 64</span>
+        </div>
+        <div class="input">
+          <textarea id="draft" rows="1" maxlength="64" disabled></textarea>
+          <button type="submit" id="send" disabled><svg><use href="#plane"/></svg><span data-label="send"></span></button>
+        </div>
+      </form>
+    </section>
+    <div id="divider" role="separator" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="75" aria-valuenow="54" tabindex="0"></div>
+    <section id="players">
+      <header><svg><use href="#people"/></svg><h2 data-label="players"></h2><span class="badge" id="playerCount">0</span>
+        <span id="current"></span>
+        <select id="theme" aria-label="Theme">
+          <option value="fluent" data-label="fluentDark"></option>
+          <option value="fluent-light" data-label="fluentLight"></option>
+          <option value="material-dark" data-label="materialDark"></option>
+          <option value="material-light" data-label="materialLight"></option>
+          <option value="flarum-dark" data-label="flarumDark"></option>
+          <option value="flarum" data-label="flarumLight"></option>
+        </select>
+      </header>
+      <label class="search"><svg><use href="#magnifier"/></svg><input type="search" id="search" disabled></label>
+      <div id="roster" tabindex="0"></div>
+      <div class="empty" id="noPlayers"><svg><use href="#people"/></svg><span></span></div>
+    </section>
+  </main>
+</body>
+</html>

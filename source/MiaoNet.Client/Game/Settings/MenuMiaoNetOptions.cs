@@ -353,14 +353,19 @@ public static class MenuMiaoNetOptions
         ).Change(v => settings.PlayerInteractions = v);
         menu.Add(item);
 
-        // if not using celemiao auth then this is meaningless
-#if USE_CELEMIAO_AUTH || DEBUG
-        item = new TextMenu.OnOff(
-            Dialog.Get("miaonet_options_live_mode"), settings.LiveMode
-        ).Change(v => settings.LiveMode = v);
+        var openWeb = new TextMenu.Button(Dialog.Get("miaonet_options_open_web")).Pressed(context.Companion.Open);
+        openWeb.Disabled = settings.LiveModeSetting == LiveModeOption.Off;
+        item = new EnumSlider<LiveModeOption>(
+            Dialog.Get("miaonet_options_live_mode"),
+            mode => Dialog.Get($"miaonet_options_live_mode_{mode}"), settings.LiveModeSetting
+        ).Change(mode =>
+        {
+            settings.LiveModeSetting = mode;
+            openWeb.Disabled = mode == LiveModeOption.Off;
+        });
         menu.Add(item);
         item.AddDescription(menu, Dialog.Clean("miaonet_options_live_mode_tip"));
-#endif
+        menu.Add(openWeb);
 
         item = new TextMenu.OnOff(
             Dialog.Get("miaonet_options_fireworks"), settings.Fireworks

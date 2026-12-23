@@ -83,6 +83,8 @@ public sealed partial class MiaoNetContext
 
     public StatusComponent StatusComponent => componentHost.StatusComponent;
 
+    internal CompanionComponent Companion => componentHost.Companion;
+
     public MiaoNetContext()
     {
         RuntimeHelpers.RunClassConstructor(typeof(MiaoNetFont).TypeHandle);
@@ -93,6 +95,7 @@ public sealed partial class MiaoNetContext
         packetProcessor = new(frameBuffer, requestHandler);
         packetProcessor.PlayerJoined += LoadAvatarFor;
         componentHost = new(this);
+        avatarLoader.Loaded += Companion.AvatarLoaded;
     }
 
     public void QueueConnect()
@@ -213,23 +216,9 @@ public sealed partial class MiaoNetContext
         OnConnected();
         if (!ReferenceEquals(connectionState, connected))
             return;
-        StartAvatarLoads(connected, packetClientInitial);
-    }
-
-    private void StartAvatarLoads(ConnectedState connected, PacketClientInitial packetClientInitial)
-    {
-        if (!connected.ClientState.ShowAvatar)
-            return;
-
-        Action<Action> postIfCurrent = action => QueueOnMainThread(() =>
-        {
-            if (ReferenceEquals(connected, connectionState))
-                action();
-        });
-
-        foreach (var p in packetClientInitial.Players)
-            avatarLoader.Load(p.PlayerID, p.PlayerInfo, postIfCurrent);
-        avatarLoader.Load(packetClientInitial.PlayerID, packetClientInitial.SelfPlayerInfo, postIfCurrent);
+        if (connected.ClientState.ShowAvatar)
+            foreach (var player in connected.ClientState.AllPlayers)
+                LoadAvatarFor(player);
     }
 
     private void LoadAvatarFor(OnlinePlayer player)
@@ -239,13 +228,12 @@ public sealed partial class MiaoNetContext
             return;
 
         avatarLoader.Load(
-            player.ID,
-            player.Info,
+            player,
             action => QueueOnMainThread(() =>
             {
                 // A player who left within this session must not get a late registration.
                 if (ReferenceEquals(state, ClientState)
-                    && state.TryGetPlayerOrSelf(player.ID, out _))
+                    && state.TryGetPlayerOrSelf(player.ID, out var current) && ReferenceEquals(current, player))
                     action();
             })
         );
@@ -292,6 +280,9 @@ public sealed partial class MiaoNetContext
 
     public void QueuePacket(IContextualPacket packet)
         => QueuePacket(default, packet);
+
+    internal bool TryQueuePacket(IContextualPacket packet)
+        => connectionState is ConnectedState connected && connected.Session.TryQueuePacket(packet);
 
     public void QueuePacket(PacketEnvelope envelope, IContextualPacket packet)
     {

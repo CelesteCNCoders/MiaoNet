@@ -127,7 +127,7 @@ public static class ChatMessageFactory
         => type == ChatMessageType.PrivateMessage ? ColorPrivateChat : ColorChatContent;
 
     // selfName can be null if we don't care about MentionsSelf(for sent private messages)
-    private static (ImmutableArray<ChatTextSegment> Segments, bool MentionsSelf) ParseContent(ClientState state, string text, Color defaultColor, string? selfName)
+    internal static (ImmutableArray<ChatTextSegment> Segments, bool MentionsSelf) ParseContent(ClientState state, string text, Color defaultColor, string? selfName)
     {
         if (string.IsNullOrEmpty(text))
             return (ChatText.Parse(text, defaultColor), false);

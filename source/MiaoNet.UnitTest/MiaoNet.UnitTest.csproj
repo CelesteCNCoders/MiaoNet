@@ -18,6 +18,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\MiaoNet.Client\Companion\*.cs" LinkBase="0-Shared/Companion" />
+    <EmbeddedResource Include="..\MiaoNet.Client\Companion\*.html;..\MiaoNet.Client\Companion\*.js;..\MiaoNet.Client\Companion\*.css" LogicalName="Companion.%(Filename)%(Extension)" />
     <Compile Include="..\MiaoNet.Client\Components\ChatSendTarget.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.Client\Connection\MainThreadRequestAdapter.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.Client\Connection\ClientPacketProcessor.cs" LinkBase="0-Shared" />

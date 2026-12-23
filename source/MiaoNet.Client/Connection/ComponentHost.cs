@@ -19,7 +19,8 @@ internal sealed class ComponentHost
         var chat = ChatComponent = new ChatComponent(context);
         var dm = new DebugMapComponent(context);
         var em = EmoteComponent = new EmoteComponent(context);
-        components = [main, pl, chat, dm, em];
+        Companion = new CompanionComponent(context);
+        components = [main, pl, chat, dm, em, Companion];
         renderableComponents = [dm, chat, pl];
 
         StatusComponent = new StatusComponent(context);
@@ -34,6 +35,8 @@ internal sealed class ComponentHost
     public ChatComponent ChatComponent { get; }
 
     public StatusComponent StatusComponent { get; }
+
+    public CompanionComponent Companion { get; }
 
     public void OnConnected()
         => components.ForEach(c => c.OnConnected());

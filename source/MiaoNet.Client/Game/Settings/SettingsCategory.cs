@@ -3,5 +3,6 @@
 public enum SettingsCategory
 {
     VisualsUI,
-    PlayerList
+    PlayerList,
+    LiveMode
 }

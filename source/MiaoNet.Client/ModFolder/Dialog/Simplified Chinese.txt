@@ -67,10 +67,18 @@ miaonet_options_player_audio_volume= 玩家音频音量
 miaonet_options_interactions= 交互
 miaonet_options_player_interactions= 玩家交互
 miaonet_options_live_mode= 直播模式
-miaonet_options_live_mode_tip= 
+miaonet_options_live_mode_off= 关闭
+miaonet_options_live_mode_on= 开启
+miaonet_options_live_mode_webonly= 仅网页
+miaonet_options_live_mode_tip=
 	这会禁用聊天，拒收来自任何玩家的聊天信息和表情，
-	以及隐藏玩家列表中未知的地图。
+	以及隐藏玩家列表中的未知地图名和房间名。
+	但是可以选择在游戏外的 MiaoNet 网页上继续查看它们。
+	仅网页模式不会影响游戏，只会允许访问 MiaoNet 网页。
 	此选项不会被保存。
+miaonet_options_open_web= 打开 MiaoNet 网页
+miaonet_web_start_failed= 无法启动本机网页，请查看日志。
+miaonet_web_open_failed= 无法打开浏览器，链接已复制到剪贴板，请手动访问。
 miaonet_options_fireworks= 烟花
 miaonet_options_fireworks_tip=
 	是否开启烟花功能。

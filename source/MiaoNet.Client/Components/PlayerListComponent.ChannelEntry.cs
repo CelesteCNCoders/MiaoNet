@@ -5,7 +5,7 @@ namespace Celeste.Mod.MiaoNet;
 
 public sealed partial class PlayerListComponent
 {
-    private sealed class PlayerListChannelEntry
+    internal sealed class PlayerListChannelEntry
     {
         public readonly OnlineChannel Channel;
         public readonly List<PlayerListEntry> Players;

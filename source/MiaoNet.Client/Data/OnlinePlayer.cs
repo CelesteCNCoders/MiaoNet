@@ -10,6 +10,8 @@ public sealed class OnlinePlayer
 
     public PlayerInfo Info { get; set; }
 
+    internal string? AvatarPath { get; set; }
+
     public PlayerLocation Location { get; set; }
 
     public PlayerState? State { get; set; }

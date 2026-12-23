@@ -10,17 +10,21 @@ namespace Celeste.Mod.MiaoNet;
 /// </summary>
 internal sealed class AvatarLoader
 {
-    public void Load(int playerID, PlayerInfo playerInfo, Action<Action> postIfCurrent)
+    public event Action<OnlinePlayer>? Loaded;
+
+    public void Load(OnlinePlayer player, Action<Action> postIfCurrent)
     {
-        string sid = MiaoNetEmojiRegistry.GetAvatarEmojiId(playerID);
+        string sid = MiaoNetEmojiRegistry.GetAvatarEmojiId(player.ID);
         postIfCurrent(() => MiaoNetEmojiRegistry.RegisterAvatar(sid, GFX.Gui["miaonet/placeholder_avatar"]));
-        _ = LoadAsync(sid, playerID, playerInfo, postIfCurrent);
+        _ = LoadAsync(sid, player, postIfCurrent);
     }
 
     public static void Unload() => MiaoNetEmojiRegistry.UnregisterAvatars();
 
-    private static async Task LoadAsync(string sid, int playerID, PlayerInfo playerInfo, Action<Action> postIfCurrent)
+    private async Task LoadAsync(string sid, OnlinePlayer player, Action<Action> postIfCurrent)
     {
+        PlayerInfo playerInfo = player.Info;
+        int playerID = player.ID;
         try
         {
             if (string.IsNullOrEmpty(playerInfo.AvatarUrl))
@@ -46,6 +50,8 @@ internal sealed class AvatarLoader
                     avatarTexture = VirtualContent.CreateTexture(avatarPath);
                     MiaoNetEmojiRegistry.RegisterAvatar(sid, new MTexture(avatarTexture), avatarTexture);
                     avatarTexture = null;
+                    player.AvatarPath = avatarPath;
+                    Loaded?.Invoke(player);
                 }
                 catch (Exception e)
                 {

@@ -301,7 +301,10 @@ public sealed partial class ChatComponent : MiaoNetComponent
         => chatMessageBox.AddChatMessage(message);
 
     public void OnSentPrivateMessage(DateTime dateTime, OnlinePlayer other, string text)
-        => chatMessageBox.AddChatMessage(dateTime, ChatMessageFactory.CreateSentPrivateMessage(ClientState, other, text), null);
+    {
+        context.Companion.SentPrivateMessage(dateTime, other, text);
+        chatMessageBox.AddChatMessage(dateTime, ChatMessageFactory.CreateSentPrivateMessage(ClientState, other, text), null);
+    }
 
     public void ClearChat()
         => chatMessageBox.CleanHistory();

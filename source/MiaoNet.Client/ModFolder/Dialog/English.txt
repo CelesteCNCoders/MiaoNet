@@ -68,11 +68,18 @@ miaonet_options_player_audio_volume= Other Players Audio volume
 miaonet_options_interactions= Interactions
 miaonet_options_player_interactions= Player Interactions
 miaonet_options_live_mode= Live Mode
+miaonet_options_live_mode_off= Off
+miaonet_options_live_mode_on= On
+miaonet_options_live_mode_webonly= Web only
 miaonet_options_live_mode_tip=
-	This will disable chat, block all chat messages 
-	and emotes from any players,
-	and hide unknown maps in the player list.
+	This disables chat, blocks all chat messages and emotes from any player,
+	and hides unknown map names and room names in the player list.
+	You can still view them on the MiaoNet Web page outside the game.
+	Web only does not affect the game; it only allows access to MiaoNet Web.
 	This option will not be saved.
+miaonet_options_open_web= Open MiaoNet Web
+miaonet_web_start_failed= Unable to start the local web page. Check the log.
+miaonet_web_open_failed= Unable to open the browser. The link has been copied to the clipboard; please open it manually.
 miaonet_options_fireworks= Fireworks
 miaonet_options_fireworks_tip=
 	Enables fireworks functionality.

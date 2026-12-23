@@ -13,6 +13,8 @@ CelesteNet 的一个重写, 以期望应对数以百计的蔚蓝联机玩家.
 本项目部分借鉴了 [CelesteNet](https://github.com/0x0ade/CelesteNet)([MIT](https://github.com/0x0ade/CelesteNet/blob/e962823cf9666024fd255db9cb5d72a3a5c4d7c6/LICENSE))
 的一些实现, 约定, 以及使用了一些[图片资源](./source/MiaoNet.Client/ModFolder/Graphics/Atlases/Gui/miaonet).
 
+MiaoNet Web 的 Flarum 主题参考了来自[蔚蓝 MiaoNet 论坛](https://bbs.celemiao.com/)的样式(也即 Flarum 的默认样式).
+
 ## Credits
 
 - sky scale: 绘制了直播模式以及合影模式的图标(`live_mode.png`, `group_photo_mode.png`)
