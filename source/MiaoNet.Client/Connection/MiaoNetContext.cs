@@ -255,6 +255,7 @@ public sealed partial class MiaoNetContext : IPacketSerializationContext
                 item();
 
             StatusComponent.Update();
+            ChatComponent.UpdateBackdrop();
 
             if (!HasConnection)
                 return;
@@ -425,6 +426,7 @@ public sealed partial class MiaoNetContext : IPacketSerializationContext
         BeginRender();
         try
         {
+            ChatComponent.RenderBackdrop();
             if (HasConnection)
                 renderableComponents.ForEach(c => c.Render());
             StatusComponent.Render();

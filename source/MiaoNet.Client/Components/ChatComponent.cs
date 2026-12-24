@@ -14,17 +14,9 @@ public sealed partial class ChatComponent : MiaoNetComponent
         {
             base.Update();
 
-            Level level = SceneAs<Level>();
-
             foreach (Entity e in Engine.Scene[Tags.PauseUpdate])
                 if (e.Active && e is not TextMenu)
                     e.Update();
-
-            level.HudRenderer.BackgroundFade = Calc.Approach(
-                level.HudRenderer.BackgroundFade,
-                level.Paused ? 1f : 0f,
-                8f * Engine.RawDeltaTime
-            );
         }
     }
 
@@ -35,6 +27,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
     private readonly PauseUpdateOverlay dummyOverlay;
 
     private bool active;
+    private float backdropFade;
     private readonly ChatInputBox inputBox;
     private readonly ChatMessageManager messages = new();
     private readonly ChatMessageListView messageList;
@@ -50,6 +43,8 @@ public sealed partial class ChatComponent : MiaoNetComponent
     private readonly ChatSendTarget sendTarget = new();
 
     public bool Active => active;
+
+    public float BackdropFade => backdropFade;
 
     public ChatComponent(MiaoNetContext context)
         : base(context)
@@ -440,6 +435,16 @@ public sealed partial class ChatComponent : MiaoNetComponent
             return null;
 
         return channel;
+    }
+
+    public void UpdateBackdrop()
+        => backdropFade = Calc.Approach(backdropFade, active ? 1f : 0f, 8f * Engine.RawDeltaTime);
+
+    public void RenderBackdrop()
+    {
+        if (backdropFade <= 0f)
+            return;
+        Draw.Rect(-1f, -1f, 1922f, 1082f, Color.Black * backdropFade * 0.7f);
     }
 
     public override void Render()
