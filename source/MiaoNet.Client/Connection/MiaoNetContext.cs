@@ -7,34 +7,21 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace Celeste.Mod.MiaoNet;
 
-public sealed partial class MiaoNetContext : IPacketSerializationContext
+public sealed partial class MiaoNetContext
 {
-    private int currentRequestID;
-    // request id -> on response handler
-    private readonly ConcurrentDictionary<int, Action<IPacketResponse>> pendingRequests;
-    //private int warningTimes;
-
-    private readonly ConnectionLifecycleCoordinator connectionLifecycle;
-    private ConnectionOperation? activeConnectionOperation;
-    private readonly ConcurrentQueue<(long Generation, EnvelopedPacket Packet)> receiveQueue;
+    private ConnectionState? connectionState;
     private readonly ConcurrentQueue<Action> mainThreadQueue;
 
-    private const int FrameQueueBacklogThreshold = 6;
-    private readonly Dictionary<int, Queue<PlayerStateDelta>> frameQueues;
-
-    private readonly List<MiaoNetComponent> components;
-    private readonly List<MiaoNetComponent> renderableComponents;
-    private MiaoServerConnection? connection;
-    private readonly PacketDispatcher packetDispatcher;
-
-    private ClientState? clientState;
+    private static readonly TimeSpan DefaultRequestTimeout = TimeSpan.FromSeconds(10);
+    private readonly PlayerFrameBuffer frameBuffer = new();
+    private readonly AvatarLoader avatarLoader = new();
+    private readonly ComponentHost componentHost;
+    private readonly MainThreadRequestAdapter requestAdapter;
+    private readonly ClientPacketProcessor packetProcessor;
 
     private bool hasComponentFocus;
 
-    /// <summary>Update on Connect() call.</summary>
-    public bool ShowAvatar { get; private set; }
-
-    public event Action<OnlinePlayer, PlayerStateDelta>? FrameTick;
+    public event Action<ClientState>? ClientInitialized;
 
 #if DEBUG
     public string TargetServer { get; set; } = "127.0.0.1";
@@ -69,183 +56,84 @@ public sealed partial class MiaoNetContext : IPacketSerializationContext
         }
     }
 
-    // TODO avoid allowing null values
-    public PooledStringManager? PooledStringManager { get; private set; }
+    public bool HasConnection => connectionState is ConnectedState;
 
-    [NotNull]
-    public PlayerPresenceMessage? PlayerPresenceMessage
-    {
-        get { EnsureState(); return field!; }
-        private set;
-    }
+    public bool IsConnecting => connectionState is ConnectingState;
 
-    PooledStringManager IPacketSerializationContext.PooledStringManager
-    {
-        get { EnsureState(); return PooledStringManager!; }
-    }
+    public bool IsConnected => connectionState is ConnectedState;
 
-    [MemberNotNullWhen(true, nameof(connection), nameof(ClientState), nameof(PlayerPresenceMessage))]
-    public bool HasConnection => connection is not null && clientState is not null;
+    public bool IsDisconnecting => connectionState is DisconnectingState;
 
-    public ClientState? ClientState => clientState;
+    public bool IsBusy => connectionState is not null;
 
-    public MainComponent MainComponent { get; }
+    public ClientState? ClientState => (connectionState as ConnectedState)?.ClientState;
 
-    public EmoteComponent EmoteComponent { get; }
+    internal ClientPacketProcessor PacketProcessor => packetProcessor;
 
-    public ChatComponent ChatComponent { get; }
+    internal PlayerFrameBuffer FrameBuffer => frameBuffer;
 
-    public PlayerListComponent PlayerListComponent { get; }
+    public MainComponent MainComponent => componentHost.MainComponent;
 
-    public StatusComponent StatusComponent { get; }
+    public PlayerListComponent PlayerListComponent => componentHost.PlayerListComponent;
+
+    public EmoteComponent EmoteComponent => componentHost.EmoteComponent;
+
+    public ChatComponent ChatComponent => componentHost.ChatComponent;
+
+    public StatusComponent StatusComponent => componentHost.StatusComponent;
 
     public MiaoNetContext()
     {
         RuntimeHelpers.RunClassConstructor(typeof(MiaoNetFont).TypeHandle);
 
-        receiveQueue = new();
-        pendingRequests = new();
         mainThreadQueue = new();
-        frameQueues = new();
-        connectionLifecycle = new();
-
-        var main = MainComponent = new MainComponent(this);
-        var pl = PlayerListComponent = new PlayerListComponent(this);
-        var chat = ChatComponent = new ChatComponent(this);
-        var dm = new DebugMapComponent(this);
-        var em = EmoteComponent = new EmoteComponent(this);
-        components = [main, pl, chat, dm, em];
-        renderableComponents = [dm, chat, pl];
-
-        StatusComponent = new(this);
-        PacketHandlerRegister r = new();
-        RegisterPacketHandlers(r);
-        packetDispatcher = new(r);
+        requestAdapter = new();
+        ClientRequestPacketHandler requestHandler = new(this);
+        packetProcessor = new(frameBuffer, requestHandler);
+        packetProcessor.PlayerJoined += LoadAvatarFor;
+        componentHost = new(this);
     }
 
-    public void QueueConnect()
-        => mainThreadQueue.Enqueue(new Action(Connect));
+    public void QueueOnMainThread(Action action)
+        => mainThreadQueue.Enqueue(action);
 
     public void Connect()
     {
-        if (activeConnectionOperation is not null)
-            return;
-
-        // TODO hmmm tbh this is ugly, we'd better get a more elegant way to do this
-        ShowAvatar = MiaoNetModule.Settings.ShowAvatar;
-        long generation = connectionLifecycle.Begin();
-#if USE_CELEMIAO_AUTH
-        string? authenticationCode = ClientRC.AuthenticationCode;
-        ConnectionOperation operation = new(
-            generation,
-            ShowAvatar,
-            TargetServer,
-            TargetPort,
-            authenticationCode,
-            MiaoNetModule.Settings.TokenData
-        );
-#else
-        ConnectionOperation operation = new(generation, ShowAvatar, TargetServer, TargetPort);
-#endif
-        activeConnectionOperation = operation;
-
-        Thread connectionThread = new(new ParameterizedThreadStart(ConnectionThread));
-        connectionThread.Name = $"MiaoNet Connection {generation}";
-        connectionThread.IsBackground = true;
-        connectionThread.Start(operation);
-        StatusComponent.ShowStatusMessage(ConnectionStatus.Connecting, true);
+        RequestConnect();
     }
 
     public void OnConnected()
-    {
-        components.ForEach(c => c.OnConnected());
-    }
+        => componentHost.OnConnected();
 
     public void Disconnect()
     {
-        if (activeConnectionOperation is not null)
+        CancelPendingConnect();
+        DisconnectCore();
+    }
+
+    private void DisconnectCore()
+    {
+        if (connectionState is ConnectingState)
         {
-            StatusComponent.ShowStatusMessage(
-                connection is not null ? ConnectionStatus.Disconnected : ConnectionStatus.Cancelled
-            );
+            StatusComponent.ShowStatusMessage(ConnectionStatus.Cancelled);
+            BeginDisconnect();
         }
-        OnDisconnected(activeConnectionOperation?.Generation);
+        else if (connectionState is ConnectedState)
+        {
+            StatusComponent.ShowStatusMessage(ConnectionStatus.Disconnected);
+            BeginDisconnect();
+        }
     }
 
     public void DisconnectByException(Exception exception)
     {
+        CancelPendingConnect();
         StatusComponent.ShowStatusMessage(ConnectionStatus.DisconnectedWithLocalReason(exception.Message));
-        OnDisconnected(activeConnectionOperation?.Generation);
+        BeginDisconnect();
     }
 
     public void OnDisconnected()
-        => OnDisconnected(activeConnectionOperation?.Generation);
-
-    private void OnDisconnected(long? generation)
-    {
-        if (generation is null)
-            return;
-
-        ConnectionOperation? operation = activeConnectionOperation;
-        if (operation is null || operation.Generation != generation.Value)
-            return;
-        if (!connectionLifecycle.TryEnd(generation.Value))
-            return;
-
-        // Stop publishing the connection before invoking extensible cleanup code.
-        // A cleanup callback can fail or re-enter this method, but observers must
-        // never see a live connection paired with an already-cleared client state.
-        activeConnectionOperation = null;
-        connection = null;
-        clientState = null;
-        PlayerPresenceMessage = null;
-        hasComponentFocus = false;
-        PooledStringManager = null;
-
-        List<PacketDisconnected>? terminalPackets = null;
-        List<CleanupStep> cleanupSteps =
-        [
-            new("cancel connection operation", operation.Cancel),
-            new("drain receive queue", () =>
-            {
-                while (receiveQueue.TryDequeue(out var received))
-                {
-                    if (received.Generation == generation.Value && received.Packet.Packet is PacketDisconnected dc)
-                        (terminalPackets ??= []).Add(dc);
-                }
-            }),
-            new("clear pending requests", pendingRequests.Clear),
-            new("clear frame queues", frameQueues.Clear),
-        ];
-        if (components is not null)
-        {
-            cleanupSteps.AddRange(components.Select<MiaoNetComponent, CleanupStep>(component =>
-                new($"disconnect component {component.GetType().FullName}", component.OnDisconnected)));
-        }
-
-        List<CleanupStep> finalSteps =
-        [
-            new("close connection operation", () => operation.CloseConnection(false)),
-        ];
-
-        List<CleanupFailure> failures = [.. BestEffortCleanup.Run(cleanupSteps, finalSteps)];
-
-        if (terminalPackets is not null)
-        {
-            foreach (PacketDisconnected packet in terminalPackets)
-            {
-                failures.AddRange(BestEffortCleanup.Run(
-                    [new("dispatch terminal disconnect packet", () => packetDispatcher.DispatchPacket(default, packet))],
-                    []));
-            }
-        }
-
-        foreach (CleanupFailure failure in failures)
-        {
-            Logger.Error(LT.MiaoNet, $"Failed to {failure.StepName}.");
-            Logger.LogDetailed(failure.Exception, LT.MiaoNet);
-        }
-    }
+        => BeginDisconnect();
 
     public void Update()
     {
@@ -254,26 +142,34 @@ public sealed partial class MiaoNetContext : IPacketSerializationContext
             while (mainThreadQueue.TryDequeue(out var item))
                 item();
 
+            ObserveConnectionState();
+
+            requestAdapter.Update();
+
             StatusComponent.Update();
 
-            if (!HasConnection)
+            if (connectionState is not ConnectedState connected)
                 return;
+
+            MiaoNetSession session = connected.Session;
 
             while (mainThreadQueue.TryDequeue(out var item))
                 item();
 
-            while (receiveQueue.TryDequeue(out var received))
-            {
-                if (connectionLifecycle.IsCurrent(received.Generation))
-                    HandleQueuedPacket(received.Packet.Envelope, received.Packet.Packet);
-            }
+            // A handler may disconnect or replace the session; packets captured from the
+            // old session must not be dispatched into the new state.
+            while (ReferenceEquals(connectionState, connected) && session.TryReadPacket(out EnvelopedPacket frame))
+                packetProcessor.Dispatch(connected.ClientState, frame);
 
-            if (!HasConnection)
+            if (!ReferenceEquals(connectionState, connected))
                 return;
 
-            ConsumeFrameQueues();
+            frameBuffer.Consume(connected.ClientState);
 
-            components.ForEach(c => c.Update());
+            if (!ReferenceEquals(connectionState, connected))
+                return;
+
+            componentHost.Update();
         }
         catch (Exception e)
         {
@@ -283,141 +179,76 @@ public sealed partial class MiaoNetContext : IPacketSerializationContext
         }
     }
 
-    private void OnInitialized(ConnectionOperation operation, MiaoServerConnection connection, PacketClientInitial packetClientInitial)
+    private void OnEstablished(ConnectedState connected)
     {
-        if (!connectionLifecycle.TryMarkConnected(operation.Generation))
+        PacketClientInitial packetClientInitial = connected.Session.Initial;
+        ClientInitialized?.Invoke(connected.ClientState);
+        if (!ReferenceEquals(connectionState, connected))
             return;
-
-#if USE_CELEMIAO_AUTH
-        MiaoNetModule.Settings.LastName = packetClientInitial.SelfPlayerInfo.Name;
-        if (operation.RefreshedAuthenticationData is not null)
-        {
-            MiaoNetModule.Settings.TokenData = operation.RefreshedAuthenticationData;
-            Logger.Info(LT.MiaoNetConnection, "Server sent new auth data, accepted.");
-        }
-        ClientRC.AuthenticationCode = null;
-#endif
-        clientState = new(packetClientInitial);
-        PlayerPresenceMessage = packetClientInitial.PlayerPresenceMessage;
-        PooledStringManager = operation.PooledStringManager;
-        this.connection = connection;
-        ClientInitialized?.Invoke(clientState);
         StatusComponent.ShowStatusMessage(ConnectionStatus.Connected);
         foreach (var line in packetClientInitial.JoinMessage.EnumerateLines())
             ChatComponent.AddLocalChat(MiaoNetChatText.CreateAnnouncement(line.ToString()));
+        if (!ReferenceEquals(connectionState, connected))
+            return;
         OnConnected();
+        if (!ReferenceEquals(connectionState, connected))
+            return;
+        StartAvatarLoads(connected, packetClientInitial);
     }
 
-    // warn: this is called on Connection Thread
-    private bool HandleDirectPacket(ConnectionOperation operation, MiaoServerConnection connection, PacketEnvelope envelope, IContextualPacket packet)
+    private void CleanupGameConnection()
     {
-        if (!connectionLifecycle.IsCurrent(operation.Generation))
-            return true;
+        List<CleanupStep> cleanupSteps =
+        [
+            new("complete disconnected requests", requestAdapter.Disconnect),
+            new("clear frame queues", frameBuffer.Clear),
+        ];
+        cleanupSteps.AddRange(componentHost.DisconnectSteps());
 
-        if (packet is PacketPing)
+        List<CleanupFailure> failures = [.. BestEffortCleanup.Run(cleanupSteps, [])];
+
+        foreach (CleanupFailure failure in failures)
         {
-            connection.QueuePacket(PacketEnvelope.ReplyTo(envelope.RequestID), new PacketPong());
-            return true;
+            Logger.Error(LT.MiaoNet, $"Failed to {failure.StepName}.");
+            Logger.LogDetailed(failure.Exception, LT.MiaoNet);
         }
-        else if (packet is PacketPlayerJoined joined)
-        {
-            if (operation.ShowAvatar)
-            {
-                SynchronizationContext.Current!.Post(async s =>
-                {
-                    PacketPlayerJoined joined = (PacketPlayerJoined)s!;
-                    await SafePrepareAvatarAsync(operation, joined.PlayerID, joined.PlayerInfo);
-                }, joined);
-            }
-        }
-        return false;
+
+        hasComponentFocus = false;
     }
 
-    private async Task SafePrepareAvatarAsync(ConnectionOperation operation, int playerID, PlayerInfo playerInfo)
+    private void StartAvatarLoads(ConnectedState connected, PacketClientInitial packetClientInitial)
     {
-        SafeGuard.Assert(operation.ShowAvatar);
-        try
+        if (!connected.ClientState.ShowAvatar)
+            return;
+
+        Action<Action> postIfCurrent = action => QueueOnMainThread(() =>
         {
-            string sid = $"\0mn_avt_{playerID}";
-
-            if (string.IsNullOrEmpty(playerInfo.AvatarUrl))
-            {
-                QueueForOperation(operation.Generation, () =>
-                {
-                    Emoji.Register(sid, GFX.Gui["miaonet/missing_avatar"], 64, 64);
-                    Emoji.Fill(MiaoNetFont.ENZhsFont);
-                });
-                return;
-            }
-
-            if (!Uri.TryCreate(playerInfo.AvatarUrl, UriKind.Absolute, out Uri? uri))
-            {
-                Logger.Warn(LT.MiaoNetAvatar, $"Invalid URL \"{playerInfo.AvatarUrl}\" for player {playerInfo.DisplayName}.");
-                QueueForOperation(operation.Generation, () =>
-                {
-                    Emoji.Register(sid, GFX.Gui["miaonet/missing_avatar"], 64, 64);
-                    Emoji.Fill(MiaoNetFont.ENZhsFont);
-                });
-                return;
-            }
-
-            string avatarPath = await AvatarManager.GetAsync(uri);
-
-            QueueForOperation(operation.Generation, () =>
-            {
-                MTexture tex;
-                try
-                {
-                    tex = new(VirtualContent.CreateTexture(avatarPath));
-                }
-                catch (Exception e)
-                {
-                    Logger.Error(LT.MiaoNetAvatar, $"Failed to create a texture from \"{playerInfo.AvatarUrl}\" for player {playerInfo.DisplayName}.");
-                    Logger.LogDetailed(e);
-                    tex = GFX.Gui["miaonet/missing_avatar"];
-                }
-                Emoji.Register(sid, tex, 64, 64);
-                Emoji.Fill(MiaoNetFont.ENZhsFont);
-            });
-        }
-        catch (Exception e)
-        {
-            Logger.Error(
-                LT.MiaoNetAvatar,
-                $"Error while preparing the avatar of {playerInfo} (id {playerID}), url: {playerInfo.AvatarUrl}."
-            );
-            Logger.LogDetailed(e);
-        }
-    }
-
-    private void QueueForOperation(long generation, Action action)
-    {
-        mainThreadQueue.Enqueue(() =>
-        {
-            if (connectionLifecycle.IsCurrent(generation))
+            if (ReferenceEquals(connected, connectionState))
                 action();
         });
+
+        foreach (var p in packetClientInitial.Players)
+            avatarLoader.Load(p.PlayerID, p.PlayerInfo, postIfCurrent);
+        avatarLoader.Load(packetClientInitial.PlayerID, packetClientInitial.SelfPlayerInfo, postIfCurrent);
     }
 
-    private void HandleQueuedPacket(PacketEnvelope envelope, IContextualPacket packet)
+    private void LoadAvatarFor(OnlinePlayer player)
     {
-        if (envelope.IsResponse)
-        {
-            if (pendingRequests.TryRemove(envelope.RequestID, out var handler))
+        ClientState? state = ClientState;
+        if (state is null || !state.ShowAvatar)
+            return;
+
+        avatarLoader.Load(
+            player.ID,
+            player.Info,
+            action => QueueOnMainThread(() =>
             {
-                handler((IPacketResponse)packet);
-            }
-            else
-            {
-                Logger.Warn(LT.MiaoNet, $"Unknown response id: {envelope.RequestID}.");
-            }
-        }
-        else
-        {
-            bool handled = packetDispatcher.DispatchPacket(envelope, packet);
-            if (!handled)
-                Logger.Warn(LT.MiaoNet, $"Unhandled packet type: {packet.GetType()}.");
-        }
+                // A player who left within this session must not get a late registration.
+                if (ReferenceEquals(state, ClientState)
+                    && state.TryGetPlayerOrSelf(player.ID, out _))
+                    action();
+            })
+        );
     }
 
     public void Render()
@@ -426,8 +257,8 @@ public sealed partial class MiaoNetContext : IPacketSerializationContext
         try
         {
             if (HasConnection)
-                renderableComponents.ForEach(c => c.Render());
-            StatusComponent.Render();
+                componentHost.RenderConnected();
+            componentHost.RenderStatus();
         }
         catch (Exception e)
         {
@@ -464,36 +295,39 @@ public sealed partial class MiaoNetContext : IPacketSerializationContext
 
     public void QueuePacket(PacketEnvelope envelope, IContextualPacket packet)
     {
-        SafeGuard.Assert(HasConnection);
-        connection.QueuePacket(envelope, packet);
+        SafeGuard.Assert(connectionState is ConnectedState);
+        ((ConnectedState)connectionState).Session.TryQueuePacket(envelope, packet);
     }
 
-    public void Request<TResponse>(IPacketRequest<TResponse> request, Action<TResponse> callback)
-        where TResponse : IPacketResponse
-        => Request(request, callback, CancellationToken.None);
-
-    // TODO support cancelling request
-    // or... do we actually need it?
-    private void Request<TResponse>(
-        IPacketRequest<TResponse> packet, Action<TResponse> onResponse,
-        CancellationToken token
+    /// <summary>
+    /// Sends a request over the live session. The completion callback runs once on the game
+    /// main thread, from Update or during disconnection. A connection that becomes unavailable
+    /// before delivery produces ConnectionEnded, even if its response has already arrived.
+    /// </summary>
+    public void Request<TResponse>(
+        IPacketRequest<TResponse> request,
+        Action<RequestResult<TResponse>> onCompleted,
+        TimeSpan? timeout = null
     ) where TResponse : IPacketResponse
     {
-        _ = token;
-        int id = Interlocked.Increment(ref currentRequestID);
-
-        bool success = pendingRequests.TryAdd(id, (res) => onResponse((TResponse)res));
-        SafeGuard.Assert(success);
-        QueuePacket(PacketEnvelope.FromRequest(id), packet);
+        SafeGuard.Assert(connectionState is ConnectedState);
+        ConnectedState connected = (ConnectedState)connectionState;
+        Task<RequestResult<TResponse>> task = connected.Session.RequestAsync(
+            request,
+            timeout ?? DefaultRequestTimeout,
+            CancellationToken.None
+        );
+        requestAdapter.Track(
+            task,
+            () => ReferenceEquals(connected, connectionState),
+            onCompleted
+        );
     }
 
     public void Response<TResponse>(PacketEnvelope requestEnvelope, TResponse response)
         where TResponse : IPacketResponse
-        => QueuePacket(PacketEnvelope.ReplyTo(requestEnvelope.RequestID), response);
-
-    [MemberNotNull(nameof(connection), nameof(ClientState), nameof(PlayerPresenceMessage))]
-    private void EnsureState()
     {
-        SafeGuard.Assert(HasConnection);
+        SafeGuard.Assert(connectionState is ConnectedState);
+        ((ConnectedState)connectionState).Session.TryRespond(requestEnvelope, response);
     }
 }

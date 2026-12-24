@@ -22,6 +22,7 @@ public static class AvatarManager
     private static readonly string PathAvatarCache;
 
     private static readonly HttpClient httpClient;
+    private static readonly Task cacheMigration;
 
     private static readonly ConcurrentDictionary<Uri, Task<string>> runningFetches = new();
 
@@ -37,7 +38,7 @@ public static class AvatarManager
         httpClient.DefaultRequestHeaders.Add("User-Agent", ua);
         Logger.Info(LT.MiaoNetAvatar, $"Using User-Agent {ua}.");
 
-        MigrateLegacyCache();
+        cacheMigration = Task.Run(MigrateLegacyCache);
     }
 
     public static Task<string> GetAsync(Uri uri)
@@ -59,6 +60,8 @@ public static class AvatarManager
     {
         try
         {
+            // Even after migration, a cache hit can perform all its file I/O synchronously.
+            await cacheMigration.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
             completion.SetResult(await FetchAsync(uri));
         }
         catch (Exception e)

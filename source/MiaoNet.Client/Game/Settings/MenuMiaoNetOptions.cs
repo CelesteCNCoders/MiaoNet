@@ -27,17 +27,33 @@ public static class MenuMiaoNetOptions
 
         // -- MiaoNet --
 
+        var context = MiaoNetModule.Instance.MiaoNetContext;
         item = new TextMenu.OnOff(
             Dialog.Get("miaonet_options_connected"),
-            MiaoNetModule.Instance.MiaoNetContext.HasConnection
+            context.IsConnecting || context.IsConnected
         ).Change(v =>
         {
-            var context = MiaoNetModule.Instance.MiaoNetContext;
             if (v)
                 context.Connect();
             else
                 context.Disconnect();
         });
+        // The previous connection is still being released; nothing can be started yet.
+        item.Disabled = context.IsDisconnecting;
+        // Connection state can change while the menu is open (failure, kick, reconnect);
+        // keep the toggle in sync without firing the change handler.
+        var connectionToggle = (TextMenu.OnOff)item;
+        item.OnUpdate = () =>
+        {
+            int targetIndex = context.IsConnecting || context.IsConnected ? 1 : 0;
+            if (connectionToggle.Index != targetIndex)
+            {
+                connectionToggle.PreviousIndex = connectionToggle.Index;
+                connectionToggle.Index = targetIndex;
+            }
+
+            connectionToggle.Disabled = context.IsDisconnecting;
+        };
         menu.Add(item);
 
         #region Login State
