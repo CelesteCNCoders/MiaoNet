@@ -10,10 +10,13 @@ namespace Celeste.Mod.MiaoNet;
 /// </summary>
 internal sealed class AvatarLoader
 {
+    // Must be called on the main thread.
     public void Load(int playerID, PlayerInfo playerInfo, Action<Action> postIfCurrent)
     {
         string sid = $"\0mn_avt_{playerID}";
-        postIfCurrent(() => RegisterAvatar(sid, GFX.Gui["miaonet/placeholder_avatar"]));
+        // Register synchronously before any message created in the same PlayerJoined dispatch
+        // caches a layout that would otherwise measure the literal emoji token.
+        RegisterAvatar(sid, GFX.Gui["miaonet/placeholder_avatar"]);
         _ = LoadAsync(sid, playerID, playerInfo, postIfCurrent);
     }
 
