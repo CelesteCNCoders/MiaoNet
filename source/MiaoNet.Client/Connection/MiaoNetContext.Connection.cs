@@ -38,20 +38,21 @@ partial class MiaoNetContext
     private sealed class DisconnectingState : ConnectionState
     {
         public DisconnectingState(MiaoNetSessionLifetime lifetime) : base(lifetime) { }
+
+        public bool PendingConnect { get; set; }
     }
 
     private void RequestConnect()
     {
         if (connectionState is ConnectingState or ConnectedState)
             return;
-        if (connectionState is DisconnectingState)
+        if (connectionState is DisconnectingState disconnecting)
         {
             // The previous connection has not been fully released yet; remember the intent
             // so it can start right after the state becomes idle again.
-            pendingConnect = true;
+            disconnecting.PendingConnect = true;
             return;
         }
-        pendingConnect = false;
 
         var settings = MiaoNetModule.Settings;
         var language = GameLanguage.GetLanguageCode(Dialog.Language.Id);
@@ -135,11 +136,8 @@ partial class MiaoNetContext
 
         connectionState = null;
 
-        if (pendingConnect)
-        {
-            pendingConnect = false;
+        if (disconnecting.PendingConnect)
             Connect();
-        }
     }
 
     private void ObserveConnectionState()

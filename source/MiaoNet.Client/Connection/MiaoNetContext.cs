@@ -10,7 +10,6 @@ namespace Celeste.Mod.MiaoNet;
 public sealed partial class MiaoNetContext
 {
     private ConnectionState? connectionState;
-    private bool pendingConnect;
     private readonly ConcurrentQueue<Action> mainThreadQueue;
 
     private static readonly TimeSpan DefaultRequestTimeout = TimeSpan.FromSeconds(10);
@@ -108,7 +107,7 @@ public sealed partial class MiaoNetContext
 
     public void Disconnect()
     {
-        pendingConnect = false;
+        CancelPendingConnect();
         DisconnectCore();
     }
 
@@ -128,9 +127,15 @@ public sealed partial class MiaoNetContext
 
     public void DisconnectByException(Exception exception)
     {
-        pendingConnect = false;
+        CancelPendingConnect();
         StatusComponent.ShowStatusMessage(ConnectionStatus.DisconnectedWithLocalReason(exception.Message));
         BeginDisconnect();
+    }
+
+    private void CancelPendingConnect()
+    {
+        if (connectionState is DisconnectingState disconnecting)
+            disconnecting.PendingConnect = false;
     }
 
     public void OnDisconnected()
