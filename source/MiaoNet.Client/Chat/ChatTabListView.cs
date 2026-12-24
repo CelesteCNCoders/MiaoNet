@@ -41,7 +41,7 @@ internal sealed class ChatTabListView(ChatMessageManager messages)
             float tabW = MathF.Floor(tabWidth);
 
             float bgAlpha = isActive ? 0.55f : (isFocused ? 0.35f : 0.15f);
-            Draw.Rect(tabX, tabY, tabW, lineHeight, Color.Black * bgAlpha);
+            MiaoNetBlur.DrawBackgroundRect(tabX, tabY, tabW, lineHeight, Color.Black * bgAlpha);
 
             if (isFocused)
             {

@@ -60,6 +60,20 @@ internal sealed class ChatMessageListView(ChatMessageManager chatMessageManager)
         scroll = 0f;
     }
 
+    public bool HasVisibleMessages(bool active)
+    {
+        var chatLog = GetChatLog(active);
+        if (chatLog.Count == 0)
+            return false;
+        if (active)
+            return true;
+
+        // rendering walks from the newest message and stops at the first fully faded one
+        if (!viewStates.TryGetValue(chatLog[^1], out var state))
+            return true;
+        return state.ShowTimer > 0f || state.FadeOut > 0f;
+    }
+
     public void Update(bool active)
     {
         counterAnimClock += Engine.RawDeltaTime;

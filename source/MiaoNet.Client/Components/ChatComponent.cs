@@ -46,6 +46,8 @@ public sealed partial class ChatComponent : MiaoNetComponent
 
     public float BackdropFade => backdropFade;
 
+    public bool NeedsBackdropBlur => active || backdropFade > 0f || messageList.HasVisibleMessages(active);
+
     public ChatComponent(MiaoNetContext context)
         : base(context)
     {

@@ -490,6 +490,7 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
          */
 
         float scale = MiaoNetModule.Settings.PlayerListUIScaleValue;
+        float backgroundOpacity = MiaoNetModule.Settings.PlayerListBackgroundOpacityValue;
         if (measuredScale != scale || measuredLiveMode != MiaoNetModule.Settings.LiveMode)
         {
             // the scale or live mode moved under the rows
@@ -602,14 +603,20 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
         }
 
         // draw background
+        Color panelColor = new Color(8, 12, 20) * backgroundOpacity;
+        Color panelBorder = Color.White * 0.09f;
+        Color panelHighlight = Color.White * 0.14f;
+        Color accentColor = new Color(120, 192, 255);
         for (int i = 0; i < channelPlayerList.Count; i++)
         {
             float dstX = RectXMargin, dstY = channelYOffsets[i];
             float dstWidth = totalMaxLineWidth + 2 * RectXPadding, dstHeight = channelHeights[i];
 
-            Draw.Rect(dstX, dstY, dstWidth, dstHeight, Color.Black * (0xcc / 255f));
-            Draw.Rect(dstX, dstY, dstWidth, 3f, Color.CornflowerBlue);
-            Draw.Rect(dstX, dstY, 3f, dstHeight, Color.Cyan);
+            MiaoNetBlur.DrawBackgroundRect(dstX, dstY, dstWidth, dstHeight, panelColor);
+
+            float headerHeight = RectYPadding + lineHeight;
+            Draw.Rect(dstX + 1f, dstY + 1f, dstWidth - 2f, headerHeight - 1f, Color.White * 0.035f);
+            Draw.Rect(dstX + RectXPadding, dstY + headerHeight, dstWidth - 2 * RectXPadding, 1f, Color.White * 0.08f);
 
             var players = channelPlayerList[i].Players;
             float curY = dstY + RectYPadding + lineHeight;
@@ -617,8 +624,8 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
             {
                 Color c = (j % 2) switch
                 {
-                    0 => new Color(0x00, 0x00, 0x00, 0x22),
-                    1 => new Color(0x22, 0x22, 0x22, 0x88),
+                    0 => Color.Black * 0.22f,
+                    1 => Color.White * 0.09f,
                 };
                 Draw.Rect(dstX + RectXPadding, curY, dstWidth - 2 * RectXPadding, playerEntryHeight, c);
                 curY += playerEntryHeight;
@@ -627,10 +634,15 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
             if (highlightY is float hy && highlightX is float hx && highlightWidth is float hw
                 && hy >= dstY && hy < dstY + dstHeight)
             {
+                Draw.Rect(hx, hy, hw, playerEntryHeight, Color.White * 0.05f);
                 float blink = 0.5f + 0.5f * MathF.Sin(locateHighlightBlinkTimer * 5f);
-                Color frameColor = Color.Lerp(Color.CornflowerBlue * 0.35f, Color.Cyan, blink);
+                Color frameColor = Color.Lerp(accentColor * 0.35f, new Color(190, 232, 255), blink);
                 Draw.HollowRect(hx, hy, hw, playerEntryHeight, frameColor);
             }
+
+            Draw.Rect(dstX, dstY, dstWidth, 1f, panelHighlight);
+            Draw.HollowRect(dstX, dstY, dstWidth, dstHeight, panelBorder);
+            Draw.Rect(dstX, dstY, 2f, dstHeight, accentColor * 0.8f);
         }
 
         // draw channels
@@ -646,7 +658,7 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
                 position: new(xOffset, curY),
                 justify: Vector2.Zero,
                 scale: Vector2.One * scale,
-                Color.Yellow
+                new Color(255, 226, 160)
             );
             curY += lineHeight;
             // draw players

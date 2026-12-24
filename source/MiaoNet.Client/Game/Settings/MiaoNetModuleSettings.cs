@@ -70,6 +70,12 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
         set { field = value; NotifySettingsChanged(SettingsCategory.VisualsUI); }
     } = 6;
 
+    public int PlayerListBackgroundOpacity
+    {
+        get;
+        set { field = value; NotifySettingsChanged(SettingsCategory.VisualsUI); }
+    } = 8;
+
     public int ChatUIScale
     {
         get;
@@ -87,6 +93,12 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
         get;
         set { field = value; NotifySettingsChanged(SettingsCategory.VisualsUI); }
     } = 8;
+
+    public bool BlurredBackground
+    {
+        get;
+        set { field = value; NotifySettingsChanged(SettingsCategory.VisualsUI); }
+    } = true;
 
     public int ChatTextOpacity
     {
@@ -161,6 +173,8 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
     #region Calculated
 
     [YamlIgnore] public float PlayerListUIScaleValue => GetPowSmoothScaleValue(PlayerListUIScale);
+
+    [YamlIgnore] public float PlayerListBackgroundOpacityValue => PlayerListBackgroundOpacity / 10f;
 
     [YamlIgnore] public float ChatUIScaleValue => GetPowSmoothScaleValue(ChatUIScale);
 

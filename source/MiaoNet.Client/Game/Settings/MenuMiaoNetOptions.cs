@@ -178,6 +178,11 @@ public static class MenuMiaoNetOptions
         uiSubMenu.Add(item);
 
         item = new TextMenuExt.IntSlider(
+            Dialog.Get("miaonet_options_player_list_background_opacity"), 0, 10, settings.PlayerListBackgroundOpacity
+        ).Change(v => settings.PlayerListBackgroundOpacity = v);
+        uiSubMenu.Add(item);
+
+        item = new TextMenuExt.IntSlider(
             Dialog.Get("miaonet_options_chat_ui_scale"), 1, 20, settings.ChatUIScale
         ).Change(v => settings.ChatUIScale = v);
         uiSubMenu.Add(item);
@@ -191,6 +196,13 @@ public static class MenuMiaoNetOptions
             Dialog.Get("miaonet_options_chat_background_opacity"), 0, 10, settings.ChatBackgroundOpacity
         ).Change(v => settings.ChatBackgroundOpacity = v);
         uiSubMenu.Add(item);
+
+        item = new TextMenu.OnOff(
+            Dialog.Get("miaonet_options_blurred_background"),
+            settings.BlurredBackground
+        ).Change(v => settings.BlurredBackground = v);
+        uiSubMenu.Add(item);
+        item.AddDescription(uiSubMenu, menu, Dialog.Clean("miaonet_options_blurred_background_tip"));
 
         item = new TextMenuExt.IntSlider(
             Dialog.Get("miaonet_options_chat_text_opacity"), 0, 10, settings.ChatTextOpacity

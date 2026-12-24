@@ -70,6 +70,7 @@ public sealed class MiaoNetModule : EverestModule
             Everest.Events.Level.OnLoadLevel += Level_OnLoadLevel;
             IL.Celeste.Level.Update += Level_Update;
             SpriteIDTracker.Load();
+            MiaoNetBlur.Load();
             IL.Celeste.Leader.GainFollower += Leader_GainFollower;
             On.Celeste.Overworld.Begin += Overworld_Begin;
             On.Celeste.Player.Added += Player_Added;
@@ -109,6 +110,7 @@ public sealed class MiaoNetModule : EverestModule
         Everest.Events.Level.OnLoadLevel -= Level_OnLoadLevel;
         IL.Celeste.Level.Update -= Level_Update;
         SpriteIDTracker.Unload();
+        MiaoNetBlur.Unload();
         IL.Celeste.Leader.GainFollower -= Leader_GainFollower;
         On.Celeste.Overworld.Begin -= Overworld_Begin;
         On.Celeste.Player.Added -= Player_Added;
@@ -327,6 +329,8 @@ public sealed class MiaoNetModule : EverestModule
     private static void Engine_RenderCore(ILContext il)
     {
         ILCursor cur = new(il);
+
+        cur.EmitDelegate(static () => MiaoNetBlur.BeginFrame(Instance.miaoNetContext));
 
         cur.GotoNext(ins => ins.MatchRet());
         cur.EmitDelegate(static () => Instance.miaoNetContext?.Render());

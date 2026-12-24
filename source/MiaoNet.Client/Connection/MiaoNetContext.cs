@@ -69,6 +69,11 @@ public sealed partial class MiaoNetContext : IPacketSerializationContext
         }
     }
 
+    public bool NeedsBackdropBlur =>
+        HasConnection &&
+        MiaoNetModule.Settings.BlurredBackground &&
+        (ChatComponent.NeedsBackdropBlur || PlayerListComponent.Active);
+
     // TODO avoid allowing null values
     public PooledStringManager? PooledStringManager { get; private set; }
 
@@ -423,10 +428,12 @@ public sealed partial class MiaoNetContext : IPacketSerializationContext
 
     public void Render()
     {
+        bool backdropApplied = MiaoNetBlur.EndFrame(this);
         BeginRender();
         try
         {
-            ChatComponent.RenderBackdrop();
+            if (!backdropApplied)
+                ChatComponent.RenderBackdrop();
             if (HasConnection)
                 renderableComponents.ForEach(c => c.Render());
             StatusComponent.Render();

@@ -114,7 +114,7 @@ internal sealed class ChatItem
             float wi = MathF.Floor(x + width) - xi;
             float hi = MathF.Floor(y + height) - yi;
 
-            Draw.Rect(xi, yi, wi, hi, color);
+            MiaoNetBlur.DrawBackgroundRect(xi, yi, wi, hi, color);
         }
     }
 

@@ -280,11 +280,11 @@ internal sealed class ChatInputBox
         Vector2 fontScale = Vector2.One * scale;
         float lineHeight = MiaoNetFont.ENZhsLineHeight * scale;
         float height = lineHeight + 2 * Padding;
-        Draw.Rect(
-            position: baseLoc - Vector2.UnitY * height,
-            width: Engine.Width - 2 * Margin,
-            height: height,
-            color: Color.Black * (0x7f / 255f)
+        Vector2 backgroundPos = baseLoc - Vector2.UnitY * height;
+        MiaoNetBlur.DrawBackgroundRect(
+            backgroundPos.X, backgroundPos.Y,
+            Engine.Width - 2 * Margin, height,
+            Color.Black * (0x7f / 255f)
         );
 
         if (!string.IsNullOrEmpty(prefix))
@@ -340,41 +340,67 @@ internal sealed class ChatInputBox
             TextInputEXT.SetInputRectangle(finalRect);
         }
 
+        /*
+         *  +--------------------------------------------------+  <- HollowRect: 1px white border
+         *  |  ==============================================  |  <- top highlight, 1px, inset 8px per side
+         *  |                                                  |
+         *  |  +--------------------------------------------+  |  <- selected row fill (inset 4px x, 2px y)
+         *  |  #  completion i (selected)                   |  |     # = 2px accent bar, inset 2px vertically
+         *  |  ----------------------------------------------  |  <- 1px separator above unselected rows
+         *  |    completion i + 1                              |
+         *  |    completion i + 2                              |
+         *  |                                                  |
+         *  +--------------------------------------------------+
+         *  ^ 2px accent bar along the left edge, from cY + 1 to cY + cH - 1
+         *  A black shadow rect offset by (+2, +3) sits behind the panel.
+         */
         if (!inputPaused && HasCompletions)
         {
-            const float CompletionsPadding = 4f;
+            const float CompletionsPaddingX = 12f;
+            const float CompletionsPaddingY = 4f;
+            const float CompletionsRowPaddingY = 4f;
             Vector2 cBaseLoc = textBaseLoc + new Vector2(sizeBeforeCaret.X, -lineHeight - Padding);
-            Vector2 cTextBaseLoc = cBaseLoc + new Vector2(CompletionsPadding, -CompletionsPadding);
             float width = 0f;
-            float totalHeight = lineHeight * completions.Count;
+            float rowHeight = lineHeight + 2 * CompletionsRowPaddingY;
+            float totalHeight = rowHeight * completions.Count;
             foreach (var item in completions)
             {
                 Vector2 size = MiaoNetFont.Measure(item.Display) * scale;
                 width = Math.Max(width, size.X);
             }
             float cX = cBaseLoc.X;
-            float cY = cBaseLoc.Y - totalHeight - CompletionsPadding * 2f;
-            float cW = width + CompletionsPadding * 2f;
-            float cH = totalHeight + CompletionsPadding * 2f;
-            Draw.Rect(cX, cY, cW, cH, Color.Black * (0xaa / 255f));
-            Draw.Rect(cX, cY, cW, 1f, Color.Cyan);
-            Draw.Rect(cX - 3f, cY, 3f, cH, Color.CornflowerBlue);
-            float curY = cTextBaseLoc.Y;
+            float cY = cBaseLoc.Y - totalHeight - CompletionsPaddingY * 2f;
+            float cW = width + CompletionsPaddingX * 2f;
+            float cH = totalHeight + CompletionsPaddingY * 2f;
+            Color accentColor = new Color(120, 192, 255);
+
+            Draw.Rect(cX + 2f, cY + 3f, cW, cH, Color.Black * 0.28f);
+            MiaoNetBlur.DrawBackgroundRect(cX, cY, cW, cH, new Color(8, 12, 20) * 0.78f);
+            Draw.Rect(cX + 8f, cY + 1f, cW - 16f, 1f, Color.White * 0.14f);
+            Draw.HollowRect(cX, cY, cW, cH, Color.White * 0.11f);
+            Draw.Rect(cX, cY + 1f, 2f, cH - 2f, accentColor * 0.9f);
+
+            float textX = cX + CompletionsPaddingX;
             for (int i = completions.Count - 1; i >= 0; i--)
             {
+                float rowTop = cY + CompletionsPaddingY + i * rowHeight;
+                float baseline = rowTop + (rowHeight + lineHeight) * 0.5f;
                 bool selected = i == selectedCompletionIndex;
-                Color c = selected ? Color.White : Color.LightGray;
+                Color c = selected ? Color.White : Color.White * 0.76f;
                 if (selected)
                 {
-                    float sX = cBaseLoc.X;
-                    float sY = curY - lineHeight;
-                    float sW = cW;
-                    float sH = lineHeight;
-                    Draw.Rect(sX, sY, sW, sH, Color.Wheat * (0x22 / 255f));
-                    Draw.Rect(sX - 3f, sY, 3f, sH, Color.Wheat);
+                    float sX = cX + 4f;
+                    float sY = rowTop + 2f;
+                    float sW = cW - 8f;
+                    float sH = rowHeight - 4f;
+                    Draw.Rect(sX, sY, sW, sH, accentColor * 0.18f);
+                    Draw.Rect(sX, sY + 2f, 2f, sH - 4f, accentColor);
                 }
-                MiaoNetFont.Draw(completions[i].Display, new Vector2(cTextBaseLoc.X, curY), Vector2.UnitY, fontScale, c);
-                curY -= lineHeight;
+                else if (i > 0)
+                {
+                    Draw.Rect(textX, rowTop, cW - CompletionsPaddingX * 2f, 1f, Color.White * 0.03f);
+                }
+                MiaoNetFont.Draw(completions[i].Display, new Vector2(textX, baseline), Vector2.UnitY, fontScale, c);
             }
         }
     }
