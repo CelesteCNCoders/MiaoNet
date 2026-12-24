@@ -186,6 +186,7 @@ public static class MenuMiaoNetOptions
             settings.AvatarShape
         ).Change(shape => settings.AvatarShape = shape);
         menu.Add(item);
+        item.AddDescription(menu, Dialog.Clean("miaonet_options_avatar_shape_tip"));
 
         item = new TextMenu.OnOff(
             Dialog.Get("miaonet_options_show_own_name"), settings.ShowOwnName
