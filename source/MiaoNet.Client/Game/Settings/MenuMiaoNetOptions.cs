@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using System.Net;
 using Celeste.Mod.UI;
 using MiaoNet.Shared;
@@ -15,6 +14,32 @@ public static class MenuMiaoNetOptions
         item = new TextMenu.Header(Dialog.Get("miaonet_options_title"));
         menu.Add(item);
     }
+
+#if USE_CELEMIAO_AUTH
+    private const string LoginUrl =
+        "https://bbs.celemiao.com/oauth/authorize?" +
+        "client_id=bN8BOz8IjLk981LFLckBq3XzA6fsDC0d" +
+        "&response_type=code" +
+        "&redirect_uri=http://localhost:21472/auth" +
+        "&scope=celeste.read";
+
+    /// <summary>
+    /// Starts the local redirect listener and opens the browser
+    /// on the MiaoNet forum authorization page.
+    /// </summary>
+    public static void StartLogin()
+    {
+        ClientRC.Start();
+        int ret = SDL2.SDL.SDL_OpenURL(LoginUrl);
+        if (ret != 0)
+        {
+            TextInput.SetClipboardText(LoginUrl);
+            var context = MiaoNetModule.Instance.MiaoNetContext;
+            string msg = Dialog.Get("miaonet_options_login_open_failed");
+            context.StatusComponent.ShowStatusMessage(msg);
+        }
+    }
+#endif
 
     public static void BuildMenu(TextMenu menu, bool inGame)
     {
@@ -64,24 +89,7 @@ public static class MenuMiaoNetOptions
 #if USE_CELEMIAO_AUTH
         item = new TextMenu.Button(Dialog.Get("miaonet_options_login"))
         {
-            OnPressed = () =>
-            {
-                ClientRC.Start();
-
-                string url = "https://bbs.celemiao.com/oauth/authorize?" +
-                    "client_id=bN8BOz8IjLk981LFLckBq3XzA6fsDC0d" +
-                    "&response_type=code" +
-                    "&redirect_uri=http://localhost:21472/auth" +
-                    "&scope=celeste.read";
-                int ret = SDL2.SDL.SDL_OpenURL(url);
-                if (ret != 0)
-                {
-                    TextInput.SetClipboardText(url);
-                    var context = MiaoNetModule.Instance.MiaoNetContext;
-                    string msg = Dialog.Get("miaonet_options_login_open_failed");
-                    context.StatusComponent.ShowStatusMessage(msg);
-                }
-            }
+            OnPressed = StartLogin
         };
         menu.Add(item);
         item.AddDescription(menu, Dialog.Clean("miaonet_options_login_tip"));
@@ -362,15 +370,12 @@ public static class MenuMiaoNetOptions
         menu.Add(item);
         item.AddDescription(menu, Dialog.Clean("miaonet_options_fireworks_tip"));
 
-        item = new TextMenu.Button(
-            Dialog.Get("miaonet_options_open_emotes_file")
-        ).Pressed(MiaoNetModule.Instance.OpenEmotesFile);
-        menu.Add(item);
-        item.AddDescription(menu, Dialog.Clean("miaonet_options_open_emotes_file_tip"));
+        menu.Add(new TextMenu.OnOff(
+            Dialog.Get("miaonet_options_emote_editor_mouse"), settings.UseMouseInEmoteEditor
+        ).Change(v => settings.UseMouseInEmoteEditor = v));
 
-        item = new TextMenu.Button(
-            Dialog.Get("miaonet_options_reload_emote_settings")
-        ).Pressed(MiaoNetModule.Instance.LoadEmotes);
+        item = new TextMenu.Button(Dialog.Get("miaonet_options_emote_editor"))
+            .Pressed(() => OpenEmoteEditor(menu));
         menu.Add(item);
 
         #endregion
@@ -422,7 +427,55 @@ public static class MenuMiaoNetOptions
 
         #endregion
 
+        if (!inGame)
+        {
+            item = new TextMenu.Button(Dialog.Get("miaonet_options_open_oobe")).Pressed(() =>
+            {
+                menu.SceneAs<Overworld>().Goto<OuiMiaoNetOobe>();
+            });
+            menu.Add(item);
+        }
+
         AddKeyBindingsSection(menu, inGame);
+    }
+
+    internal static void OpenEmoteEditor(TextMenu returnMenu)
+    {
+        var scene = returnMenu.Scene;
+        bool returnMenuWasVisible = returnMenu.Visible;
+        float returnMenuX = returnMenu.X;
+        returnMenu.Focused = false;
+
+        void ReturnToMenu()
+        {
+            Audio.Play(SFX.ui_main_button_back);
+            returnMenu.Visible = returnMenuWasVisible;
+            TweenMenuX(
+                returnMenu,
+                returnMenuX - Engine.Width,
+                returnMenuX,
+                () => returnMenu.Focused = true
+            );
+        }
+
+        var editorMenu = new MiaoNetEmoteEditorMenu(ReturnToMenu);
+        scene.Add(editorMenu);
+        editorMenu.FlyIn();
+        TweenMenuX(
+            returnMenu,
+            returnMenuX,
+            returnMenuX - Engine.Width,
+            () => returnMenu.Visible = false
+        );
+    }
+
+    private static void TweenMenuX(TextMenu menu, float fromX, float toX, Action onComplete)
+    {
+        menu.X = fromX;
+        Tween.Set(menu, Tween.TweenMode.Oneshot, 0.25f, Ease.QuadInOut, t =>
+        {
+            menu.X = MathHelper.Lerp(fromX, toX, t.Eased);
+        }).OnComplete = _ => onComplete();
     }
 
     public static void AddKeyBindingsSection(TextMenu menu, bool _)
@@ -526,16 +579,6 @@ public static class MenuMiaoNetOptions
             AddMapForceLabel(Dialog.Get("miaonet_options_button_create_fireworks"), settings.CreateFireworksButton.Binding);
             AddMapForceLabel(Dialog.Get("miaonet_options_button_player_list_scroll_up"), settings.PlayerListScrollUp.Binding);
             AddMapForceLabel(Dialog.Get("miaonet_options_button_player_list_scroll_down"), settings.PlayerListScrollDown.Binding);
-
-            while (settings.EmoteButtons.Count < settings.Emotes.Count)
-                settings.EmoteButtons.Add(new());
-
-            Add(new SubHeader(Dialog.Get("miaonet_options_button_emotes")));
-            for (int i = 0; i < settings.Emotes.Count; i++)
-                AddMapForceLabel(
-                    PFormat.Format(CultureInfo.CurrentCulture, Dialog.Get("miaonet_options_button_emote_i"), i + 1),
-                    settings.EmoteButtons[i].Binding
-                );
 
             Add(new SubHeader(string.Empty));
             Add(new Button(Dialog.Clean("KEY_CONFIG_RESET"))

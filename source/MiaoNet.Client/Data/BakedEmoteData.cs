@@ -24,18 +24,19 @@ public sealed class BakedEmoteData
         return textures[index];
     }
 
-    private static ImmutableArray<MTexture> BakeTextures(EmoteData emote)
-    {
-        var builder = ImmutableArray.CreateBuilder<MTexture>(emote.Frames.Count);
-
-        Atlas atlas = emote.Category switch
+    internal static Atlas GetAtlas(EmoteAtlasCategory category)
+        => category switch
         {
             EmoteAtlasCategory.Gameplay => GFX.Game,
             EmoteAtlasCategory.Gui => GFX.Gui,
             EmoteAtlasCategory.Portrait => GFX.Portraits,
-            _ => throw new ArgumentException(SR.AtlasCategoryNotFound, nameof(emote))
+            _ => throw new ArgumentException(SR.AtlasCategoryNotFound, nameof(category))
         };
 
+    private static ImmutableArray<MTexture> BakeTextures(EmoteData emote)
+    {
+        var builder = ImmutableArray.CreateBuilder<MTexture>(emote.Frames.Count);
+        Atlas atlas = GetAtlas(emote.Category);
         foreach (var frame in emote.Frames)
         {
             string fullFrameName = $"{emote.Prefix}{frame}";

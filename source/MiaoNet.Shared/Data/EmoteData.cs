@@ -40,21 +40,21 @@ public readonly struct EmoteData : IRefBinarySerializable<EmoteData>
     // <category><fps?>:<prefix> <frame1> <frame2> ... <frameN> !
     public static bool TryParse(string text, out EmoteData emoteData)
     {
-        text = text.Trim();
-
-        if (text.Length == 0)
+        // Leave room for the header, a trailing loop marker and one overflow token.
+        Span<Range> tokens = stackalloc Range[byte.MaxValue + 3];
+        ReadOnlySpan<char> input = text.AsSpan();
+        int count = input.SplitAny(tokens, ReadOnlySpan<char>.Empty, StringSplitOptions.RemoveEmptyEntries);
+        if (count == 0 || count == tokens.Length)
             goto Failed;
 
-        ArraySegment<string> splitParts = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-
-        ReadOnlySpan<char> part1 = splitParts[0].AsSpan();
+        ReadOnlySpan<char> part1 = input[tokens[0]];
         char cateChar = part1[0];
 
         if (!TryParseCategory(cateChar, out var category))
             goto Failed;
 
 
-        int nextColonIndex = part1.Slice(0).IndexOf(':');
+        int nextColonIndex = part1.IndexOf(':');
         if (nextColonIndex == -1)
             goto Failed;
 
@@ -65,24 +65,21 @@ public readonly struct EmoteData : IRefBinarySerializable<EmoteData>
 
         ReadOnlySpan<char> prefix = part1[(nextColonIndex + 1)..];
 
-        ArraySegment<string> frames = splitParts[1..];
+        bool loop = count == 1 || !input[tokens[count - 1]].SequenceEqual("!");
+        int frameCount = count - (loop ? 1 : 2);
+        if (frameCount > byte.MaxValue)
+            goto Failed;
 
-        bool loop = true;
-        if (frames.Count != 0)
+        string[] frames = frameCount == 0 ? [string.Empty] : new string[frameCount];
+        for (int i = 0; i < frameCount; i++)
         {
-            if (frames[^1] == "!")
-            {
-                loop = false;
-                frames = frames[..^1];
-            }
-            else
-            {
-                loop = true;
-            }
+            var frame = input[tokens[i + 1]];
+            if (frame.Length > byte.MaxValue)
+                goto Failed;
+            frames[i] = frame.ToString();
         }
 
-        IReadOnlyList<string> frameList = frames.Count == 0 ? [string.Empty] : frames.ToList();
-        emoteData = new EmoteData(fps, loop, category, prefix.ToString(), frameList);
+        emoteData = new EmoteData(fps, loop, category, prefix.ToString(), frames);
         return true;
     Failed:
         emoteData = default;

@@ -4,6 +4,14 @@ namespace Celeste.Mod.MiaoNet;
 
 public static class MiaoNetGraphics
 {
+    internal static SamplerState HudSampler { get; } = new()
+    {
+        Filter = TextureFilter.MinLinearMagPointMipPoint,
+        AddressU = TextureAddressMode.Clamp,
+        AddressV = TextureAddressMode.Clamp,
+        AddressW = TextureAddressMode.Clamp
+    };
+
     public static Effect RadialAlphaMaskEffect { get; private set; } = null!;
 
     public static void LoadContent()

@@ -22,7 +22,7 @@ public sealed class EmoteWheel : MiaoNetEntity
     private Tween? tween;
 
     private readonly MTexture texBG, texIndicator, texLine;
-    private List<string>? emotes;
+    private List<EmoteSettings>? emotes;
     private readonly List<(BakedEmoteData?, string?)> previews;
 
     private Color TextSelectColorA = Calc.HexToColor("84FF54");
@@ -68,7 +68,7 @@ public sealed class EmoteWheel : MiaoNetEntity
             {
                 if (length >= ActiveThreshold * ActiveThreshold)
                 {
-                    var emotes = MiaoNetModule.Settings.Emotes;
+                    var emotes = MiaoNetModule.Settings.EmoteEntries;
                     if (emotes.Count != 0)
                         OnShouldActive(emotes);
                 }
@@ -139,7 +139,7 @@ public sealed class EmoteWheel : MiaoNetEntity
             if (button.Pressed)
             {
                 button.ConsumePress();
-                string e = emotes![selected + EmotesCountPerPage * page];
+                string e = emotes![selected + EmotesCountPerPage * page].Content;
                 if (string.IsNullOrEmpty(e))
                     return;
                 if (EmoteData.TryParse(e, out EmoteData d))
@@ -154,8 +154,9 @@ public sealed class EmoteWheel : MiaoNetEntity
     {
         SafeGuard.Assert(emotes is not null);
         previews.Clear();
-        foreach (var e in emotes.Skip(EmotesCountPerPage * page).Take(EmotesCountPerPage))
+        foreach (var entry in emotes.Skip(EmotesCountPerPage * page).Take(EmotesCountPerPage))
         {
+            string e = entry.Content;
             if (string.IsNullOrEmpty(e))
             {
                 previews.Add((null, ""));
@@ -168,7 +169,7 @@ public sealed class EmoteWheel : MiaoNetEntity
         }
     }
 
-    private void OnShouldActive(List<string> emotes)
+    private void OnShouldActive(List<EmoteSettings> emotes)
     {
         this.emotes = emotes;
 
