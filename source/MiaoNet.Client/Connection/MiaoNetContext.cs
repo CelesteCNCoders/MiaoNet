@@ -132,12 +132,6 @@ public sealed partial class MiaoNetContext
         BeginDisconnect();
     }
 
-    private void CancelPendingConnect()
-    {
-        if (connectionState is DisconnectingState disconnecting)
-            disconnecting.PendingConnect = false;
-    }
-
     public void OnDisconnected()
         => BeginDisconnect();
 
@@ -185,25 +179,9 @@ public sealed partial class MiaoNetContext
         }
     }
 
-    private void OnInitialized(ConnectingState connecting, MiaoNetSession session)
+    private void OnEstablished(ConnectedState connected)
     {
-        PacketClientInitial packetClientInitial = session.Initial;
-#if USE_CELEMIAO_AUTH
-        MiaoNetModule.Settings.LastName = packetClientInitial.SelfPlayerInfo.Name;
-        byte[]? refreshedAuthenticationData = session.HandshakeAck.AuthenticationData;
-        if (refreshedAuthenticationData is not null)
-        {
-            MiaoNetModule.Settings.TokenData = refreshedAuthenticationData;
-            Logger.Info(LT.MiaoNetConnection, "Server sent new auth data, accepted.");
-        }
-        ClientRC.AuthenticationCode = null;
-#endif
-        ConnectedState connected = new(
-            connecting.Lifetime,
-            session,
-            new ClientState(packetClientInitial, connecting.ShowAvatar)
-        );
-        connectionState = connected;
+        PacketClientInitial packetClientInitial = connected.Session.Initial;
         ClientInitialized?.Invoke(connected.ClientState);
         if (!ReferenceEquals(connectionState, connected))
             return;
@@ -216,6 +194,26 @@ public sealed partial class MiaoNetContext
         if (!ReferenceEquals(connectionState, connected))
             return;
         StartAvatarLoads(connected, packetClientInitial);
+    }
+
+    private void CleanupGameConnection()
+    {
+        List<CleanupStep> cleanupSteps =
+        [
+            new("complete disconnected requests", requestAdapter.Disconnect),
+            new("clear frame queues", frameBuffer.Clear),
+        ];
+        cleanupSteps.AddRange(componentHost.DisconnectSteps());
+
+        List<CleanupFailure> failures = [.. BestEffortCleanup.Run(cleanupSteps, [])];
+
+        foreach (CleanupFailure failure in failures)
+        {
+            Logger.Error(LT.MiaoNet, $"Failed to {failure.StepName}.");
+            Logger.LogDetailed(failure.Exception, LT.MiaoNet);
+        }
+
+        hasComponentFocus = false;
     }
 
     private void StartAvatarLoads(ConnectedState connected, PacketClientInitial packetClientInitial)

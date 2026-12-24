@@ -105,27 +105,17 @@ partial class MiaoNetContext
         EndGameConnection(connectionState.Lifetime);
     }
 
+    private void CancelPendingConnect()
+    {
+        if (connectionState is DisconnectingState disconnecting)
+            disconnecting.PendingConnect = false;
+    }
+
     private void EndGameConnection(MiaoNetSessionLifetime lifetime)
     {
         // Callbacks may request a reconnect. Defer it until both game cleanup and network release finish.
         connectionState = new DisconnectingState(lifetime);
-
-        List<CleanupStep> cleanupSteps =
-        [
-            new("complete disconnected requests", requestAdapter.Disconnect),
-            new("clear frame queues", frameBuffer.Clear),
-        ];
-        cleanupSteps.AddRange(componentHost.DisconnectSteps());
-
-        List<CleanupFailure> failures = [.. BestEffortCleanup.Run(cleanupSteps, [])];
-
-        foreach (CleanupFailure failure in failures)
-        {
-            Logger.Error(LT.MiaoNet, $"Failed to {failure.StepName}.");
-            Logger.LogDetailed(failure.Exception, LT.MiaoNet);
-        }
-
-        hasComponentFocus = false;
+        CleanupGameConnection();
         TryCompleteDisconnect();
     }
 
@@ -187,7 +177,24 @@ partial class MiaoNetContext
             return;
         }
 
-        OnInitialized(connecting, session);
+        PacketClientInitial packetClientInitial = session.Initial;
+#if USE_CELEMIAO_AUTH
+        MiaoNetModule.Settings.LastName = packetClientInitial.SelfPlayerInfo.Name;
+        byte[]? refreshedAuthenticationData = session.HandshakeAck.AuthenticationData;
+        if (refreshedAuthenticationData is not null)
+        {
+            MiaoNetModule.Settings.TokenData = refreshedAuthenticationData;
+            Logger.Info(LT.MiaoNetConnection, "Server sent new auth data, accepted.");
+        }
+        ClientRC.AuthenticationCode = null;
+#endif
+        ConnectedState connected = new(
+            connecting.Lifetime,
+            session,
+            new ClientState(packetClientInitial, connecting.ShowAvatar)
+        );
+        connectionState = connected;
+        OnEstablished(connected);
     }
 
     private void CompleteSession(ConnectedState connected)
