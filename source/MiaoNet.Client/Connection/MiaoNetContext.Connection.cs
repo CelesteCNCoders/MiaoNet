@@ -1,4 +1,3 @@
-using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using MiaoNet.ClientShared;
 using MiaoNet.Shared;
@@ -169,19 +168,8 @@ partial class MiaoNetContext
             return;
 
         connecting.DisplayedStage = stage;
-        StatusComponent.ShowStatusMessage(DescribeEstablishProgress(stage.Value), true);
+        StatusComponent.ShowStatusMessage(ConnectionStatus.DescribeEstablishProgress(stage.Value), true);
     }
-
-    private static string DescribeEstablishProgress(ConnectionEstablishStage stage)
-        => stage switch
-        {
-            ConnectionEstablishStage.Tcp => ConnectionStatus.ConnectingTcp,
-            ConnectionEstablishStage.Tls => ConnectionStatus.ConnectingTls,
-            ConnectionEstablishStage.VersionCheck => ConnectionStatus.CheckingVersion,
-            ConnectionEstablishStage.Authenticating => ConnectionStatus.Authenticating,
-            ConnectionEstablishStage.Initializing => ConnectionStatus.WaitingInitialData,
-            _ => ConnectionStatus.Connecting,
-        };
 
     private void CompleteEstablish(ConnectingState connecting)
     {
@@ -196,7 +184,7 @@ partial class MiaoNetContext
             if (e is ConnectionException { AuthenticationResult: AuthenticationResultType.InvalidTokenData })
                 ClientRC.AuthenticationCode = null;
 #endif
-            StatusComponent.ShowStatusMessage(DescribeEstablishFailure(e));
+            StatusComponent.ShowStatusMessage(ConnectionStatus.DescribeEstablishFailure(e));
             EndGameConnection(connecting.Lifetime);
             return;
         }
@@ -210,74 +198,7 @@ partial class MiaoNetContext
         if (end.Kind == ConnectionEndKind.RemoteDisconnect)
             Logger.Info(LT.MiaoNetConnection, $"Received a disconnect packet: reason {end.RemoteReason}, message \"{end.Message}\".");
 
-        StatusComponent.ShowStatusMessage(DescribeEnd(end));
+        StatusComponent.ShowStatusMessage(ConnectionStatus.DescribeEnd(end));
         EndGameConnection(connected.Lifetime);
     }
-
-    private static string DescribeEnd(ConnectionEndInfo end)
-        => end.Kind switch
-        {
-            ConnectionEndKind.RemoteDisconnect when end.RemoteReason is DisconnectReason.Kicked && end.Message is not null
-                => ConnectionStatus.Kicked(end.Message),
-            ConnectionEndKind.RemoteDisconnect when end.Message is not null
-                => end.Message,
-            ConnectionEndKind.RemoteDisconnect
-                => ConnectionStatus.Disconnected,
-            ConnectionEndKind.IdleTimeout
-                => ConnectionStatus.ConnectionIdleTimedOut,
-            ConnectionEndKind.Error when end.Error is not null
-                => ConnectionStatus.DisconnectedWithReason(end.Error.Message),
-            _ => ConnectionStatus.Disconnected,
-        };
-
-    private static string DescribeEstablishFailure(Exception exception)
-    {
-        if (exception is ConnectionException connectionException)
-        {
-            return connectionException.FailureKind switch
-            {
-                ConnectionFailureKind.TimedOut => ConnectionStatus.ConnectionAttemptTimedOut,
-                ConnectionFailureKind.VersionMismatch when connectionException.RemoteVersion is not null
-                    => ConnectionStatus.VersionNotMatch(Connection.Version, connectionException.RemoteVersion),
-                ConnectionFailureKind.AuthenticationFailed
-                    => connectionException.AuthenticationResult switch
-                    {
-                        AuthenticationResultType.InvalidTokenData or AuthenticationResultType.LoginExpired
-                            => ConnectionStatus.InvalidTokenData,
-                        AuthenticationResultType.InternalServerError => ConnectionStatus.InternalServerError,
-                        AuthenticationResultType.InvalidPlayerName => ConnectionStatus.InvalidPlayerName,
-                        AuthenticationResultType.Suspended
-                            => connectionException.DeniedReason ?? ConnectionStatus.Suspended,
-                        _ => connectionException.DeniedReason ?? ConnectionStatus.DisconnectedExceptionally,
-                    },
-                ConnectionFailureKind.InvalidInitialData => ConnectionStatus.DisconnectedExceptionally,
-                ConnectionFailureKind.Unexpected => DescribeUnexpectedEstablishFailure(connectionException),
-                _ => throw new ArgumentOutOfRangeException(nameof(connectionException.FailureKind)),
-            };
-        }
-
-        if (exception is MiaoSslException sslException)
-        {
-            if (sslException.X509ChainStatusFlags.HasFlag(X509ChainStatusFlags.RevocationStatusUnknown)
-                || sslException.X509ChainStatusFlags.HasFlag(X509ChainStatusFlags.OfflineRevocation))
-                return ConnectionStatus.ConnectionSslRevocationCheckFailed;
-
-            return ConnectionStatus.ConnectionSslError(
-                sslException.SslPolicyErrors,
-                sslException.X509ChainStatusFlags
-            );
-        }
-
-        return ConnectionStatus.DisconnectedWithReason(exception.Message);
-    }
-
-    private static string DescribeUnexpectedEstablishFailure(ConnectionException exception)
-        => exception.Stage switch
-        {
-            ConnectionEstablishStage.Tls when exception.InnerException is not null
-                => DescribeEstablishFailure(exception.InnerException),
-            ConnectionEstablishStage.Tcp
-                => ConnectionStatus.ConnectFailedWithReason(exception.Message),
-            _ => ConnectionStatus.DisconnectedExceptionally,
-        };
 }
