@@ -28,18 +28,15 @@ public sealed class EmoteComponent : MiaoNetComponent
             return;
 
         var settings = MiaoNetModule.Settings;
-        var emotes = settings.Emotes;
-        var emoteButtons = settings.EmoteButtons;
-        if (emotes.Count == 0 || emoteButtons.Count == 0)
+        if (settings.EmoteEntries.Count == 0)
             return;
 
-        var minCount = Math.Min(emoteButtons.Count, emotes.Count);
-        for (int i = 0; i < minCount; i++)
+        foreach (var entry in settings.EmoteEntries)
         {
-            if (emoteButtons[i].Pressed)
+            if (entry.Button.Pressed)
             {
-                emoteButtons[i].ConsumePress();
-                string content = emotes[i];
+                entry.Button.ConsumePress();
+                string content = entry.Content;
                 if (string.IsNullOrEmpty(content))
                     continue;
                 if (EmoteData.TryParse(content, out EmoteData emoteData))

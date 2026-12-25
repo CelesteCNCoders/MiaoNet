@@ -43,7 +43,7 @@ public sealed partial class MiaoNetContext
         {
             var scene = Engine.Scene;
 #pragma warning disable IDE0260
-            return scene.Entities.Any(e => e is KeyboardConfigUI or ButtonConfigUI) == false &&
+            return scene.Entities.Any(e => e is KeyboardConfigUI or ButtonConfigUI or MiaoNetEmoteEditorMenu) == false &&
                    // we can't check TextInputEXT.IsTextInputActive since ImGuiHelper is always activating it
                    ((scene as Overworld)?.Current is not OuiFileNaming and not UI.OuiModOptionString) &&
                    !scene.Entities.OfType<TextMenu>().Any(m => m.Items.Any(i => i is TextMenuExt.Modal { Visible: true })) &&

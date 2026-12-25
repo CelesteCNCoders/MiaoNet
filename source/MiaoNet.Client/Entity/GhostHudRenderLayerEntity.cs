@@ -1,3 +1,5 @@
+using Celeste.Mod.UI;
+
 namespace Celeste.Mod.MiaoNet;
 
 public sealed class GhostHudRenderLayerEntity : MiaoNetEntity
@@ -9,36 +11,40 @@ public sealed class GhostHudRenderLayerEntity : MiaoNetEntity
 
     public override void Render()
     {
-        var settings = MiaoNetModule.Settings;
-
-
         Level level = SceneAs<Level>();
-
         var entities = level.Tracker.GetEntities<MiaoNetHudEntity>();
         if (entities.Count == 0)
             return;
 
-        Player? player = level.Tracker.GetEntity<Player>();
-        if (player is null || !settings.DistanceBasedOpacity)
+        var settings = MiaoNetModule.Settings;
+        Player? player = settings.DistanceBasedOpacity ? level.Tracker.GetEntity<Player>() : null;
+        Vector2 playerHudCenter = player is null ? default : level.WorldToScreen(player.Center);
+
+        SubHudRenderer.EndRender();
+        SubHudRenderer.BeginRender(sampler: MiaoNetGraphics.HudSampler);
+        try
         {
             foreach (MiaoNetHudEntity entity in entities.Cast<MiaoNetHudEntity>())
             {
-                if (!entity.IsSelf && entity.Visible)
+                if (entity.IsSelf || !entity.Visible)
+                    continue;
+                if (player is null)
+                    entity.HudRender();
+                else
+                    entity.HudRender(GetDistanceOpacity(settings, playerHudCenter, entity.HudCenter, level.Zoom));
+            }
+
+            // Keep local HUD elements above remote players and exempt from distance fading.
+            foreach (MiaoNetHudEntity entity in entities.Cast<MiaoNetHudEntity>())
+            {
+                if (entity.IsSelf && entity.Visible)
                     entity.HudRender();
             }
-            return;
         }
-        else
+        finally
         {
-            Vector2 playerHudCenter = level.WorldToScreen(player.Center);
-            foreach (MiaoNetHudEntity entity in entities.Cast<MiaoNetHudEntity>())
-            {
-                if (!entity.IsSelf && entity.Visible)
-                {
-                    float opacity = GetDistanceOpacity(settings, playerHudCenter, entity.HudCenter, level.Zoom);
-                    entity.HudRender(opacity);
-                }
-            }
+            SubHudRenderer.EndRender();
+            SubHudRenderer.BeginRender();
         }
     }
 

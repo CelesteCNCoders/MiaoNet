@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using System.Net;
 using Celeste.Mod.UI;
 using MiaoNet.Shared;
@@ -362,15 +361,12 @@ public static class MenuMiaoNetOptions
         menu.Add(item);
         item.AddDescription(menu, Dialog.Clean("miaonet_options_fireworks_tip"));
 
-        item = new TextMenu.Button(
-            Dialog.Get("miaonet_options_open_emotes_file")
-        ).Pressed(MiaoNetModule.Instance.OpenEmotesFile);
-        menu.Add(item);
-        item.AddDescription(menu, Dialog.Clean("miaonet_options_open_emotes_file_tip"));
+        menu.Add(new TextMenu.OnOff(
+            Dialog.Get("miaonet_options_emote_editor_mouse"), settings.UseMouseInEmoteEditor
+        ).Change(v => settings.UseMouseInEmoteEditor = v));
 
-        item = new TextMenu.Button(
-            Dialog.Get("miaonet_options_reload_emote_settings")
-        ).Pressed(MiaoNetModule.Instance.LoadEmotes);
+        item = new TextMenu.Button(Dialog.Get("miaonet_options_emote_editor"))
+            .Pressed(() => OpenEmoteEditor(menu));
         menu.Add(item);
 
         #endregion
@@ -423,6 +419,45 @@ public static class MenuMiaoNetOptions
         #endregion
 
         AddKeyBindingsSection(menu, inGame);
+    }
+
+    private static void OpenEmoteEditor(TextMenu settingsMenu)
+    {
+        var scene = settingsMenu.Scene;
+        bool settingsMenuWasVisible = settingsMenu.Visible;
+        float settingsMenuX = settingsMenu.X;
+        settingsMenu.Focused = false;
+
+        void ReturnToSettings()
+        {
+            Audio.Play(SFX.ui_main_button_back);
+            settingsMenu.Visible = settingsMenuWasVisible;
+            TweenMenuX(
+                settingsMenu,
+                settingsMenuX - Engine.Width,
+                settingsMenuX,
+                () => settingsMenu.Focused = true
+            );
+        }
+
+        var editorMenu = new MiaoNetEmoteEditorMenu(ReturnToSettings);
+        scene.Add(editorMenu);
+        editorMenu.FlyIn();
+        TweenMenuX(
+            settingsMenu,
+            settingsMenuX,
+            settingsMenuX - Engine.Width,
+            () => settingsMenu.Visible = false
+        );
+    }
+
+    private static void TweenMenuX(TextMenu menu, float fromX, float toX, Action onComplete)
+    {
+        menu.X = fromX;
+        Tween.Set(menu, Tween.TweenMode.Oneshot, 0.25f, Ease.QuadInOut, t =>
+        {
+            menu.X = MathHelper.Lerp(fromX, toX, t.Eased);
+        }).OnComplete = _ => onComplete();
     }
 
     public static void AddKeyBindingsSection(TextMenu menu, bool _)
@@ -526,16 +561,6 @@ public static class MenuMiaoNetOptions
             AddMapForceLabel(Dialog.Get("miaonet_options_button_create_fireworks"), settings.CreateFireworksButton.Binding);
             AddMapForceLabel(Dialog.Get("miaonet_options_button_player_list_scroll_up"), settings.PlayerListScrollUp.Binding);
             AddMapForceLabel(Dialog.Get("miaonet_options_button_player_list_scroll_down"), settings.PlayerListScrollDown.Binding);
-
-            while (settings.EmoteButtons.Count < settings.Emotes.Count)
-                settings.EmoteButtons.Add(new());
-
-            Add(new SubHeader(Dialog.Get("miaonet_options_button_emotes")));
-            for (int i = 0; i < settings.Emotes.Count; i++)
-                AddMapForceLabel(
-                    PFormat.Format(CultureInfo.CurrentCulture, Dialog.Get("miaonet_options_button_emote_i"), i + 1),
-                    settings.EmoteButtons[i].Binding
-                );
 
             Add(new SubHeader(string.Empty));
             Add(new Button(Dialog.Clean("KEY_CONFIG_RESET"))

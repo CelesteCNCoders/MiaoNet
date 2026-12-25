@@ -76,11 +76,38 @@ miaonet_options_fireworks_tip=
 	是否开启烟花功能。
 	开启后可以发送烟花以及接收来自其他玩家的烟花。
 	此选项不会被保存。
-miaonet_options_open_emotes_file= 打开表情文件
-miaonet_options_open_emotes_file_tip= 
-	使用默认打开方式打开本 Mod 的表情文件，
-	有需要时请选择文本编辑器作为打开方式。
-miaonet_options_reload_emote_settings= 重载表情设置
+miaonet_options_emote_editor_mouse= 表情编辑器使用鼠标
+miaonet_options_emote_editor= 编辑表情
+miaonet_options_emote_editor_roster= 表情
+miaonet_options_emote_editor_edit= 编辑内容
+miaonet_options_emote_editor_preview= 预览
+miaonet_options_emote_editor_animation= 动画
+miaonet_options_emote_editor_text= 文字
+miaonet_options_emote_editor_frame_rate= 帧率
+miaonet_options_emote_editor_loop= 循环
+miaonet_options_emote_editor_play= 播放
+miaonet_options_emote_editor_region= 切换区域
+miaonet_options_emote_editor_done= 完成
+miaonet_options_emote_editor_frames= 帧
+miaonet_options_emote_editor_split= 拆散
+miaonet_options_emote_editor_pick= 选取表情
+miaonet_options_emote_editor_texture_from= 该贴图来自 (0)
+miaonet_options_emote_editor_missing_mod= 未安装此 Mod 的玩家可能无法在表情中看到它
+miaonet_options_emote_editor_add= 加入
+miaonet_options_emote_editor_delete_title= 删除表情？
+miaonet_options_emote_editor_delete= 删除
+miaonet_options_emote_editor_cancel= 取消
+miaonet_options_emote_editor_switch_title= 清空已有帧并切换图集？
+miaonet_options_emote_editor_switch= 切换并清空
+miaonet_options_emote_editor_bind= 按新键设置 Emote 按键
+miaonet_options_emote_editor_save_title= 保存对表情的更改？
+miaonet_options_emote_editor_save= 保存并退出
+miaonet_options_emote_editor_empty_title= 存在 (0) 个空表情
+miaonet_options_emote_editor_remove_empty= 删除空表情并保存
+miaonet_options_emote_editor_continue= 继续编辑
+miaonet_options_emote_editor_discard= 放弃更改
+miaonet_options_emote_editor_invalid= 第 (0) 个表情无法保存
+miaonet_options_emote_editor_back= 返回
 miaonet_options_key_bindings= 按键设置
 
 miaonet_options_behaviours= 行为
@@ -114,8 +141,6 @@ miaonet_options_button_create_fireworks= 生成烟花
 miaonet_options_button_player_list_scroll_up= 向上滚动玩家列表
 miaonet_options_button_player_list_scroll_down= 向下滚动玩家列表
 miaonet_options_button_emote_wheel_send_emote= 表情轮盘发送表情
-miaonet_options_button_emotes= 表情
-miaonet_options_button_emote_i= 发送表情 (0)
 
 miaonet_options_sync_mode_none= 关
 miaonet_options_sync_mode_receive= 仅接收

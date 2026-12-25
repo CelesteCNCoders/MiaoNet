@@ -79,11 +79,38 @@ miaonet_options_fireworks_tip=
 	When enabled, you can send fireworks 
 	and receive them from other players.
 	This option will not be saved.
-miaonet_options_open_emotes_file= Open Emotes File
-miaonet_options_open_emotes_file_tip= 
-	Open the emotes file of this mod.
-	Select a text editor for it if needed.
-miaonet_options_reload_emote_settings= Reload Emote Settings
+miaonet_options_emote_editor_mouse= Use Mouse in Emote Editor
+miaonet_options_emote_editor= Edit Emotes
+miaonet_options_emote_editor_roster= Emotes
+miaonet_options_emote_editor_edit= Edit
+miaonet_options_emote_editor_preview= Preview
+miaonet_options_emote_editor_animation= Animation
+miaonet_options_emote_editor_text= Text
+miaonet_options_emote_editor_frame_rate= Frame Rate
+miaonet_options_emote_editor_loop= Loop
+miaonet_options_emote_editor_play= Play
+miaonet_options_emote_editor_region= Switch Panel
+miaonet_options_emote_editor_done= Done
+miaonet_options_emote_editor_frames= frames
+miaonet_options_emote_editor_split= Split
+miaonet_options_emote_editor_pick= Choose an Emote
+miaonet_options_emote_editor_texture_from= This texture is from (0)
+miaonet_options_emote_editor_missing_mod= Players without this mod may not see it in your emote.
+miaonet_options_emote_editor_add= Add
+miaonet_options_emote_editor_delete_title= Delete emote?
+miaonet_options_emote_editor_delete= Delete
+miaonet_options_emote_editor_cancel= Cancel
+miaonet_options_emote_editor_switch_title= Clear frames and switch atlas?
+miaonet_options_emote_editor_switch= Clear and switch
+miaonet_options_emote_editor_bind= Press a new key to bind this emote
+miaonet_options_emote_editor_save_title= Save emote changes?
+miaonet_options_emote_editor_save= Save and Exit
+miaonet_options_emote_editor_empty_title= Empty emotes: (0)
+miaonet_options_emote_editor_remove_empty= Remove Empty Emotes and Save
+miaonet_options_emote_editor_continue= Continue Editing
+miaonet_options_emote_editor_discard= Discard Changes
+miaonet_options_emote_editor_invalid= Cannot save emote #(0)
+miaonet_options_emote_editor_back= Back
 miaonet_options_key_bindings= Key Bindings
 
 miaonet_options_behaviours= Behaviours
@@ -119,8 +146,6 @@ miaonet_options_button_create_fireworks= Create Fireworks
 miaonet_options_button_player_list_scroll_up= Scroll Up Player List
 miaonet_options_button_player_list_scroll_down= Scroll Down Player List
 miaonet_options_button_emote_wheel_send_emote= Emote Wheel Send Emote
-miaonet_options_button_emotes= Emotes
-miaonet_options_button_emote_i= Send Emote (0)
 
 miaonet_options_sync_mode_none= OFF
 miaonet_options_sync_mode_receive= Receive Only
