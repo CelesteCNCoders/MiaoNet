@@ -2,7 +2,7 @@ using MiaoNet.Shared;
 
 namespace MiaoNet.ClientShared;
 
-public sealed record ConnectionEnd(ConnectionEndKind Kind, string? Message, Exception? Error)
+public sealed record ConnectionEndInfo(ConnectionEndKind Kind, string? Message, Exception? Error)
 {
     public DisconnectReason? RemoteReason { get; init; }
 

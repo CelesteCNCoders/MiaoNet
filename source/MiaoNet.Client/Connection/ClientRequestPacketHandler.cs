@@ -2,11 +2,11 @@ using MiaoNet.Shared;
 
 namespace Celeste.Mod.MiaoNet;
 
-internal sealed class ClientRequestHandler
+internal sealed class ClientRequestPacketHandler
 {
     private readonly MiaoNetContext context;
 
-    public ClientRequestHandler(MiaoNetContext context)
+    public ClientRequestPacketHandler(MiaoNetContext context)
     {
         this.context = context;
     }

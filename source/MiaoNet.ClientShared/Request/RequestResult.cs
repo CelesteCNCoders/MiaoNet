@@ -6,7 +6,7 @@ namespace MiaoNet.ClientShared;
 public readonly record struct RequestResult<TResponse>
     where TResponse : IPacketResponse
 {
-    private RequestResult(RequestResultKind kind, TResponse? response, ConnectionEnd? end)
+    private RequestResult(RequestResultKind kind, TResponse? response, ConnectionEndInfo? end)
     {
         Kind = kind;
         Response = response;
@@ -21,7 +21,7 @@ public readonly record struct RequestResult<TResponse>
     /// The session end for ConnectionEnded when available. Null when the game connection
     /// becomes unavailable before the session's final outcome is delivered.
     /// </summary>
-    public ConnectionEnd? End { get; }
+    public ConnectionEndInfo? End { get; }
 
     public bool IsSuccess => Kind is RequestResultKind.Success;
 
@@ -43,6 +43,6 @@ public readonly record struct RequestResult<TResponse>
     public static RequestResult<TResponse> Canceled
         => new(RequestResultKind.Canceled, default, null);
 
-    public static RequestResult<TResponse> ConnectionEnded(ConnectionEnd? end = null)
+    public static RequestResult<TResponse> ConnectionEnded(ConnectionEndInfo? end = null)
         => new(RequestResultKind.ConnectionEnded, default, end);
 }

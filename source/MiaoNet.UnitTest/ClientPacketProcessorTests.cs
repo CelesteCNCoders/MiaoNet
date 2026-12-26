@@ -65,7 +65,7 @@ public sealed class ClientPacketProcessorTests
         remote.Location = state.Self.Location;
         remote.State = CreatePlayerState();
         PlayerFrameBuffer buffer = new();
-        return (state, remote, buffer, new ClientPacketProcessor(buffer, new ClientRequestHandler()));
+        return (state, remote, buffer, new ClientPacketProcessor(buffer, new ClientRequestPacketHandler()));
     }
 
     private static PlayerStateDelta CreateDelta(PlayerStateDelta.FrameFlags flags)

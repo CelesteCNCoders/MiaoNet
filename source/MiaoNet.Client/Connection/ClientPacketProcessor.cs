@@ -1,3 +1,4 @@
+using MiaoNet.ClientShared;
 using MiaoNet.Shared;
 
 namespace Celeste.Mod.MiaoNet;
@@ -14,7 +15,7 @@ internal sealed class ClientPacketProcessor
     private readonly PlayerFrameBuffer frameBuffer;
     private readonly ClientPacketDispatcher<ClientState> dispatcher;
 
-    public ClientPacketProcessor(PlayerFrameBuffer frameBuffer, ClientRequestHandler requestHandler)
+    public ClientPacketProcessor(PlayerFrameBuffer frameBuffer, ClientRequestPacketHandler requestHandler)
     {
         this.frameBuffer = frameBuffer;
 
@@ -51,7 +52,7 @@ internal sealed class ClientPacketProcessor
 
     private void RegisterPacketHandlers(
         ClientPacketHandlerRegister<ClientState> r,
-        ClientRequestHandler requestHandler
+        ClientRequestPacketHandler requestHandler
     )
     {
         r.Register<PacketPlayerJoined>(HandlePacket);
@@ -67,7 +68,6 @@ internal sealed class ClientPacketProcessor
         r.Register<PacketBeTeleportedRequest>(requestHandler.HandlePacket);
         r.Register<PacketPingData>(HandlePacket);
         r.Register<PacketCreateFireworks>(HandlePacket);
-        r.Register<PacketDisconnected>(HandlePacket);
         r.Register<PacketPlayerGrabPlayer>(HandlePacket);
         r.Register<PacketPlayerGrabJumpOut>(HandlePacket);
         r.Register<PacketPlayerPlayedAudio>(HandlePacket);
@@ -76,14 +76,6 @@ internal sealed class ClientPacketProcessor
         r.Register<PacketChannelCreated>(HandlePacket);
         r.Register<PacketPlayerChannelMoveFailed>(HandlePacket);
     }
-
-    // The session reports its termination through Completion, so a disconnect packet that
-    // still reaches the game side is informational only.
-    private void HandlePacket(ClientState state, PacketEnvelope envelope, PacketDisconnected packet)
-        => Logger.Info(
-            LT.MiaoNetConnection,
-            $"Received a disconnect packet: reason {packet.Reason}, message \"{packet.Message}\"."
-        );
 
     private void HandlePacket(ClientState state, PacketEnvelope envelope, PacketPlayerJoined packet)
     {

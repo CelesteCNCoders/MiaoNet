@@ -121,7 +121,7 @@ public sealed class ServerConcurrentFrameTests
             [new(channel, new ChannelInfo("main"))], [], [], new("", ""), ""), showAvatar: false);
         foreach (var peer in server.Players.Values.Where(c => c.ID != viewer))
             client.OnNewPlayerJoined(channel, peer.ID, peer.Info, PlayerGlobalFlags.None);
-        ClientPacketProcessor processor = new(new PlayerFrameBuffer(), new ClientRequestHandler());
+        ClientPacketProcessor processor = new(new PlayerFrameBuffer(), new ClientRequestPacketHandler());
         var entries = new Queue<PlayerLocation>(expected[viewer].Where(p => p.InitialState is not null || p.Location.IsInDebugMap)
             .Select(p => p.Location));
         int[] rounds = new int[expected.Count + 1];

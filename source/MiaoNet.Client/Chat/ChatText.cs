@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
 
-namespace Celeste.Mod.ChatInputBox;
+namespace Celeste.Mod.MiaoNet;
 
 [DebuggerDisplay("Count = {Segments.Count}")]
 public sealed class ChatText

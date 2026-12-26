@@ -1,11 +1,8 @@
-using System.Buffers;
-using System.Text;
-using Celeste.Mod.ChatInputBox;
 using MiaoNet.Shared;
 
 namespace Celeste.Mod.MiaoNet;
 
-public sealed class ChatCompletionProvider : ICompletionProvider
+internal sealed class ChatCompletionProvider
 {
     private const StringComparison sc = StringComparison.OrdinalIgnoreCase;
 
@@ -105,9 +102,7 @@ public sealed class ChatCompletionProvider : ICompletionProvider
                     return GetPlayerNameCompletions(state.SelfChannel.Players, part);
                 case CommandSegmentType.PlayerSameMap:
                     return GetPlayerNameCompletions(state.SelfChannel.Players.Where(p =>
-                        !state.Self.Location.IsEmpty
-                        && !p.Location.IsInDebugMap
-                        && p.Location.Map == state.Self.Location.Map), part);
+                        PlayerSyncPolicy.ShouldSyncFrom(sameChannel: true, state.Self.Location, p.Location)), part);
                 case CommandSegmentType.Channel:
                     return from pair in state.Channels
                            let c = pair.Value

@@ -1,4 +1,3 @@
-using Celeste.Mod.ChatInputBox;
 using MiaoNet.ClientShared;
 using MiaoNet.Shared;
 
@@ -27,9 +26,10 @@ public sealed partial class MiaoNetCommand
         /// </summary>
         public void Request<TResponse>(
             IPacketRequest<TResponse> packet,
-            Action<RequestResult<TResponse>> onCompleted
+            Action<RequestResult<TResponse>> onCompleted,
+            TimeSpan? timeout = null
         ) where TResponse : IPacketResponse
-            => MiaoNetContext.Request(packet, onCompleted);
+            => MiaoNetContext.Request(packet, onCompleted, timeout);
 
         public void AddLocalChat(ChatText message)
             => MiaoNetContext.ChatComponent.AddLocalChat(message);

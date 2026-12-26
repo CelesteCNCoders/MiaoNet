@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
-using Celeste.Mod.ChatInputBox;
 
 namespace Celeste.Mod.MiaoNet;
 

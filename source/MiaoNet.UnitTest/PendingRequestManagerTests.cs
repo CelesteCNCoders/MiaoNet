@@ -151,7 +151,7 @@ public sealed class PendingRequestManagerTests
         PendingRequestManager manager = new();
         Task<RequestResult<PacketTeleportResponse>> first = SendTeleport(manager);
         Task<RequestResult<PacketPong>> second = SendPing(manager);
-        ConnectionEnd end = new(ConnectionEndKind.RemoteDisconnect, "bye", null);
+        ConnectionEndInfo end = new(ConnectionEndKind.RemoteDisconnect, "bye", null);
 
         manager.FailAll(end);
 
@@ -168,8 +168,8 @@ public sealed class PendingRequestManagerTests
     public async Task FailAll_OnlyTheFirstEndWins()
     {
         PendingRequestManager manager = new();
-        ConnectionEnd first = new(ConnectionEndKind.Closed, null, null);
-        ConnectionEnd second = new(ConnectionEndKind.Error, "late", null);
+        ConnectionEndInfo first = new(ConnectionEndKind.Closed, null, null);
+        ConnectionEndInfo second = new(ConnectionEndKind.Error, "late", null);
 
         manager.FailAll(first);
         manager.FailAll(second);
@@ -188,7 +188,7 @@ public sealed class PendingRequestManagerTests
         Task<RequestResult<PacketTeleportResponse>> request = SendTeleport(manager);
         Assert.IsFalse(request.IsCompleted);
 
-        ConnectionEnd end = new(ConnectionEndKind.RemoteDisconnect, "kicked", null)
+        ConnectionEndInfo end = new(ConnectionEndKind.RemoteDisconnect, "kicked", null)
         {
             RemoteReason = DisconnectReason.Kicked,
         };
@@ -208,7 +208,7 @@ public sealed class PendingRequestManagerTests
         Assert.AreEqual(1, manager.PendingCount);
         Assert.IsFalse(request.IsCompleted);
 
-        ConnectionEnd end = new(ConnectionEndKind.Closed, null, null);
+        ConnectionEndInfo end = new(ConnectionEndKind.Closed, null, null);
         manager.FailAll(end);
 
         Assert.AreEqual(RequestResultKind.ConnectionEnded, (await request).Kind);

@@ -1,6 +1,6 @@
-namespace Celeste.Mod.ChatInputBox;
+namespace Celeste.Mod.MiaoNet;
 
-public sealed class TextBuffer
+internal sealed class TextBuffer
 {
     public string Text { get; private set; }
 

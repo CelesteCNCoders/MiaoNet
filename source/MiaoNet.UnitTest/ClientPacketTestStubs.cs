@@ -14,7 +14,7 @@ internal static class Logger
     public static void Warn(string tag, string message) { }
 }
 
-internal sealed class ClientRequestHandler
+internal sealed class ClientRequestPacketHandler
 {
     public void HandlePacket(ClientState state, PacketEnvelope envelope, PacketBeTeleportedRequest request)
         => throw new NotSupportedException();

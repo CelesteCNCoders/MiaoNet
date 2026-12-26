@@ -80,7 +80,7 @@ public sealed class ConnectionSessionTests
 
         using var lifetime = MiaoNetSessionLifetime.Start(OptionsFor(port, idleTimeout: TimeSpan.FromMilliseconds(150)));
         await lifetime.Established.WaitAsync(Bound);
-        ConnectionEnd end = await lifetime.Completion.WaitAsync(Bound);
+        ConnectionEndInfo end = await lifetime.Completion.WaitAsync(Bound);
         Assert.AreEqual(ConnectionEndKind.IdleTimeout, end.Kind);
         Assert.IsNull(end.Message);
         Assert.IsNull(end.Error);
@@ -100,7 +100,7 @@ public sealed class ConnectionSessionTests
         );
 
         using var lifetime = MiaoNetSessionLifetime.Start(OptionsFor(port));
-        ConnectionEnd end = await lifetime.Completion.WaitAsync(Bound);
+        ConnectionEndInfo end = await lifetime.Completion.WaitAsync(Bound);
         MiaoNetSession session = await lifetime.Established.WaitAsync(Bound);
 
         Assert.AreEqual(ConnectionEndKind.RemoteDisconnect, end.Kind);
@@ -124,7 +124,7 @@ public sealed class ConnectionSessionTests
 
         using var lifetime = MiaoNetSessionLifetime.Start(OptionsFor(port));
         await lifetime.Established.WaitAsync(Bound);
-        ConnectionEnd end = await lifetime.Completion.WaitAsync(Bound);
+        ConnectionEndInfo end = await lifetime.Completion.WaitAsync(Bound);
 
         Assert.AreEqual(ConnectionEndKind.RemoteDisconnect, end.Kind);
         Assert.AreEqual(DisconnectReason.Timeout, end.RemoteReason);
@@ -147,7 +147,7 @@ public sealed class ConnectionSessionTests
 
         await lifetime.DisposeAsync().AsTask().WaitAsync(Bound);
         Assert.IsTrue(lifetime.Completion.IsCompletedSuccessfully, "DisposeAsync must wait for release.");
-        ConnectionEnd end = await lifetime.Completion;
+        ConnectionEndInfo end = await lifetime.Completion;
         Assert.AreEqual(ConnectionEndKind.Closed, end.Kind, $"End message: {end.Message}");
 
         await serverTask.WaitAsync(Bound);
@@ -167,7 +167,7 @@ public sealed class ConnectionSessionTests
         Parallel.For(0, 16, _ => lifetime.RequestClose());
         Assert.IsFalse(connection.TryQueuePacket(new PacketPing()));
 
-        ConnectionEnd end = await lifetime.Completion.WaitAsync(Bound);
+        ConnectionEndInfo end = await lifetime.Completion.WaitAsync(Bound);
         Assert.AreEqual(ConnectionEndKind.Closed, end.Kind, $"End message: {end.Message}");
         lifetime.RequestClose();
         Assert.AreSame(end, await lifetime.Completion);
@@ -195,7 +195,7 @@ public sealed class ConnectionSessionTests
         lifetime.RequestClose();
         var lateRequest = connection.RequestAsync(new PacketBeTeleportedRequest(0), Bound);
 
-        ConnectionEnd end = await lifetime.Completion.WaitAsync(Bound);
+        ConnectionEndInfo end = await lifetime.Completion.WaitAsync(Bound);
         Assert.AreSame(end, (await lateRequest.WaitAsync(Bound)).End);
         Assert.AreEqual(ConnectionEndKind.Closed, end.Kind, $"End message: {end.Message}");
 
@@ -224,7 +224,7 @@ public sealed class ConnectionSessionTests
         lifetime.RequestClose();
 
         // A game unload may never poll Established again.
-        ConnectionEnd end = await lifetime.Completion.WaitAsync(Bound);
+        ConnectionEndInfo end = await lifetime.Completion.WaitAsync(Bound);
         await peer.WaitAsync(Bound);
         if (lifetime.Established.IsCanceled)
         {
@@ -252,7 +252,7 @@ public sealed class ConnectionSessionTests
         await peer.GetStream().ReadExactlyAsync(new byte[Connection.HandshakeHeadLength + 1], timeout.Token);
         Assert.AreEqual(ConnectionEstablishStage.Tls, lifetime.Stage);
         lifetime.RequestClose();
-        ConnectionEnd end = await lifetime.Completion.WaitAsync(timeout.Token);
+        ConnectionEndInfo end = await lifetime.Completion.WaitAsync(timeout.Token);
         Assert.AreEqual(ConnectionEndKind.Cancelled, end.Kind);
         Assert.IsTrue(lifetime.Established.IsCanceled);
         Assert.IsNull(end.Error);
@@ -270,7 +270,7 @@ public sealed class ConnectionSessionTests
         using var lifetime = MiaoNetSessionLifetime.Start(OptionsFor(
             port, connectTimeout: TimeSpan.FromSeconds(2), stageChanged: stages.Enqueue));
         using TcpClient peer = await listener.AcceptTcpClientAsync(timeout.Token);
-        ConnectionEnd end = await lifetime.Completion.WaitAsync(timeout.Token);
+        ConnectionEndInfo end = await lifetime.Completion.WaitAsync(timeout.Token);
         ConnectionException exception = await Assert.ThrowsAsync<ConnectionException>(
             () => lifetime.Established.WaitAsync(timeout.Token));
 
@@ -295,7 +295,7 @@ public sealed class ConnectionSessionTests
         Task peer = ServeOneClientAsync(listener, ack: rejection);
         using var lifetime = MiaoNetSessionLifetime.Start(OptionsFor(port));
         var exception = await Assert.ThrowsAsync<ConnectionException>(() => lifetime.Established.WaitAsync(Bound));
-        ConnectionEnd end = await lifetime.Completion.WaitAsync(Bound);
+        ConnectionEndInfo end = await lifetime.Completion.WaitAsync(Bound);
         await peer.WaitAsync(Bound);
 
         Assert.AreEqual(ConnectionEstablishStage.Authenticating, exception.Stage);
@@ -325,7 +325,7 @@ public sealed class ConnectionSessionTests
         using var lifetime = MiaoNetSessionLifetime.Start(OptionsFor(port));
         var session = await lifetime.Established.WaitAsync(Bound);
         var result = await session.RequestAsync(new PacketBeTeleportedRequest(0), Bound).WaitAsync(Bound);
-        ConnectionEnd end = await lifetime.Completion.WaitAsync(Bound);
+        ConnectionEndInfo end = await lifetime.Completion.WaitAsync(Bound);
         await peer.WaitAsync(Bound);
 
         Assert.AreEqual(ConnectionEndKind.Error, end.Kind);

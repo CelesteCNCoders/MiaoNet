@@ -2,7 +2,6 @@ using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Runtime.InteropServices;
-using Celeste.Mod.ChatInputBox;
 using MiaoNet.ClientShared;
 using MiaoNet.Shared;
 
@@ -271,7 +270,11 @@ partial class MiaoNetCommand
 
         context.TipMessage(PFormat.Format(Dialog.Get("miaonet_commands_teleport_tip"), player.Info.Name));
 
-        context.Request(new PacketTeleportRequest(player.ID), OnCompleted);
+        context.Request(
+            new PacketTeleportRequest(player.ID),
+            OnCompleted,
+            TimeSpan.FromSeconds(13)
+        );
 
         void OnCompleted(RequestResult<PacketTeleportResponse> result)
         {

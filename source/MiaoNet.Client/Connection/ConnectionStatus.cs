@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Net.Security;
 using System.Security.Cryptography.X509Certificates;
+using MiaoNet.ClientShared;
+using MiaoNet.Shared;
 
 namespace Celeste.Mod.MiaoNet;
 
@@ -67,4 +69,82 @@ public static class ConnectionStatus
 
     public static string Kicked(string reason)
         => PFormat.Format(Dialog.Get($"{Base}kicked"), reason);
+
+    public static string DescribeEstablishProgress(ConnectionEstablishStage stage)
+        => stage switch
+        {
+            ConnectionEstablishStage.Tcp => ConnectingTcp,
+            ConnectionEstablishStage.Tls => ConnectingTls,
+            ConnectionEstablishStage.VersionCheck => CheckingVersion,
+            ConnectionEstablishStage.Authenticating => Authenticating,
+            ConnectionEstablishStage.Initializing => WaitingInitialData,
+            _ => Connecting,
+        };
+
+    public static string DescribeEnd(ConnectionEndInfo end)
+        => end.Kind switch
+        {
+            ConnectionEndKind.RemoteDisconnect when end.RemoteReason is DisconnectReason.Kicked && end.Message is not null
+                => Kicked(end.Message),
+            ConnectionEndKind.RemoteDisconnect when end.Message is not null
+                => end.Message,
+            ConnectionEndKind.RemoteDisconnect
+                => Disconnected,
+            ConnectionEndKind.IdleTimeout
+                => ConnectionIdleTimedOut,
+            ConnectionEndKind.Error when end.Error is not null
+                => DisconnectedWithReason(end.Error.Message),
+            _ => Disconnected,
+        };
+
+    public static string DescribeEstablishFailure(Exception exception)
+    {
+        if (exception is ConnectionException connectionException)
+        {
+            return connectionException.FailureKind switch
+            {
+                ConnectionFailureKind.TimedOut => ConnectionAttemptTimedOut,
+                ConnectionFailureKind.VersionMismatch when connectionException.RemoteVersion is not null
+                    => VersionNotMatch(Connection.Version, connectionException.RemoteVersion),
+                ConnectionFailureKind.AuthenticationFailed
+                    => connectionException.AuthenticationResult switch
+                    {
+                        AuthenticationResultType.InvalidTokenData or AuthenticationResultType.LoginExpired
+                            => InvalidTokenData,
+                        AuthenticationResultType.InternalServerError => InternalServerError,
+                        AuthenticationResultType.InvalidPlayerName => InvalidPlayerName,
+                        AuthenticationResultType.Suspended => Suspended(connectionException.DeniedReason),
+                        AuthenticationResultType.AlreadyLoggedIn => AlreadyLoggedIn,
+                        _ => DisconnectedExceptionally,
+                    },
+                ConnectionFailureKind.InvalidInitialData => DisconnectedExceptionally,
+                ConnectionFailureKind.Unexpected => DescribeUnexpectedEstablishFailure(connectionException),
+                _ => throw new ArgumentOutOfRangeException(nameof(connectionException.FailureKind)),
+            };
+        }
+
+        if (exception is MiaoSslException sslException)
+        {
+            if (sslException.X509ChainStatusFlags.HasFlag(X509ChainStatusFlags.RevocationStatusUnknown)
+                || sslException.X509ChainStatusFlags.HasFlag(X509ChainStatusFlags.OfflineRevocation))
+                return ConnectionSslRevocationCheckFailed;
+
+            return ConnectionSslError(
+                sslException.SslPolicyErrors,
+                sslException.X509ChainStatusFlags
+            );
+        }
+
+        return DisconnectedWithReason(exception.Message);
+    }
+
+    private static string DescribeUnexpectedEstablishFailure(ConnectionException exception)
+        => exception.Stage switch
+        {
+            ConnectionEstablishStage.Tls when exception.InnerException is not null
+                => DescribeEstablishFailure(exception.InnerException),
+            ConnectionEstablishStage.Tcp
+                => ConnectFailedWithReason(exception.Message),
+            _ => DisconnectedExceptionally,
+        };
 }

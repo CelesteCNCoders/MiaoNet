@@ -1,8 +1,8 @@
 using System.Globalization;
 
-namespace Celeste.Mod.ChatInputBox;
+namespace Celeste.Mod.MiaoNet;
 
-public class ChatItem
+internal sealed class ChatItem
 {
     private string? dateTimeText;
     private ChatText messageText;
@@ -29,17 +29,17 @@ public class ChatItem
     {
         this.messageText = messageText;
     }
-    public void render(
+
+    public void Render(
         float x, float y, float fade, float backgroundOpacity, float textOpacity,
-        float messageYPadding,
-        IScalelessTextRenderer textRenderer,
+        float messageYPadding, float scale,
         bool fancyCounter, float counterAnimClock, float counterPopProgress
     )
     {
-        float lineHeight = textRenderer.LineHeight;
+        float lineHeight = MiaoNetFont.ENZhsLineHeight * scale;
         float messageLineHeight = lineHeight + 2 * messageYPadding;
         float timeTextMaxWidth = TimeTextWidthRatio * lineHeight + 2 * TimeTextXPadding;
-        float messageWidth = MeasureSingleMessage(messageText, textRenderer);
+        float messageWidth = MiaoNetFont.Measure(messageText) * scale;
         float lineWidth = messageWidth;
         if (dateTimeText is not null)
             lineWidth += timeTextMaxWidth;
@@ -53,17 +53,16 @@ public class ChatItem
         if (RepeatCount > 1)
         {
             counterText = $"X{RepeatCount}";
-            counterGapWidth = RepeatCounterGap * textRenderer.Scale;
+            counterGapWidth = RepeatCounterGap * scale;
             if (fancyCounter)
             {
                 counterScale = FoldCounter.GetScale(RepeatCount)
                     + FoldCounter.GetPopScale(Ease.ElasticOut(Math.Clamp(counterPopProgress, 0f, 1f)));
-                counterShakeAmplitude = FoldCounter.GetShakeAmplitude(RepeatCount) * textRenderer.Scale;
-                RgbColor rgb = FoldCounter.GetColor(RepeatCount, counterAnimClock);
-                counterColor = new Color(rgb.R, rgb.G, rgb.B);
+                counterShakeAmplitude = FoldCounter.GetShakeAmplitude(RepeatCount) * scale;
+                counterColor = FoldCounter.GetColor(RepeatCount, counterAnimClock);
             }
             // measure with pop scale and max shake so the box always covers the counter
-            lineWidth += counterGapWidth + textRenderer.Measure(counterText).X * counterScale + counterShakeAmplitude;
+            lineWidth += counterGapWidth + MiaoNetFont.Measure(counterText).X * scale * counterScale + counterShakeAmplitude;
         }
 
         DrawSnappedRect(
@@ -81,11 +80,12 @@ public class ChatItem
 
         if (dateTimeText is not null)
         {
-            textRenderer.Draw(dateTimeText, new Vector2(curX + TimeTextXPadding, curY), new Vector2(0f, 1f), Color.CornflowerBlue * drawAlpha);
+            MiaoNetFont.Draw(dateTimeText, new Vector2(curX + TimeTextXPadding, curY),
+                Vector2.UnitY, Vector2.One * scale, Color.CornflowerBlue * drawAlpha);
             curX += timeTextMaxWidth;
         }
 
-        textRenderer.Draw(messageText, new Vector2(curX, y - messageYPadding), 1f, drawAlpha);
+        MiaoNetFont.Draw(messageText, new Vector2(curX, curY), 1f, Vector2.One * scale, drawAlpha);
 
         if (counterText is not null)
         {
@@ -96,11 +96,11 @@ public class ChatItem
                 )
                 : Vector2.Zero;
             // vertically centered so scaling grows symmetrically
-            textRenderer.Draw(
+            MiaoNetFont.Draw(
                 counterText,
                 new Vector2(curX + messageWidth + counterGapWidth, y - messageLineHeight * 0.5f) + shakeOffset,
                 new Vector2(0f, 0.5f),
-                Vector2.One * counterScale,
+                Vector2.One * scale * counterScale,
                 counterColor * drawAlpha
             );
         }
@@ -117,9 +117,6 @@ public class ChatItem
             Draw.Rect(xi, yi, wi, hi, color);
         }
     }
-
-    private float MeasureSingleMessage(ChatText chatText, IScalelessTextRenderer textRenderer)
-        => chatText.Segments.Aggregate(0f, (v, seg) => v += textRenderer.Measure(seg.Text).X);
 
     private static string FormatDateTime(DateTime dateTime)
         => dateTime.ToLocalTime().ToString("T", CultureInfo.InvariantCulture);

@@ -8,15 +8,18 @@ public delegate void ServerPacketHandler<TPacket>(ServerPlayer player, PacketEnv
 
 public sealed class ServerPacketHandlerRegister
 {
-    public Dictionary<Type, ServerPacketHandler<IContextualPacket>> Dictionary { get; } = new();
+    private readonly Dictionary<Type, ServerPacketHandler<IContextualPacket>> dictionary = new();
 
     public void Register<TPacket>(ServerPacketHandler<TPacket> handler) where TPacket : IContextualPacket
     {
         void HandlePacket(ServerPlayer player, PacketEnvelope envelope, IContextualPacket packet)
             => handler(player, envelope, (TPacket)packet);
 
-        Dictionary.Add(typeof(TPacket), HandlePacket);
+        dictionary.Add(typeof(TPacket), HandlePacket);
     }
+
+    public FrozenDictionary<Type, ServerPacketHandler<IContextualPacket>> ToFrozenDictionary()
+        => dictionary.ToFrozenDictionary();
 }
 
 public sealed class ServerPacketDispatcher
@@ -25,7 +28,7 @@ public sealed class ServerPacketDispatcher
 
     public ServerPacketDispatcher(ServerPacketHandlerRegister register)
     {
-        dictionary = register.Dictionary.Select(pair => new KeyValuePair<Type, ServerPacketHandler<IContextualPacket>>(pair.Key, pair.Value)).ToFrozenDictionary();
+        dictionary = register.ToFrozenDictionary();
     }
 
     public bool DispatchPacket(ServerPlayer player, PacketEnvelope envelope, IContextualPacket packet)
