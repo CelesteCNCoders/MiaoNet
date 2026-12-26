@@ -68,6 +68,7 @@ public sealed partial class MainComponent : MiaoNetComponent
         selfNameTag = null;
         CleanUpWatching();
         CleanUpInteractions(Engine.Scene as Level);
+        StopGroupPhotoCameraMovement(Engine.Scene as Level);
         MiaoNetModule.Settings.GroupPhotoMode = false;
 #if DEBUG
         if (!Engine.Scene.Tracker.IsEntityTracked<GroupPhotoPlatform>())
@@ -118,7 +119,12 @@ public sealed partial class MainComponent : MiaoNetComponent
         }
 
         if (player is null || player.Dead)
+        {
+            StopGroupPhotoCameraMovement(level);
             return;
+        }
+
+        UpdateGroupPhotoCamera(level, player, settings);
 
         // show or remove own name
         if (settings.ShowOwnName && !Watching)
