@@ -11,10 +11,8 @@
   </PropertyGroup>
 
   <PropertyGroup Condition="$(Configuration) == 'Release'">
-    <!-- Enable server GC but temporarily disable DATAS GC -->
-    <!-- in our current scenario we don't care about memory usage -->
+    <!-- Enable server GC (also DATAS GC, as it's enabled by default on .NET 9+) -->
     <ServerGarbageCollection>true</ServerGarbageCollection>
-    <GarbageCollectionAdaptationMode>0</GarbageCollectionAdaptationMode>
   </PropertyGroup>
 
   <ItemGroup>
