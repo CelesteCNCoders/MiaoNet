@@ -84,7 +84,11 @@ internal sealed class MiaoServerConnection : IDisposable, IPacketSerializationCo
             certStream = typeof(MiaoServerConnection).Assembly.GetManifestResourceStream("localhost.pfx")!;
             byte[] certRawData = new byte[certStream.Length];
             certStream.ReadExactly(certRawData, 0, certRawData.Length);
+#if NET9_0_OR_GREATER
+            localCertificate = X509CertificateLoader.LoadPkcs12(certRawData, null);
+#else
             localCertificate = new X509Certificate2(certRawData);
+#endif
             sslStream = new SslStream(networkStream, false, (sender, certificate, chain, errors) =>
             {
                 if (certificate == null) return false;
