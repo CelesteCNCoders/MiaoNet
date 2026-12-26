@@ -18,6 +18,8 @@ public sealed class MiaoServerOptions
 
     public int TickRate { get; set; } = PacketTickRate.Default;
 
+    public int CrossRoomTickRate { get; set; } = ServerState.DefaultCrossRoomTickRate;
+
     public double SendBatchFrequency { get; set; } = 1.0;
 
     public int SendBatchSize { get; set; } = 1344;

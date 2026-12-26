@@ -10,7 +10,12 @@ GET http://{{host}}/status
 ###
 
 # set player frame rate (Hz)
-PUT http://{{host}}/tickrate?rate=10
+PUT http://{{host}}/tickrate?rate=20
+
+###
+
+# set cross-room tick rate (Hz)
+PUT http://{{host}}/crossroomtickrate?rate=5
 
 ###
 

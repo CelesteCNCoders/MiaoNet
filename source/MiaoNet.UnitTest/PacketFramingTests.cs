@@ -149,6 +149,24 @@ public sealed class PacketFramingTests
     }
 
     [TestMethod]
+    public async Task SampledFrameCarriesPlaybackTimeAndContextualDelta()
+    {
+        var delta = new PlayerStateDelta(new(12, 34), "custom-animation", 5, Vector2.One,
+            PlayerStateDelta.FrameFlags.HasFollowerDeltas, default)
+        {
+            FollowerDeltas = [new("custom-animation", 3, new(6, 7))]
+        };
+        using var stream = new MemoryStream(WriteFrame(new PacketSampledPlayerFrame(100, delta), PacketEnvelope.FromSender(123)));
+        var item = await PacketFraming.ReadPacketAsync(stream, context, CancellationToken.None);
+        Assert.IsNotNull(item);
+        Assert.AreEqual(123, item.Value.Envelope.SenderPlayerID);
+        var sample = (PacketSampledPlayerFrame)item.Value.Packet;
+        Assert.AreEqual((ushort)100, sample.PlaybackMilliseconds);
+        Assert.AreEqual(delta.Position, sample.StateDelta.Position);
+        Assert.AreEqual("custom-animation", sample.StateDelta.FollowerDeltas!.Single().AnimationID.Value);
+    }
+
+    [TestMethod]
     public async Task ReadPacketCarriesEnvelopeAndPayload()
     {
         byte[] frame = WriteFrame(new PacketSendChatMessage(default, "hello"), PacketEnvelope.FromSender(4321));

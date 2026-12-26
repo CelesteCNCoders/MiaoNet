@@ -46,5 +46,6 @@ using MiaoNet.Shared;
     typeof(PacketPlayerChannelMovedNotification),
     typeof(PacketChannelCreated),
     typeof(PacketPlayerChannelMoveFailed),
-    typeof(PacketTickRate)
+    typeof(PacketTickRate),
+    typeof(PacketSampledPlayerFrame)
 ])]

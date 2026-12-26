@@ -8,7 +8,11 @@ internal static class ServerServiceCollectionExtensions
 {
     public static IServiceCollection AddMiaoServer(this IServiceCollection services)
     {
-        services.AddSingleton(p => new ServerState(p.GetRequiredService<IOptions<MiaoServerOptions>>().Value.TickRate));
+        services.AddSingleton(p =>
+        {
+            var options = p.GetRequiredService<IOptions<MiaoServerOptions>>().Value;
+            return new ServerState(options.TickRate, options.CrossRoomTickRate);
+        });
         services.AddSingleton<AuthIDReservationRegistry>();
         services.AddSingleton<MiaoMetricsService>();
         services.AddSingleton(_ => ServerChatChannel.CreateDefaultChannels());
@@ -46,6 +50,7 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<SessionRunner>(p => p.GetRequiredService<ServerSessionRunner>().RunAsync);
         services.AddSingleton<ServerConnectionDispatcher>();
         services.AddSingleton<IServerAdministration, ServerAdministration>();
+        services.AddHostedService<ServerFrameSampler>();
         services.AddHostedService<MiaoServerService>();
         return services;
     }

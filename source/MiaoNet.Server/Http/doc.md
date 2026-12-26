@@ -11,6 +11,7 @@
 {
   "PlayersCount": 2,
   "TickRate": 60,
+  "CrossRoomTickRate": 10,
   "Channels": [
     {
       "ID": 0,
@@ -33,6 +34,14 @@
 ## `/tickrate`
 
 服务端启动时从 `MiaoServer:Network:TickRate` 读取客户端常规玩家发帧频率，范围为 1 到 60 Hz，默认值为 60。配置不热重载，服务端重启后生效。运行期间可使用 `PUT /tickrate?rate=5` 即时调整；`rate` 必须是 1 到 60 之间的整数。即时调整对在线和后续加入的客户端生效，可通过 `/status` 的 `TickRate` 查看。冻结开始和结束时客户端仍会立即发帧。
+
+成功返回 `204 No Content`，参数缺失或无效返回 `400 Bad Request`，其他请求方法返回 `405 Method Not Allowed`。
+
+## `/crossroomtickrate`
+
+`CrossRoomTickRate` 控制服务端向同地图异房间玩家和调试地图观察者转发合并帧的频率，不改变客户端发帧频率。服务端启动时从 `MiaoServer:Network:CrossRoomTickRate` 读取，默认值为 10 Hz。运行期间可使用 `PUT /crossroomtickrate?rate=15` 即时调整，`rate` 必须是 1 到 60 之间的整数。`/status` 的 `CrossRoomTickRate` 返回当前设定值，重启后恢复配置文件中的值。采样周期按最接近的整数毫秒计算。
+
+同房间的玩家始终按原频率接收更新。玩家进入地图或切换房间后，与其他玩家之间的帧暂时按原频率双向转发，直到下一个采样周期。`CrossRoomTickRate` 大于或等于 `TickRate` 时，同地图玩家均按原频率接收更新。
 
 成功返回 `204 No Content`，参数缺失或无效返回 `400 Bad Request`，其他请求方法返回 `405 Method Not Allowed`。
 

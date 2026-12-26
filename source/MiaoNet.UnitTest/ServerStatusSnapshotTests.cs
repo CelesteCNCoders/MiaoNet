@@ -10,19 +10,32 @@ namespace MiaoNet.UnitTest;
 public sealed class ServerStatusSnapshotTests
 {
     [TestMethod]
-    public void ConfiguredTickRateInitializesServerState()
+    public void ConfiguredFrameRatesInitializeServerState()
     {
         ServiceCollection services = new();
         services.AddLogging();
         services.AddOptions();
-        services.Configure<MiaoServerOptions>(options => options.TickRate = 5);
+        services.Configure<MiaoServerOptions>(options =>
+        {
+            options.TickRate = 5;
+            options.CrossRoomTickRate = 15;
+        });
         services.AddSingleton<NetworkListenerFactory>(_ => _ => new UnusedListener());
         services.AddSingleton<IMiaoAuthenticator>(new TestAuthenticator());
         services.AddMiaoServer();
         using var provider = services.BuildServiceProvider();
 
         var administration = provider.GetRequiredService<IServerAdministration>();
-        Assert.AreEqual(5, administration.GetStatusSnapshot().TickRate);
+        var initial = administration.GetStatusSnapshot();
+        Assert.AreEqual(5, initial.TickRate);
+        Assert.AreEqual(15, initial.CrossRoomTickRate);
+        Assert.IsTrue(administration.TrySetCrossRoomTickRate(1));
+        Assert.IsFalse(administration.TrySetCrossRoomTickRate(0));
+        Assert.IsFalse(administration.TrySetCrossRoomTickRate(61));
+        var current = administration.GetStatusSnapshot();
+        Assert.AreEqual(1, current.CrossRoomTickRate);
+        Assert.AreEqual(5, current.TickRate);
+        Assert.AreEqual(15, initial.CrossRoomTickRate);
     }
 
     [TestMethod]

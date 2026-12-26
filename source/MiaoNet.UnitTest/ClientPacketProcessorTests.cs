@@ -46,6 +46,56 @@ public sealed class ClientPacketProcessorTests
     }
 
     [TestMethod]
+    public void SampledFrameUpdatesStateImmediatelyAndInterpolatesOverItsOwnDuration()
+    {
+        var (state, remote, buffer, processor) = CreateClient();
+        var sender = PacketEnvelope.FromSender(remote.ID);
+        var samples = new List<Vector2>();
+        var played = new List<Vector2>();
+        buffer.InterpolatedFrameTick += (_, frame) => samples.Add(frame.Position);
+        buffer.FrameTick += (_, frame) => played.Add(frame.Position);
+        processor.Dispatch(state, new(sender, new PacketPlayerFrame(CreateDelta(default))));
+        buffer.Consume(state, 0);
+        PlayerStateDelta next = new(new(60, 0), "run", 1, Vector2.One, default, default);
+        processor.Dispatch(state, new(sender, new PacketSampledPlayerFrame(100, next)));
+        Assert.AreEqual(next.Position, remote.State!.Position);
+        buffer.Consume(state, 0.05f);
+        CollectionAssert.AreEqual(new[] { new Vector2(30, 0) }, samples);
+        CollectionAssert.AreEqual(new[] { Vector2.Zero }, played);
+        buffer.Consume(state, 0.05f);
+        CollectionAssert.AreEqual(new[] { Vector2.Zero, next.Position }, played);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void PromotionCompletesSampledPrefixWithoutSkippingFollowerChanges(bool explicitCatchUp)
+    {
+        var (state, remote, buffer, processor) = CreateClient();
+        var sender = PacketEnvelope.FromSender(remote.ID);
+        var ghost = CreatePlayerState();
+        buffer.FrameTick += (_, frame) => ghost.ApplyDelta(frame);
+        processor.Dispatch(state, new(sender, new PacketPlayerFrame(CreateDelta(default))));
+        buffer.Consume(state, 0);
+        var initial = CreateDelta(PlayerStateDelta.FrameFlags.HasFollowerInitials);
+        initial.FollowerInitials = [new(FollowerType.Key, "key", "idle", 0, default)];
+        processor.Dispatch(state, new(sender, new PacketSampledPlayerFrame(100, initial)));
+        buffer.Consume(state, 0.02f);
+        Assert.IsEmpty(ghost.FollowerInfos);
+        var next = CreateDelta(PlayerStateDelta.FrameFlags.HasFollowerDeltas);
+        next.FollowerDeltas = [new("move", 2, default)];
+        if (explicitCatchUp)
+            processor.Dispatch(state, new(sender, new PacketSampledPlayerFrame(0, next)));
+        else
+            processor.Dispatch(state, new(sender, new PacketPlayerFrame(next)));
+        buffer.Consume(state, 0);
+        Assert.AreEqual("key", ghost.FollowerInfos.Single().SpriteID.Value);
+        Assert.AreEqual(explicitCatchUp ? "move" : "idle", ghost.FollowerInfos.Single().AnimationID.Value);
+        buffer.Consume(state, state.FrameInterval);
+        Assert.AreEqual("move", ghost.FollowerInfos.Single().AnimationID.Value);
+    }
+
+    [TestMethod]
     public void TickRateChangePreservesInterpolationProgress()
     {
         var (state, remote, buffer, processor) = CreateClient();

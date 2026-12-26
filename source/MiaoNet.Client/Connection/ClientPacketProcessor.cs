@@ -25,7 +25,7 @@ internal sealed class ClientPacketProcessor
 
     public event Action<OnlinePlayer>? PlayerJoined;
     public event Action<OnlinePlayer>? PlayerLeft;
-    public event PlayerNotificationHandler<PacketPlayerFrame>? PlayerFrameNotification;
+    public event PlayerNotificationHandler<PlayerStateDelta>? PlayerFrameNotification;
     public event PlayerNotificationHandler<PacketPlayerLocationChangedNotification>? PlayerLocationChanged;
     public event Action<PacketPlayerLocationChangedResponse>? PlayerLocationChangeResponded;
     public event Action<OnlinePlayer?, PacketChatMessage>? ChatMessageReceived;
@@ -58,6 +58,7 @@ internal sealed class ClientPacketProcessor
         r.Register<PacketPlayerLeft>(HandlePacket);
         r.Register<PacketTickRate>(HandlePacket);
         r.Register<PacketPlayerFrame>(HandlePacket);
+        r.Register<PacketSampledPlayerFrame>(HandlePacket);
         r.Register<PacketPlayerLocationChangedNotification>(HandlePacket);
         r.Register<PacketPlayerLocationChangedResponse>(HandlePacket);
         r.Register<PacketChatMessage>(HandlePacket);
@@ -103,20 +104,21 @@ internal sealed class ClientPacketProcessor
     }
 
     private void HandlePacket(ClientState state, PacketEnvelope envelope, PacketPlayerFrame packet)
+        => ReceiveFrame(state.GetPlayer(envelope.SenderPlayerID), packet.StateDelta, null);
+
+    private void HandlePacket(ClientState state, PacketEnvelope envelope, PacketSampledPlayerFrame packet)
+        => ReceiveFrame(state.GetPlayer(envelope.SenderPlayerID), packet.StateDelta, packet.PlaybackMilliseconds);
+
+    private void ReceiveFrame(OnlinePlayer player, PlayerStateDelta delta, ushort? playbackMilliseconds)
     {
-        var player = state.GetPlayer(envelope.SenderPlayerID);
-        var playerState = player.State;
-        if (playerState is not null)
-        {
-            playerState.ApplyDelta(packet.StateDelta);
-        }
-        else
+        if (player.State is null)
         {
             Logger.Warn(LT.MiaoNetSync, $"Received a frame notification for {player.Info}, but there is no initial state.");
             return;
         }
-        frameBuffer.Enqueue(player.ID, packet.StateDelta);
-        PlayerFrameNotification?.Invoke(player, packet);
+        player.State.ApplyDelta(delta);
+        frameBuffer.Enqueue(player.ID, delta, playbackMilliseconds);
+        PlayerFrameNotification?.Invoke(player, delta);
     }
 
     private static void HandlePacket(ClientState state, PacketEnvelope envelope, PacketTickRate packet)

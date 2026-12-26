@@ -10,7 +10,28 @@ public sealed class ServerState : IPlayerScope, IDisposable
 {
     internal ReaderWriterLockSlim StateLock { get; } = new();
 
-    internal int TickRate { get; set; }
+    internal int TickRate
+    {
+        get => Volatile.Read(ref field);
+        set => Volatile.Write(ref field, value);
+    }
+
+    internal const int DefaultCrossRoomTickRate = 10;
+
+    internal int CrossRoomTickRate
+    {
+        get => Volatile.Read(ref field);
+        set
+        {
+            Volatile.Write(ref field, value);
+            CrossRoomTickRateChanged?.Invoke();
+        }
+    }
+
+    // The timer and the wire format both use whole milliseconds.
+    internal ushort SampleMilliseconds => (ushort)Math.Round(1000d / CrossRoomTickRate, MidpointRounding.AwayFromZero);
+
+    internal event Action? CrossRoomTickRateChanged;
 
     private int nextPlayerID;
     private int nextChannelID;
@@ -24,12 +45,15 @@ public sealed class ServerState : IPlayerScope, IDisposable
 
     public ImmutableDictionary<int, ServerChannel> Channels => channels;
 
-    public ServerState(int tickRate = PacketTickRate.Default)
+    public ServerState(int tickRate = PacketTickRate.Default, int crossRoomTickRate = DefaultCrossRoomTickRate)
     {
         if (!PacketTickRate.IsValid(tickRate))
             throw new ArgumentOutOfRangeException(nameof(tickRate), tickRate, "Frame rate must be between 1 and 60 Hz.");
+        if (!PacketTickRate.IsValid(crossRoomTickRate))
+            throw new ArgumentOutOfRangeException(nameof(crossRoomTickRate), crossRoomTickRate, "Cross-room tick rate must be between 1 and 60 Hz.");
 
         TickRate = tickRate;
+        CrossRoomTickRate = crossRoomTickRate;
         nextPlayerID = nextChannelID = 0;
 
         players = ImmutableDictionary<int, ServerPlayer>.Empty;

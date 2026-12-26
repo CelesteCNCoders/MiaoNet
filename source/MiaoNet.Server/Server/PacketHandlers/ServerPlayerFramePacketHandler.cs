@@ -41,11 +41,6 @@ internal sealed class ServerPlayerFramePacketHandler : IServerPacketHandler
         }
 
         ServerMap map = player.Channel.Maps[player.Location.Map];
-        using (map.StateLock.AcquireReadLock())
-        {
-            player.State.ApplyDelta(delta);
-            // A joining player must see this frame either in its baseline or after it, not both.
-            frameDistributor.QueueFrame(player, map, packet);
-        }
+        frameDistributor.QueueFrame(player, map, packet);
     }
 }

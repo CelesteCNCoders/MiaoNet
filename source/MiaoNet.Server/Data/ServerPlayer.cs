@@ -9,6 +9,8 @@ public sealed class ServerPlayer
     private readonly TokenBucket fireworksTokenBucket;
 
     internal IPlayerEndpoint Endpoint { get; }
+    internal FrameAccumulator Frames { get; } = new();
+    internal long ViewRevision { get; set; }
 
     public ServerChannel Channel { get; internal set; }
 

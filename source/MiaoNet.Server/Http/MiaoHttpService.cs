@@ -47,7 +47,8 @@ public sealed partial class MiaoHttpService : BackgroundService
             ["/player"] = Player,
             ["/announce"] = Announce,
             ["/gc"] = DoGC,
-            ["/tickrate"] = TickRate,
+            ["/tickrate"] = RateHandler(administration.TrySetTickRate),
+            ["/crossroomtickrate"] = RateHandler(administration.TrySetCrossRoomTickRate),
             ["/metrics"] = GetMetrics
         };
     }

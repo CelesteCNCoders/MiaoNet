@@ -74,7 +74,7 @@ internal sealed class ServerPlayerLocationPacketHandler : IServerPacketHandler
         {
             using (serverState.StateLock.AcquireWriteLock())
             {
-                player.Location = newLocation;
+                ServerFrameDistributor.ChangeRoom(player, player.Channel.Maps[oldLocation.Map], newLocation);
                 broadcaster.Queue(
                     new PacketPlayerLocationChangedNotification(newLocation, null),
                     player.Channel.Players,

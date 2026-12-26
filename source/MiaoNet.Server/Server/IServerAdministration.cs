@@ -12,5 +12,7 @@ public interface IServerAdministration
 
     bool TrySetTickRate(int tickRate);
 
+    bool TrySetCrossRoomTickRate(int crossRoomTickRate);
+
     void Announce(string message);
 }

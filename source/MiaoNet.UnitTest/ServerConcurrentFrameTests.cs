@@ -42,10 +42,11 @@ public sealed class ServerConcurrentFrameTests
     private static async Task RunAsync(Func<int, int, PlayerLocation> location, int count = 64, int roundsPerWave = 3)
     {
         using ServerState server = new();
+        ServerFrameDistributor distributor = new(server);
         ServerPacketProcessor processor = new(NullLogger<ServerPacketProcessor>.Instance,
         [
             new ServerPlayerLocationPacketHandler(NullLogger<ServerPlayerLocationPacketHandler>.Instance, server, new()),
-            new ServerPlayerFramePacketHandler(NullLogger<ServerPlayerFramePacketHandler>.Instance, new(new()))
+            new ServerPlayerFramePacketHandler(NullLogger<ServerPlayerFramePacketHandler>.Instance, distributor)
         ]);
         MiaoMetricsService metrics = new();
         var ids = Enumerable.Range(1, count).ToArray();
@@ -60,7 +61,7 @@ public sealed class ServerConcurrentFrameTests
             server.AddPlayer(session.Player);
         }
 
-        using Barrier wave = new(count);
+        using Barrier wave = new(count, _ => distributor.FlushPending());
         var workers = ids.Select(id => Task.Factory.StartNew(() =>
         {
             int round = 0;
@@ -72,6 +73,7 @@ public sealed class ServerConcurrentFrameTests
             }
         }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)).ToArray();
         await Task.WhenAll(workers).WaitAsync(TimeSpan.FromSeconds(30));
+        distributor.FlushPending();
 
         foreach (int id in ids)
             Replay(id, server, queues[id].Reader, expected);
@@ -104,7 +106,7 @@ public sealed class ServerConcurrentFrameTests
                 if (initial)
                 {
                     delta.Dashes = (byte)(round + 1);
-                    delta.FollowerInitials = [new(FollowerType.Strawberry, $"berry{id}", "idle", 0, default)];
+                    delta.FollowerInitials = [new(FollowerType.Strawberry, $"berry{id}", "idle", (ushort)n, default)];
                 }
                 else
                     delta.FollowerDeltas = [new("moving", (ushort)n, default)];
@@ -145,7 +147,8 @@ public sealed class ServerConcurrentFrameTests
             string context = $"viewer {viewer}, sender {id}, round {rounds[id]}";
             if (item.Packet is PacketPlayerLocationChangedNotification move)
             {
-                if (remote.Location.IsInMap && remote.Location.Map == client.Self.Location.Map)
+                if (remote.Location.IsInMap && remote.Location.Map == client.Self.Location.Map
+                    && move.Location.IsInMap && move.Location.Map == remote.Location.Map && move.InitialState is null)
                 {
                     Assert.IsNotNull(remote.State, context);
                     Assert.AreEqual(new Vector2(id, rounds[id] * Frames), remote.State.Position, context);
@@ -161,12 +164,18 @@ public sealed class ServerConcurrentFrameTests
             }
             else
             {
-                var frame = (PacketPlayerFrame)item.Packet;
                 Assert.AreEqual(client.Self.Location.Map, remote.Location.Map, context);
                 Assert.IsTrue(remote.Location.IsInMap, context);
                 Assert.IsNotNull(remote.State, context);
-                Assert.AreEqual(new Vector2(id, remote.State.AnimationFrame + 1), frame.StateDelta.Position, context);
+                int previous = remote.State.AnimationFrame;
                 processor.Dispatch(client, item);
+                if (item.Packet is PacketPlayerFrame)
+                    Assert.AreEqual(previous + 1, (int)remote.State.AnimationFrame, context);
+                else
+                    Assert.IsGreaterThan(previous, (int)remote.State.AnimationFrame, context);
+                Assert.AreEqual(new Vector2(id, remote.State.AnimationFrame), remote.State.Position, context);
+                Assert.AreEqual((byte)rounds[id], remote.State.Dashes, context);
+                Assert.AreEqual(remote.State.AnimationFrame, remote.State.FollowerInfos.Single().AnimationFrame, context);
             }
         }
 

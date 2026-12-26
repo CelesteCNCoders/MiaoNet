@@ -15,7 +15,8 @@ internal sealed class ServerAdministration : IServerAdministration
         this.serverState = serverState;
         this.broadcaster = broadcaster;
         this.logger = logger;
-        logger.LogInformation(AppEvents.Server, "Client frame tick rate is {TickRate} Hz.", serverState.TickRate);
+        logger.LogInformation(AppEvents.Server, "Client frame tick rate is {TickRate} Hz, cross-room tick rate is {CrossRoomTickRate} Hz.",
+            serverState.TickRate, serverState.CrossRoomTickRate);
     }
 
     public int OnlinePlayersCount => serverState.Players.Count;
@@ -41,6 +42,7 @@ internal sealed class ServerAdministration : IServerAdministration
         return new(
             serverState.Players.Count,
             serverState.TickRate,
+            serverState.CrossRoomTickRate,
             serverState.Channels.Select(static channel => new ServerStatusSnapshot.Channel(
                 channel.Key,
                 channel.Value.Info.Name,
@@ -66,6 +68,20 @@ internal sealed class ServerAdministration : IServerAdministration
             serverState.TickRate = tickRate;
             broadcaster.Queue(new PacketTickRate(tickRate), serverState.Players.Values);
             logger.LogInformation(AppEvents.Server, "Client frame tick rate changed to {TickRate} Hz.", tickRate);
+        }
+        return true;
+    }
+
+    public bool TrySetCrossRoomTickRate(int crossRoomTickRate)
+    {
+        if (!PacketTickRate.IsValid(crossRoomTickRate))
+            return false;
+
+        using var stateLock = serverState.StateLock.AcquireWriteLock();
+        if (serverState.CrossRoomTickRate != crossRoomTickRate)
+        {
+            serverState.CrossRoomTickRate = crossRoomTickRate;
+            logger.LogInformation(AppEvents.Server, "Cross-room tick rate changed to {CrossRoomTickRate} Hz.", crossRoomTickRate);
         }
         return true;
     }
