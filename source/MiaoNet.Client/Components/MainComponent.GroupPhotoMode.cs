@@ -1,0 +1,51 @@
+namespace Celeste.Mod.MiaoNet;
+
+public sealed partial class MainComponent
+{
+    private bool groupPhotoCameraMoving;
+    private bool groupPhotoCameraForceUpdate;
+
+    private void UpdateGroupPhotoCamera(Level level, Player player, MiaoNetModuleSettings settings)
+    {
+        if (!settings.GroupPhotoMode || Watching || HeldByOthers || level.InCutscene)
+        {
+            StopGroupPhotoCameraMovement(level);
+            return;
+        }
+
+        if (settings.GroupPhotoCameraToggle.Pressed && !groupPhotoCameraMoving
+            && player.StateMachine.State == Player.StNormal)
+        {
+            groupPhotoCameraMoving = true;
+            groupPhotoCameraForceUpdate = player.ForceCameraUpdate;
+            player.StateMachine.State = Player.StFrozen;
+            player.ForceCameraUpdate = false;
+        }
+        else if (settings.GroupPhotoCameraToggle.Pressed && groupPhotoCameraMoving)
+        {
+            StopGroupPhotoCameraMovement(level);
+        }
+
+        if (!groupPhotoCameraMoving)
+            return;
+
+        Vector2 movement = new(Input.MoveX.Value, Input.MoveY.Value);
+        level.Camera.Position += movement * 120f * Engine.RawDeltaTime;
+        level.Camera.X = MathHelper.Clamp(level.Camera.X, level.Bounds.Left, level.Bounds.Right - Celeste.GameWidth);
+        level.Camera.Y = MathHelper.Clamp(level.Camera.Y, level.Bounds.Top, level.Bounds.Bottom - Celeste.GameHeight);
+    }
+
+    private void StopGroupPhotoCameraMovement(Level? level)
+    {
+        if (!groupPhotoCameraMoving)
+            return;
+
+        groupPhotoCameraMoving = false;
+        Player? player = level?.Tracker.GetEntity<Player>();
+        if (player is not null && player.StateMachine.State == Player.StFrozen)
+        {
+            player.StateMachine.State = Player.StNormal;
+            player.ForceCameraUpdate = groupPhotoCameraForceUpdate;
+        }
+    }
+}
