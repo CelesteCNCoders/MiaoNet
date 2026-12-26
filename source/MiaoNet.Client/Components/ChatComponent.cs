@@ -43,7 +43,6 @@ public sealed partial class ChatComponent : MiaoNetComponent
 
     private readonly CommandParser cmdParser;
 
-    private readonly ChatMessageFactory chatMessageFactory;
 
     private string lastInput = string.Empty;
     private readonly List<string> inputHistory;
@@ -60,7 +59,6 @@ public sealed partial class ChatComponent : MiaoNetComponent
         messages = new(chatUIConfig);
         dummyOverlay = new();
         cmdParser = new(MiaoNetCommand.Commands);
-        chatMessageFactory = new(context);
         inputBox = new(new ChatCompletionProvider(context, cmdParser), chatUIConfig);
         inputBox.EmptyTabPressed += sendTarget.Cycle;
         messageList = new(messages, chatUIConfig);
@@ -68,17 +66,17 @@ public sealed partial class ChatComponent : MiaoNetComponent
         ResetChat();
 
         context.ClientInitialized += Context_ClientInitialized;
-        context.ChatMessageReceived += Context_ChatMessageReceived;
-        context.PlayerJoined += Context_PlayerJoined;
-        context.PlayerLeft += Context_PlayerLeft;
-        context.SelfChannelMoveFailed += Context_SelfChannelMoveFailed;
+        context.PacketProcessor.ChatMessageReceived += Context_ChatMessageReceived;
+        context.PacketProcessor.PlayerJoined += Context_PlayerJoined;
+        context.PacketProcessor.PlayerLeft += Context_PlayerLeft;
+        context.PacketProcessor.SelfChannelMoveFailed += Context_SelfChannelMoveFailed;
     }
 
     private void Context_PlayerJoined(OnlinePlayer player)
     {
         if (!MiaoNetModule.Settings.PlayerPresenceMessages)
             return;
-        string text = PFormat.Format(context.PlayerPresenceMessage.PlayerJoined, player.GetDisplayName(false, context.ShowAvatar));
+        string text = PFormat.Format(ClientState.PlayerPresenceMessage.PlayerJoined, player.GetDisplayName(false, ClientState.ShowAvatar));
         AddLocalChat(MiaoNetChatText.CreateAnnouncement(text));
     }
 
@@ -86,7 +84,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
     {
         if (!MiaoNetModule.Settings.PlayerPresenceMessages)
             return;
-        string text = PFormat.Format(context.PlayerPresenceMessage.PlayerLeft, player.GetDisplayName(false, context.ShowAvatar));
+        string text = PFormat.Format(ClientState.PlayerPresenceMessage.PlayerLeft, player.GetDisplayName(false, ClientState.ShowAvatar));
         AddLocalChat(MiaoNetChatText.CreateAnnouncement(text));
     }
 
@@ -107,7 +105,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
         if (settings.LiveMode && packet.Type is not ChatMessageType.Server and not ChatMessageType.ServerChat)
             return;
 
-        ReceivedChatMessage received = chatMessageFactory.CreateReceived(player, packet);
+        ReceivedChatMessage received = ChatMessageFactory.CreateReceived(ClientState, player, packet);
         if (received.Text is not null)
         {
             int? channelID = packet.Type == ChatMessageType.Channel ? packet.ChatChannelID : null;
@@ -115,7 +113,7 @@ public sealed partial class ChatComponent : MiaoNetComponent
             string? foldKey = null;
             ChatText? foldedText = null;
             if (settings.MessageFolding)
-                (foldKey, foldedText) = chatMessageFactory.CreateFoldInfo(packet, received);
+                (foldKey, foldedText) = ChatMessageFactory.CreateFoldInfo(ClientState, player, packet, received);
 
             messages.AddChatMessage(packet.DateTime, received.Text, channelID, foldKey, foldedText);
         }
@@ -266,15 +264,16 @@ public sealed partial class ChatComponent : MiaoNetComponent
 
     public void SendChat(string text)
     {
-        if (sendTarget.Current is { } channel)
-            context.QueuePacket(new PacketSendChatMessage(channel.ID, text));
+        ChatChannelInfo? channel = sendTarget.Current;
+        if (channel is not null)
+            context.QueuePacket(new PacketSendChatMessage(channel.Value.ID, text));
     }
 
     public void AddLocalChat(ChatText message)
         => messages.AddLocalChat(message);
 
     public void OnSentPrivateMessage(DateTime dateTime, OnlinePlayer other, string text)
-        => messages.AddChatMessage(dateTime, chatMessageFactory.CreateSentPrivateMessage(other, text), null);
+        => messages.AddChatMessage(dateTime, ChatMessageFactory.CreateSentPrivateMessage(ClientState, other, text), null);
 
     public void ClearChat()
         => messages.CleanHistory();
@@ -434,12 +433,13 @@ public sealed partial class ChatComponent : MiaoNetComponent
 
     private ChatChannelInfo? GetSendTargetIndicator()
     {
-        if (sendTarget.Current is not { } channel)
+        ChatChannelInfo? channel = sendTarget.Current;
+        if (channel is null)
             return null;
 
         int? viewedChannelID = messages.ActiveChannelId;
-        bool viewingDefault = viewedChannelID is null && channel.ID == sendTarget.Default?.ID;
-        if (string.IsNullOrEmpty(channel.Prefix) && (viewingDefault || viewedChannelID == channel.ID))
+        bool viewingDefault = viewedChannelID is null && channel.Value.ID == sendTarget.Default?.ID;
+        if (string.IsNullOrEmpty(channel.Value.Prefix) && (viewingDefault || viewedChannelID == channel.Value.ID))
             return null;
 
         return channel;

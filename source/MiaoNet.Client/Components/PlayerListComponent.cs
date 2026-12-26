@@ -63,12 +63,12 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
         // the events only record; the list is rebuilt lazily, when it is drawn. there are no channel
         // created/removed events for now, so the channel list is walked as a whole, but the entries
         // themselves are reused: building one does AreaData, Dialog and GFX lookups.
-        context.PlayerJoined += _ => listChanged = true;
-        context.PlayerLeft += _ => listChanged = true;
-        context.PlayerLocationChanged += (p, _) => movedPlayers.Add(p);
-        context.PingDataReceived += () => pingsChanged = true;
-        context.SelfChannelMoved += _ => listChanged = true;
-        context.PlayerChannelMoved += (_, _) => listChanged = true;
+        context.PacketProcessor.PlayerJoined += _ => listChanged = true;
+        context.PacketProcessor.PlayerLeft += _ => listChanged = true;
+        context.PacketProcessor.PlayerLocationChanged += (p, _) => movedPlayers.Add(p);
+        context.PacketProcessor.PingDataReceived += () => pingsChanged = true;
+        context.PacketProcessor.SelfChannelMoved += _ => listChanged = true;
+        context.PacketProcessor.PlayerChannelMoved += (_, _) => listChanged = true;
 
         texPlayerDebugMap = GFX.Gui["miaonet/debug_map"];
         texPlayerPaused = GFX.Gui["miaonet/paused"];
@@ -172,25 +172,26 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
             foreach (var item in channel.Players)
                 existing.Add(item.Player, item);
 
+        var state = ClientState;
+
         PlayerListEntry Take(OnlinePlayer player)
         {
             if (reuseEntries && existing.Remove(player, out PlayerListEntry? entry))
                 return entry;
 
-            var created = new PlayerListEntry(player, context.ShowAvatar, config.MapNameClipType);
+            var created = new PlayerListEntry(player, state.ShowAvatar, config.MapNameClipType);
             MeasureEntry(created);
             return created;
         }
 
         channelPlayerList.Clear();
-        var state = ClientState;
 
         PlayerListEntry TakeSelf()
         {
             if (reuseEntries && selfEntry is not null)
                 return selfEntry;
 
-            selfEntry = new PlayerListEntry(state.Self, context.ShowAvatar, config.MapNameClipType);
+            selfEntry = new PlayerListEntry(state.Self, state.ShowAvatar, config.MapNameClipType);
             MeasureEntry(selfEntry);
             return selfEntry;
         }

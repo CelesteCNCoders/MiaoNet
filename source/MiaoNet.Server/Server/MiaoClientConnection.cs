@@ -22,15 +22,22 @@ public sealed class MiaoClientConnection : IPacketSerializationContext
     public delegate Task ResponseHandler<in TResponse>(TResponse response) where TResponse : IPacketResponse;
 
     private int currentRequestID;
-    private sealed class PendingRequest(
-        ResponseHandler handler,
-        Func<Task>? timeoutHandler,
-        CancellationTokenSource cancellationTokenSource
-    ) : IDisposable
+    private sealed class PendingRequest : IDisposable
     {
-        public ResponseHandler Handler { get; } = handler;
-        public Func<Task>? TimeoutHandler { get; } = timeoutHandler;
-        public CancellationTokenSource CancellationTokenSource { get; } = cancellationTokenSource;
+        public PendingRequest(
+            ResponseHandler handler,
+            Func<Task>? timeoutHandler,
+            CancellationTokenSource cancellationTokenSource
+        )
+        {
+            Handler = handler;
+            TimeoutHandler = timeoutHandler;
+            CancellationTokenSource = cancellationTokenSource;
+        }
+
+        public ResponseHandler Handler { get; }
+        public Func<Task>? TimeoutHandler { get; }
+        public CancellationTokenSource CancellationTokenSource { get; }
 
         public void Dispose() => CancellationTokenSource.Dispose();
     }
