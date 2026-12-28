@@ -21,6 +21,8 @@ public sealed partial class MainComponent
             groupPhotoCameraForceUpdate = player.ForceCameraUpdate;
             // StFrozen doesn't clear speed
             player.Speed = Vector2.Zero;
+            // also reset the sprite
+            player.Sprite.Play("idle");
             player.StateMachine.State = Player.StFrozen;
             player.ForceCameraUpdate = false;
         }
