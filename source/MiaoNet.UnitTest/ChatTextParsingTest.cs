@@ -60,6 +60,18 @@ public sealed class ChatTextParsingTest
     }
 
     [TestMethod]
+    public void Parse_CustomDefaultStyle_AppliesAndResetsOutlineStyle()
+    {
+        var result = ChatText.Parse(@"\oNoOutline\oOutlined\uUnderlined\rReset", DefaultColor, ChatTextStyle.Outline);
+
+        Assert.HasCount(4, result);
+        AssertSegment(result[0], ChatTextStyle.None, DefaultColor, "NoOutline");
+        AssertSegment(result[1], ChatTextStyle.Outline, DefaultColor, "Outlined");
+        AssertSegment(result[2], ChatTextStyle.Outline | ChatTextStyle.Underscore, DefaultColor, "Underlined");
+        AssertSegment(result[3], ChatTextStyle.Outline, DefaultColor, "Reset");
+    }
+
+    [TestMethod]
     public void Parse_DigitColorCodes_0To9()
     {
         for (int i = 0; i < 10; i++)
