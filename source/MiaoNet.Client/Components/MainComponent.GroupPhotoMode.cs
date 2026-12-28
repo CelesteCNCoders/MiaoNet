@@ -7,7 +7,8 @@ public sealed partial class MainComponent
 
     private void UpdateGroupPhotoCamera(Level level, Player player, MiaoNetModuleSettings settings)
     {
-        if (!settings.GroupPhotoMode || Watching || HeldByOthers || level.InCutscene)
+        bool inputBlocked = level.Paused || context.HasComponentFocus;
+        if (!settings.GroupPhotoMode || Watching || HeldByOthers || level.InCutscene || inputBlocked)
         {
             StopGroupPhotoCameraMovement(level);
             return;
@@ -18,6 +19,8 @@ public sealed partial class MainComponent
         {
             groupPhotoCameraMoving = true;
             groupPhotoCameraForceUpdate = player.ForceCameraUpdate;
+            // StFrozen doesn't clear speed
+            player.Speed = Vector2.Zero;
             player.StateMachine.State = Player.StFrozen;
             player.ForceCameraUpdate = false;
         }
@@ -28,6 +31,12 @@ public sealed partial class MainComponent
 
         if (!groupPhotoCameraMoving)
             return;
+
+        if (player.StateMachine.State != Player.StFrozen)
+        {
+            StopGroupPhotoCameraMovement(level);
+            return;
+        }
 
         Vector2 movement = new(Input.MoveX.Value, Input.MoveY.Value);
         level.Camera.Position += movement * 120f * Engine.RawDeltaTime;
@@ -42,9 +51,10 @@ public sealed partial class MainComponent
 
         groupPhotoCameraMoving = false;
         Player? player = level?.Tracker.GetEntity<Player>();
-        if (player is not null && player.StateMachine.State == Player.StFrozen)
+        if (player is not null)
         {
-            player.StateMachine.State = Player.StNormal;
+            if (player.StateMachine.State == Player.StFrozen)
+                player.StateMachine.State = Player.StNormal;
             player.ForceCameraUpdate = groupPhotoCameraForceUpdate;
         }
     }
