@@ -100,14 +100,13 @@ public sealed class GhostEmote : MiaoNetHudEntity
         else
         {
             SafeGuard.Assert(text is not null);
-            Vector2 size = new(MiaoNetFont.Measure(text), MiaoNetFont.ENZhsLineHeight);
+            Vector2 size = MiaoNetFont.MeasureSize(text);
             float scale = baseScale * Math.Max(
                 Math.Min(1f, FixedSize * 4f / size.X), // for longer text
                 (FixedSize / Math.Max(size.X, size.Y)) // for shorter text
             );
             position = ScreenClamper.ClampIntoScreen(position, size * popupScale * scale, new Vector2(1f / 2f, 1f), Margin);
-            position.X -= size.X * popupScale * scale / 2f;
-            MiaoNetFont.Draw(text, position, 1f, Vector2.One * popupScale * scale, baseAlpha * popupAlpha);
+            MiaoNetFont.Draw(text, position, new Vector2(0.5f, 1f), Vector2.One * popupScale * scale, baseAlpha * popupAlpha);
         }
     }
 }

@@ -46,18 +46,10 @@ public sealed class ChatText
             && !segments[0].Text.AsSpan().Contains('\r');
     }
 
-    public static ImmutableArray<ChatTextSegment> Parse(string input, Color defaultColor)
-        => ParseCore(input.AsSpan(), defaultColor, ChatTextStyle.None, input);
-
-    public static ImmutableArray<ChatTextSegment> Parse(string input, Color defaultColor, ChatTextStyle defaultStyle)
+    public static ImmutableArray<ChatTextSegment> Parse(string input, Color defaultColor, ChatTextStyle defaultStyle = ChatTextStyle.None)
         => ParseCore(input.AsSpan(), defaultColor, defaultStyle, input);
 
-    public static ImmutableArray<ChatTextSegment> Parse(ReadOnlySpan<char> input, Color defaultColor)
-        => ParseCore(input, defaultColor, ChatTextStyle.None, null);
-
-    public static ImmutableArray<ChatTextSegment> Parse(
-        ReadOnlySpan<char> input, Color defaultColor, ChatTextStyle defaultStyle
-    )
+    public static ImmutableArray<ChatTextSegment> Parse(ReadOnlySpan<char> input, Color defaultColor, ChatTextStyle defaultStyle = ChatTextStyle.None)
         => ParseCore(input, defaultColor, defaultStyle, null);
 
     private static ImmutableArray<ChatTextSegment> ParseCore(
@@ -218,15 +210,9 @@ public sealed class ChatText
         };
     }
 
-    public static ChatText Create(string input, Color defaultColor)
-        => new(Parse(input, defaultColor));
-
-    public static ChatText Create(string input, Color defaultColor, ChatTextStyle defaultStyle)
+    public static ChatText Create(string input, Color defaultColor, ChatTextStyle defaultStyle = ChatTextStyle.None)
         => new(Parse(input, defaultColor, defaultStyle));
 
-    public static ChatText Create(ReadOnlySpan<char> input, Color defaultColor)
-        => new(Parse(input, defaultColor));
-
-    public static ChatText Create(ReadOnlySpan<char> input, Color defaultColor, ChatTextStyle defaultStyle)
+    public static ChatText Create(ReadOnlySpan<char> input, Color defaultColor, ChatTextStyle defaultStyle = ChatTextStyle.None)
         => new(Parse(input, defaultColor, defaultStyle));
 }
