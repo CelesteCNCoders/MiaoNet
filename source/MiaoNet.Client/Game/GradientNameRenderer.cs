@@ -56,16 +56,14 @@ internal static class GradientNameRenderer
             => Draw.SpriteBatch.Draw(label.Texture, at, null, color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
     }
 
-    // 仅在 RenderCore 入口、场景开始渲染之前切换目标，绝不打断游戏的绘制批次。
+    // 在引擎清屏前准备。重定向到离屏目标的模组也需要处理队列，结束后恢复原绑定。
     internal static void Prepare()
     {
         if (failed || cache.PendingCount == 0)
             return;
 
         GraphicsDevice device = Engine.Graphics.GraphicsDevice;
-        if (device.GetRenderTargets().Length != 0)
-            return;
-
+        RenderTargetBinding[] targets = device.GetRenderTargets();
         Viewport viewport = device.Viewport;
         Rectangle scissor = device.ScissorRectangle;
         var blend = device.BlendState;
@@ -89,7 +87,10 @@ internal static class GradientNameRenderer
         }
         finally
         {
-            device.SetRenderTarget(null);
+            if (targets.Length == 0)
+                device.SetRenderTarget(null);
+            else
+                device.SetRenderTargets(targets);
             device.Viewport = viewport;
             device.ScissorRectangle = scissor;
             device.BlendState = blend;

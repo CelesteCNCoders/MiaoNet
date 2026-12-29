@@ -329,6 +329,15 @@ public sealed class MiaoNetModule : EverestModule
     private static void Engine_RenderCore(ILContext il)
     {
         ILCursor cur = new(il);
+        // 入口可能仍绑定上一帧的离屏目标。在本帧设置主目标之后、清屏之前合成名称。
+        // 其他模组有时会替换 SetRenderTarget，保留清屏前的插入点。
+        if (!cur.TryGotoNext(MoveType.After,
+                ins => ins.MatchLdnull(),
+                ins => ins.MatchCallvirt<GraphicsDevice>(nameof(GraphicsDevice.SetRenderTarget))))
+        {
+            cur.TryGotoNext(MoveType.Before,
+                ins => ins.MatchCallvirt<GraphicsDevice>(nameof(GraphicsDevice.Clear)));
+        }
         cur.EmitDelegate(static () => GradientNameRenderer.Prepare());
 
         cur.GotoNext(ins => ins.MatchRet());
