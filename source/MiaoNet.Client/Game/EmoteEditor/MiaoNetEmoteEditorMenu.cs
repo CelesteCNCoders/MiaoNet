@@ -6,6 +6,7 @@ namespace Celeste.Mod.MiaoNet;
 
 internal sealed class MiaoNetEmoteEditorMenu : TextMenu
 {
+    private readonly EmoteEditorModel model;
     private readonly EditorUI ui;
     private readonly EditorControl editorRoot = new();
     private readonly EditorHints hints;
@@ -23,22 +24,22 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
     private bool inputUIWasVisible;
     private bool isReadyForInput;
     private bool isEditPanelActive;
-    private bool isDirty;
     private EditorBindingCapture? bindingCapture;
 
     public MiaoNetEmoteEditorMenu(Action onBack)
     {
         this.onBack = onBack;
+        model = new(MiaoNetModule.Settings.EmoteEntries);
         ui = new EditorUI(this, MiaoNetModule.Settings.UseMouseInEmoteEditor);
         hints = new(this);
         Focused = AutoScroll = false;
         MinWidth = FrameLayout.OptionWidth;
-        textField = new(MarkDirty);
-        roster = new(MiaoNetModule.Settings, EnterDraft, BeginBindingCapture, RequestDelete, MarkDirty);
+        textField = new(model.MarkDirty);
+        roster = new(model, EnterDraft, BeginBindingCapture, RequestDelete);
         preview = new(ui.UseMenuNavigation);
         animationEditor = new(this, ui.UseMenuNavigation, OpenPicker, accept => ShowConfirmation("switch", accept), draft =>
         {
-            MarkDirty();
+            model.MarkDirty();
             preview.Play(draft);
         });
         editorRoot.Children.AddRange([roster, animationEditor, textField, preview]);
@@ -87,7 +88,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
     private void BindCurrentDraft()
     {
         SetEditPanelActive(false);
-        var draft = roster.CurrentDraft;
+        var draft = model.CurrentDraft;
         preview.Visible = draft is not null;
         textField.Draft = draft;
         textField.Visible = draft?.IsSprite == false;
@@ -103,15 +104,13 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
     {
         BindCurrentDraft();
         SetEditPanelActive(ui.UseMenuNavigation);
-        preview.Play(roster.CurrentDraft!);
+        preview.Play(model.CurrentDraft!);
     }
-
-    private void MarkDirty() => isDirty = true;
 
     private void BeginBindingCapture()
     {
         BindCurrentDraft();
-        bindingCapture = new(roster.CurrentEntry, MarkDirty);
+        bindingCapture = new(model.CurrentEntry!.Binding, model.MarkDirty);
     }
 
     private void RequestDelete()
@@ -202,10 +201,10 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
             if (MInput.Mouse.PressedLeftButton)
                 textField.Blur();
         }
-        else if (command is EditorCommand.Next or EditorCommand.Previous && roster.CurrentDraft is not null)
+        else if (command is EditorCommand.Next or EditorCommand.Previous && model.CurrentDraft is not null)
             SetEditPanelActive(EditorNavigation.SwitchRegion(isEditPanelActive ? 1 : 0, 2, command) == 1);
-        else if (command == EditorCommand.Play && roster.CurrentDraft is not null)
-            preview.Play(roster.CurrentDraft);
+        else if (command == EditorCommand.Play && model.CurrentDraft is not null)
+            preview.Play(model.CurrentDraft);
         else if (isEditPanelActive)
         {
             if (animationEditor.Visible)
@@ -214,7 +213,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         else if (roster.Navigate(command))
         {
             BindCurrentDraft();
-            preview.Play(roster.CurrentDraft!);
+            preview.Play(model.CurrentDraft!);
         }
         if (preview.Visible)
             preview.Update();
@@ -237,7 +236,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
 
     private void OpenPicker()
     {
-        var draft = roster.CurrentDraft!;
+        var draft = model.CurrentDraft!;
         if (!pickersByCategory.TryGetValue(draft.Category, out activePicker))
         {
             activePicker = new(draft.Category, ui.UseMenuNavigation, key =>
@@ -260,24 +259,25 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
             Audio.Play(SFX.ui_main_button_back);
             return;
         }
-        if (!isDirty)
+        if (!model.IsDirty)
         {
             ExitEditor();
             return;
         }
 
-        int invalid = roster.PrepareSave(out var entries, out int empty);
-        if (invalid >= 0)
+        var result = model.PrepareSave();
+        if (result.InvalidIndex is int invalidIndex)
         {
-            confirmationDialog = new(PFormat.Format(CultureInfo.CurrentCulture, Local("invalid"), invalid + 1),
+            confirmationDialog = new(PFormat.Format(CultureInfo.CurrentCulture, Local("invalid"), invalidIndex + 1),
                 CloseConfirmation, Local("continue"), (Local("discard"), ExitEditor));
             return;
         }
-        string title = empty == 0 ? Local("save_title") : PFormat.Format(CultureInfo.CurrentCulture, Local("empty_title"), empty);
+        string title = result.EmptyCount == 0 ? Local("save_title")
+            : PFormat.Format(CultureInfo.CurrentCulture, Local("empty_title"), result.EmptyCount);
         confirmationDialog = new(title, CloseConfirmation, Local("continue"),
-            (Local(empty == 0 ? "save" : "remove_empty"), () =>
+            (Local(result.EmptyCount == 0 ? "save" : "remove_empty"), () =>
             {
-                MiaoNetModule.Instance.SaveEmotes(entries);
+                MiaoNetModule.Instance.SaveEmotes(result.Entries);
                 ExitEditor();
             }),
             (Local("discard"), ExitEditor));
@@ -347,7 +347,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         bindingCapture?.Render(ui);
         if (!ui.UseMenuNavigation || !isReadyForInput || bindingCapture is not null)
             return;
-        if (confirmationDialog is not null || roster.CurrentDraft is null)
+        if (confirmationDialog is not null || model.CurrentDraft is null)
             hints.RenderBasic();
         else if (textField.Editing)
             hints.RenderText();

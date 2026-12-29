@@ -5,59 +5,34 @@ namespace Celeste.Mod.MiaoNet;
 
 internal sealed class EmoteRoster : EditorControl
 {
-    private readonly List<(EmoteEditorDraft Draft, EmoteSettings Entry)> drafts = [];
+    private readonly EmoteEditorModel model;
     private readonly Action remap;
-    private readonly Action changed;
     private readonly EditorScroll draftList = new(RosterLayout.ListArea, RosterLayout.VisibleRows);
     private readonly EditorButton addAnimationButton;
     private readonly EditorButton addTextButton;
     private readonly Action enter;
     private readonly Action requestDelete;
-    private int selectedIndex;
     private bool isOnAddRow;
     private bool isAddTextSelected;
     private int column;
-    public EmoteEditorDraft? CurrentDraft => drafts.Count == 0 ? null : drafts[selectedIndex].Draft;
-    public EmoteSettings CurrentEntry => drafts[selectedIndex].Entry;
-    public EditorControl NavigationTarget => isOnAddRow || CurrentDraft is null
-        ? (isAddTextSelected ? addTextButton : addAnimationButton)
-        : draftList.Children[selectedIndex - draftList.First].Children[column];
 
-    public EmoteRoster(MiaoNetModuleSettings settings, Action enter, Action remap, Action requestDelete, Action changed)
+    public EditorControl NavigationTarget => isOnAddRow || model.CurrentDraft is null
+        ? (isAddTextSelected ? addTextButton : addAnimationButton)
+        : draftList.Children[model.SelectedIndex - draftList.First].Children[column];
+
+    public EmoteRoster(EmoteEditorModel model, Action enter, Action remap, Action requestDelete)
     {
+        this.model = model;
         this.remap = remap;
-        this.changed = changed;
         this.enter = enter;
         this.requestDelete = requestDelete;
         addAnimationButton = new(RosterLayout.AddAnimation, "+ " + Local("animation"), () => AddDraft(true));
         addTextButton = new(RosterLayout.AddText, "+ " + Local("text"), () => AddDraft(false));
         Children.AddRange([addAnimationButton, addTextButton, draftList]);
-        foreach (var entry in settings.EmoteEntries)
-            drafts.Add((EmoteEditorDraft.Load(entry.Content), new EmoteSettings { Key = entry.Key, Mouse = entry.Mouse }));
         for (int slot = 0; slot < RosterLayout.VisibleRows; slot++)
             draftList.Children.Add(new RosterRow(this, slot));
         draftList.Changed = BindRows;
-        draftList.Reset(drafts.Count);
-    }
-
-    public int PrepareSave(out List<EmoteSettings> entries, out int empty)
-    {
-        entries = [];
-        empty = 0;
-        for (int i = 0; i < drafts.Count; i++)
-        {
-            var (draft, entry) = drafts[i];
-            if (draft.IsEmpty)
-            {
-                empty++;
-                continue;
-            }
-            if (!draft.TryEncode(out string content))
-                return i;
-            entry.Content = content;
-            entries.Add(entry);
-        }
-        return -1;
+        draftList.Reset(model.Entries.Count);
     }
 
     private void BindRows()
@@ -70,15 +45,19 @@ internal sealed class EmoteRoster : EditorControl
     private void AddDraft(bool sprite)
     {
         isAddTextSelected = !sprite;
-        drafts.Add((new(sprite), new()));
-        changed();
-        draftList.Reset(drafts.Count, drafts.Count - RosterLayout.VisibleRows);
-        Select(drafts.Count - 1, 0);
+        model.Add(sprite);
+        draftList.Reset(model.Entries.Count, model.Entries.Count - RosterLayout.VisibleRows);
+        ActivateColumn(0);
     }
 
     private void Select(int position, int target)
     {
-        selectedIndex = position;
+        model.Select(position);
+        ActivateColumn(target);
+    }
+
+    private void ActivateColumn(int target)
+    {
         isOnAddRow = false;
         column = target;
         switch (column)
@@ -91,33 +70,28 @@ internal sealed class EmoteRoster : EditorControl
 
     public void Delete()
     {
-        changed();
-        drafts.RemoveAt(selectedIndex);
-        selectedIndex = Math.Min(selectedIndex, Math.Max(0, drafts.Count - 1));
+        model.DeleteCurrent();
         column = 0;
-        draftList.Reset(drafts.Count, draftList.First);
+        draftList.Reset(model.Entries.Count, draftList.First);
     }
 
     public bool Navigate(EditorCommand command)
     {
-        int old = selectedIndex;
-        int row = EditorNavigation.Move(isOnAddRow || CurrentDraft is null ? 0 : selectedIndex + 1, drafts.Count + 1,
-            RosterLayout.VisibleRows, command, wrap: true);
+        int currentRow = isOnAddRow ? 0 : model.SelectedIndex + 1;
+        int row = EditorNavigation.Move(currentRow, model.Entries.Count + 1, RosterLayout.VisibleRows, command, wrap: true);
         isOnAddRow = row == 0;
         if (isOnAddRow)
         {
             column = 0;
             if (command is EditorCommand.Left or EditorCommand.Right)
                 isAddTextSelected = command == EditorCommand.Right;
+            return false;
         }
-        else
-        {
-            selectedIndex = row - 1;
-            if (command is EditorCommand.Left or EditorCommand.Right)
-                column = Math.Clamp(column + (command == EditorCommand.Left ? -1 : 1), 0, 2);
-            draftList.First = EditorNavigation.Reveal(draftList.First, selectedIndex, RosterLayout.VisibleRows);
-        }
-        return old != selectedIndex;
+        bool selectionChanged = model.Select(row - 1);
+        if (command is EditorCommand.Left or EditorCommand.Right)
+            column = Math.Clamp(column + (command == EditorCommand.Left ? -1 : 1), 0, 2);
+        draftList.First = EditorNavigation.Reveal(draftList.First, model.SelectedIndex, RosterLayout.VisibleRows);
+        return selectionChanged;
     }
 
     protected override void DrawContent(EditorUI ui, Rectangle area)
@@ -141,13 +115,13 @@ internal sealed class EmoteRoster : EditorControl
 
         public void Bind(int index)
         {
-            Visible = index < roster.drafts.Count;
+            Visible = index < roster.model.Entries.Count;
             Index = item.Index = binding.Index = delete.Index = index;
         }
 
         protected override void DrawContent(EditorUI ui, Rectangle area)
         {
-            bool selected = Index == roster.selectedIndex;
+            bool selected = Index == roster.model.SelectedIndex;
             if (selected || item.Focused)
             {
                 Rectangle shade = Bounds;
@@ -162,7 +136,7 @@ internal sealed class EmoteRoster : EditorControl
 
         private void DrawBinding(EditorUI ui, Rectangle area)
         {
-            var entry = roster.drafts[Index].Entry;
+            var entry = roster.model.Entries[Index].Binding;
             Color color = binding.Focused ? ui.HoverColor : Color.White;
             if (entry.Key != Keys.None)
                 ui.Texture(area, Input.GuiKey(entry.Key), color);
@@ -174,7 +148,7 @@ internal sealed class EmoteRoster : EditorControl
 
         private void DrawItem(EditorUI ui, Rectangle area)
         {
-            var draft = roster.drafts[Index].Draft;
+            var draft = roster.model.Entries[Index].Draft;
             if (draft.IsSprite && draft.Frames.Count > 0)
                 ui.FrameThumbnail(RosterLayout.Thumbnail(area), draft, 0);
             else
