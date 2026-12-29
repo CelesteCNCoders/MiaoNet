@@ -19,11 +19,10 @@ internal sealed class TextInputControl
     private int imeEditingStart;
     private bool active;
     private bool inputPaused;
-    private bool displayStateDirty = true;
-    private string displayText = string.Empty;
-    private int compositionStart;
-    private int compositionEnd;
-    private int virtualCaret;
+    private TextInputLayout? layout;
+
+    private TextInputLayout Layout => layout ??= new(
+        buffer.TextBeforeCaret, buffer.TextAfterCaret, imeEditingText, imeEditingStart, Emoji.Apply);
 
     public string Text => buffer.Text;
     public string TextBeforeCaret => buffer.TextBeforeCaret;
@@ -51,14 +50,12 @@ internal sealed class TextInputControl
     {
         buffer.TextChanged += () =>
         {
-            displayStateDirty = true;
-            viewport.Invalidate();
+            layout = null;
             TextChanged?.Invoke();
         };
         buffer.TextOrCaretChanged += () =>
         {
-            displayStateDirty = true;
-            viewport.Invalidate();
+            layout = null;
             TextOrCaretChanged?.Invoke();
         };
     }
@@ -133,13 +130,13 @@ internal sealed class TextInputControl
         if (allowCaretMovement && rightButton.Pressed)
         {
             rightButton.ConsumePress();
-            if (buffer.MoveCaretForward())
+            if (buffer.MoveCaretForward(Layout.RightStep))
                 SetAlwaysShowCaretTimer();
         }
         else if (allowCaretMovement && leftButton.Pressed)
         {
             leftButton.ConsumePress();
-            if (buffer.MoveCaretBackward())
+            if (buffer.MoveCaretBackward(Layout.LeftStep))
                 SetAlwaysShowCaretTimer();
         }
 
@@ -204,8 +201,7 @@ internal sealed class TextInputControl
             return;
         imeEditingText = text;
         imeEditingStart = start;
-        displayStateDirty = true;
-        viewport.Invalidate();
+        layout = null;
     }
 
     private void SetAlwaysShowCaretTimer()
@@ -219,25 +215,8 @@ internal sealed class TextInputControl
         Vector2 fontScale = Vector2.One * scale;
         float lineHeight = MiaoNetFont.ENZhsLineHeight * scale;
         Vector2 textBaseLoc = new(bounds.Left, bounds.Bottom);
-        if (displayStateDirty)
-        {
-            string composition = imeEditingText ?? string.Empty;
-            compositionStart = buffer.TextBeforeCaret.Length;
-            compositionEnd = compositionStart + composition.Length;
-            displayText = composition.Length == 0
-                ? buffer.Text
-                : string.Concat(buffer.TextBeforeCaret, composition, buffer.TextAfterCaret);
-            virtualCaret = compositionStart + Math.Clamp(imeEditingStart, 0, composition.Length);
-            displayStateDirty = false;
-        }
-
         TextInputView visible = viewport.Update(
-            displayText,
-            virtualCaret,
-            bounds.Width,
-            scale,
-            measureTextWidth,
-            out bool recalculated);
+            Layout, bounds.Width, scale, measureTextWidth, out bool recalculated);
         if (recalculated)
             UpdateVisibleSegments(visible, scale);
 
@@ -276,18 +255,14 @@ internal sealed class TextInputControl
     private void UpdateVisibleSegments(TextInputView visible, float scale)
     {
         visibleSegments.Clear();
-        AddVisibleSegment(visible.Start, Math.Min(visible.End, compositionStart), Color.White, scale);
-        AddVisibleSegment(Math.Max(visible.Start, compositionStart), Math.Min(visible.End, compositionEnd), Color.Gray, scale);
-        AddVisibleSegment(Math.Max(visible.Start, compositionEnd), visible.End, Color.White, scale);
-    }
-
-    private void AddVisibleSegment(int start, int end, Color color, float scale)
-    {
-        if (start >= end)
-            return;
-        string text = displayText[start..end];
-        float width = measureTextWidth(text) * scale;
-        visibleSegments.Add(new VisibleTextSegment(text, color, width));
+        foreach (var run in Layout.Runs)
+        {
+            string text = run.Slice(visible.Start, visible.End);
+            if (text.Length == 0)
+                continue;
+            Color color = run.IsComposition ? Color.Gray : Color.White;
+            visibleSegments.Add(new VisibleTextSegment(text, color, measureTextWidth(text) * scale));
+        }
     }
 
     private readonly record struct VisibleTextSegment(string Text, Color Color, float Width);

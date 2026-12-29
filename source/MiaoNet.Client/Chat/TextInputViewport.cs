@@ -5,61 +5,47 @@ internal readonly record struct TextInputView(int Start, int End, float CaretOff
 internal sealed class TextInputViewport
 {
     private int start;
-    private string? text;
-    private int caret;
+    private TextInputLayout? layout;
     private float availableWidth;
     private float scale;
     private TextInputView view;
-    private bool dirty = true;
-
-    public void Invalidate()
-        => dirty = true;
 
     public void Reset()
     {
         start = 0;
-        dirty = true;
+        layout = null;
     }
 
     public TextInputView Update(
-        string text,
-        int caret,
+        TextInputLayout layout,
         float availableWidth,
         float scale,
         Func<string, float> measure,
         out bool recalculated
     )
     {
-        caret = Math.Clamp(caret, 0, text.Length);
         availableWidth = Math.Max(0f, availableWidth);
-        recalculated = dirty || !ReferenceEquals(this.text, text) || this.caret != caret
-            || this.availableWidth != availableWidth || this.scale != scale;
+        bool resized = this.availableWidth != availableWidth || this.scale != scale;
+        recalculated = !ReferenceEquals(this.layout, layout) || resized;
         if (!recalculated)
             return view;
 
-        dirty = false;
-        this.text = text;
-        this.caret = caret;
+        this.layout = layout;
         this.availableWidth = availableWidth;
         this.scale = scale;
-        start = Math.Clamp(start, 0, caret);
+        int caret = layout.Caret;
+        start = Math.Min(start, caret);
 
-        while (start < caret && Measure(text, start, caret, scale, measure) > availableWidth)
+        float Width(int from, int to) => layout.Measure(from, to, measure) * scale;
+
+        while (start < caret && Width(start, caret) > availableWidth)
             start++;
 
-        int end = start;
-        while (end < text.Length)
-        {
-            int next = end + 1;
-            if (Measure(text, start, next, scale, measure) > availableWidth)
-                break;
-            end = next;
-        }
+        int end = caret;
+        while (end < layout.Length && Width(start, end + 1) <= availableWidth)
+            end++;
 
-        view = new TextInputView(start, end, Measure(text, start, caret, scale, measure));
+        view = new TextInputView(start, end, Width(start, caret));
         return view;
     }
-
-    private static float Measure(string text, int start, int end, float scale, Func<string, float> measure)
-        => measure(text[start..end]) * scale;
 }
