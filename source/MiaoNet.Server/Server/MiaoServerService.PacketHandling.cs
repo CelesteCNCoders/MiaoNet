@@ -7,7 +7,7 @@ namespace MiaoNet.Server;
 
 public sealed partial class MiaoServerService
 {
-    private void RegisterPacketHandlers(PacketHandlerRegister r)
+    private void RegisterPacketHandlers(ServerPacketHandlerRegister r)
     {
         r.Register<PacketPlayerFrame>(HandlePacketAsync);
         r.Register<PacketPlayerLocationChanged>(HandlePacketAsync);

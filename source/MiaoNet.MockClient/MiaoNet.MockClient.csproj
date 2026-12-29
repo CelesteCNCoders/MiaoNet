@@ -5,13 +5,10 @@
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <DefineConstants>$(DefineConstants);MIAO_MOCKCLIENT</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="../MiaoNet.Shared/**/*.cs"
-             Exclude="../MiaoNet.Shared/PlayerExtensions.cs"
-             LinkBase="0-Shared" />
+    <Compile Include="../MiaoNet.Shared/**/*.cs" LinkBase="0-Shared" />
     <Compile Include="../MiaoNet.ClientShared/**/*.cs" LinkBase="1-ClientShared" />
   </ItemGroup>
 

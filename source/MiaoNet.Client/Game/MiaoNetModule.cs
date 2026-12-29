@@ -94,12 +94,15 @@ public sealed class MiaoNetModule : EverestModule
 #if DEBUG
         Engine.Instance.IsMouseVisible = true;
         if (GFX.Loaded && Engine.Scene is Level or AssetReloadHelper)
-            Task.Delay(500).ContinueWith(_ => MiaoNetContext.Connect());
+        {
+            Celeste.Instance.Components.Add(new DelayedConnectComponent(Celeste.Instance, TimeSpan.FromMilliseconds(500)));
+        }
 #endif
     }
 
     public override void Unload()
     {
+        DelayedConnectComponent.CancelAll(Celeste.Instance);
         miaoNetContext?.Disconnect();
         ClientRC.Stop();
         Everest.Events.Level.OnCreatePauseMenuButtons -= Level_OnCreatePauseMenuButtons;
@@ -347,7 +350,7 @@ public sealed class MiaoNetModule : EverestModule
         cur.EmitLdarg0();
         cur.EmitDelegate(
             static (Level level) => PlayerLocationChanged?.Invoke(
-                new PlayerLocation(level.Session.Area.SID, level.Session.Area.Mode, string.Empty),
+                new PlayerLocation(level.Session.Area, string.Empty),
                 false
             )
         );
@@ -392,9 +395,7 @@ public sealed class MiaoNetModule : EverestModule
             }
             if (Settings.ConnectOnGameStart)
             {
-                Entity entity = new();
-                Alarm.Set(entity, 4f, () => { Instance.MiaoNetContext.Connect(); entity.RemoveSelf(); });
-                self.Add(entity);
+                Celeste.Instance.Components.Add(new DelayedConnectComponent(Celeste.Instance, TimeSpan.FromSeconds(4)));
             }
         }
     }

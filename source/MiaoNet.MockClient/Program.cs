@@ -10,7 +10,7 @@ public static class Program
     private static readonly MockMode[] Modes = Enum.GetValues<MockMode>();
     private const MockMode DefaultMode = MockMode.SingleMap;
 
-    public static void Main()
+    public static async Task Main()
     {
         int count = AskCount();
         MockMode mode = AskMode();
@@ -28,11 +28,9 @@ public static class Program
 
         Console.WriteLine("Press enter to exit...");
         Console.ReadLine();
+        await Task.WhenAll(instances.Select(i => i.DisposeAsync().AsTask()));
         foreach (MockInstance instance in instances)
-        {
-            instance.Close(true);
             Console.WriteLine($"Closed {instance.Name}.");
-        }
     }
 
     private static int AskCount()

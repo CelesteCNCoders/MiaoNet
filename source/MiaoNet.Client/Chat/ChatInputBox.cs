@@ -5,6 +5,7 @@ namespace Celeste.Mod.MiaoNet;
 
 internal sealed class ChatInputBox
 {
+    private readonly ChatUIConfig config;
     private readonly ChatCompletionProvider completionProvider;
     private readonly TextInputControl inputControl = new();
     private List<Completion>? completions;
@@ -38,9 +39,10 @@ internal sealed class ChatInputBox
         downButton.SetRepeat(0.4f, 0.05f);
     }
 
-    public ChatInputBox(ChatCompletionProvider completionProvider)
+    public ChatInputBox(ChatCompletionProvider completionProvider, ChatUIConfig config)
     {
         this.completionProvider = completionProvider;
+        this.config = config;
         inputControl.TextOrCaretChanged += OnTextOrCaretChanged;
     }
 
@@ -163,7 +165,7 @@ internal sealed class ChatInputBox
         suppressCompletions = true;
     }
 
-    public void Render(float scale, string? prefix, Color prefixColor)
+    public void Render(string? prefix, Color prefixColor)
     {
         const float Margin = 16f;
         const float Padding = 8f;
@@ -171,6 +173,7 @@ internal sealed class ChatInputBox
         Vector2 baseLoc = new Vector2(Margin, Engine.Height - Margin);
         Vector2 textBaseLoc = baseLoc + new Vector2(Padding, -Padding);
 
+        float scale = config.Scale;
         float lineHeight = MiaoNetFont.ENZhsLineHeight * scale;
         float height = lineHeight + 2 * Padding;
         Draw.Rect(

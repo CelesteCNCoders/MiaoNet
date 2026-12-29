@@ -9,7 +9,7 @@
     <ModAssetsCopyType>link</ModAssetsCopyType>
     <UseCelesteAnalyzer>false</UseCelesteAnalyzer>
     <UseCelestePublicizer>true</UseCelestePublicizer>
-    <DefineConstants>$(DefineConstants);MIAO_CLIENT;SAFE_GUARD</DefineConstants>
+    <DefineConstants>$(DefineConstants);MIAO_MOD_CLIENT;SAFE_GUARD</DefineConstants>
     <DefineConstants Condition="$(Configuration) == 'Debug'">$(DefineConstants);PACKET_TRACING</DefineConstants>
   </PropertyGroup>
 

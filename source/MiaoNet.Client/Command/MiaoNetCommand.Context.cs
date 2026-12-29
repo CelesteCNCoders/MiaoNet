@@ -1,3 +1,4 @@
+using MiaoNet.ClientShared;
 using MiaoNet.Shared;
 
 namespace Celeste.Mod.MiaoNet;
@@ -19,9 +20,16 @@ public sealed partial class MiaoNetCommand
         public void QueuePacket(IContextualPacket packet)
             => MiaoNetContext.QueuePacket(packet);
 
-        public void Request<TResponse>(IPacketRequest<TResponse> packet, Action<TResponse> callback)
-            where TResponse : IPacketResponse
-            => MiaoNetContext.Request(packet, callback);
+        /// <summary>
+        /// Sends a request. The completion callback runs once on the game main thread,
+        /// including when the connection becomes unavailable before delivery.
+        /// </summary>
+        public void Request<TResponse>(
+            IPacketRequest<TResponse> packet,
+            Action<RequestResult<TResponse>> onCompleted,
+            TimeSpan? timeout = null
+        ) where TResponse : IPacketResponse
+            => MiaoNetContext.Request(packet, onCompleted, timeout);
 
         public void AddLocalChat(ChatText message)
             => MiaoNetContext.ChatComponent.AddLocalChat(message);

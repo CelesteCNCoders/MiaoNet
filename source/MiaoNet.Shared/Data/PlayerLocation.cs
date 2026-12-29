@@ -28,7 +28,7 @@ public readonly struct PlayerLocation : IRefBinarySerializable<PlayerLocation>, 
         Room = room;
     }
 
-#if MIAO_CLIENT
+#if MIAO_MOD_CLIENT
     public PlayerLocation(AreaKey areaKey, string mapRoom)
         : this(areaKey.SID, areaKey.Mode, mapRoom)
     {
@@ -85,7 +85,7 @@ public readonly struct PlayerLocation : IRefBinarySerializable<PlayerLocation>, 
         return $"{Map.Sid} {Map.AreaModeCharacter} {roomString}";
     }
 
-#if MIAO_CLIENT
+#if MIAO_MOD_CLIENT
     public static PlayerLocation FetchFrom(Session session)
         => new(session.Area, session.Level);
 #endif

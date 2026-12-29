@@ -29,7 +29,7 @@ public sealed partial class MiaoServerService : BackgroundService, IMiaoServerSe
     private readonly IMiaoAuthenticator authenticator;
     private readonly MiaoMetricsService miaoMetricsService;
 
-    private readonly PacketDispatcher packetDispatcher;
+    private readonly ServerPacketDispatcher packetDispatcher;
 
     private readonly INetworkListener networkListener;
 
@@ -67,7 +67,7 @@ public sealed partial class MiaoServerService : BackgroundService, IMiaoServerSe
         chatChannels = ServerChatChannel.CreateDefaultChannels();
         chatChannelsById = chatChannels.ToDictionary(c => c.ID);
 
-        PacketHandlerRegister register = new();
+        ServerPacketHandlerRegister register = new();
         RegisterPacketHandlers(register);
         packetDispatcher = new(register);
 
