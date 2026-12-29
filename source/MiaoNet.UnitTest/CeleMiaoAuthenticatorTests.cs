@@ -29,6 +29,7 @@ public sealed class CeleMiaoAuthenticatorTests
         );
 
         Assert.AreEqual(AuthenticationResultType.Success, initialResult.Type);
+        Assert.IsTrue(initialResult.HasUniqueAuthID);
         Assert.IsNotNull(initialResult.TokenData);
 
         AuthenticationResult refreshResult = await authenticator.AuthenticateAsync(
@@ -38,6 +39,7 @@ public sealed class CeleMiaoAuthenticatorTests
         );
 
         Assert.AreEqual(AuthenticationResultType.Success, refreshResult.Type);
+        Assert.IsTrue(refreshResult.HasUniqueAuthID);
         Assert.IsNotNull(refreshResult.TokenData);
         CollectionAssert.AreNotEqual(initialResult.TokenData, refreshResult.TokenData);
 

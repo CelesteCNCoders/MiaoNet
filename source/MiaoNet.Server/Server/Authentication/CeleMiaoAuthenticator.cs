@@ -102,7 +102,7 @@ public sealed partial class CeleMiaoAuthenticator : IMiaoAuthenticator
                         );
                         var authData = RefBinarySerialization.Serialize(tokenObject, 80);
                         var encryptedData = alg.EncryptCbc(authData, alg.IV);
-                        return new(result.Type, result.PlayerInfo, encryptedData);
+                        return result.WithTokenData(encryptedData);
                     }
                     else
                     {
@@ -112,12 +112,12 @@ public sealed partial class CeleMiaoAuthenticator : IMiaoAuthenticator
                 else if (errorResult is not null)
                 {
                     logger.LogWarning(AppEvents.Auth, "BBS-side auth failed with error {err}: {msg}.", errorResult.Error, errorResult.ErrorDescription);
-                    return new(AuthenticationResultType.InvalidTokenData, null, null);
+                    return AuthenticationResult.InvalidTokenData;
                 }
                 else
                 {
                     logger.LogWarning(AppEvents.Auth, "BBS-side returned an empty response.");
-                    return new(AuthenticationResultType.InternalServerError, null, null);
+                    return AuthenticationResult.InternalServerError;
                 }
             }
             else
@@ -130,7 +130,7 @@ public sealed partial class CeleMiaoAuthenticator : IMiaoAuthenticator
                 catch (CryptographicException e)
                 {
                     logger.LogWarning(AppEvents.Auth, e, "Failed to decrypt authentication data.");
-                    return new AuthenticationResult(AuthenticationResultType.InvalidTokenData);
+                    return AuthenticationResult.InvalidTokenData;
                 }
                 TokenObject tokenObject = RefBinarySerialization.Deserialize<TokenObject>(decryptedData);
                 // the access token is expired, refresh it
@@ -164,7 +164,7 @@ public sealed partial class CeleMiaoAuthenticator : IMiaoAuthenticator
                             );
                             var authData = RefBinarySerialization.Serialize(newTokenObject);
                             var encryptedData = alg.EncryptCbc(authData, alg.IV);
-                            return new(result.Type, result.PlayerInfo, encryptedData);
+                            return result.WithTokenData(encryptedData);
                         }
                         else
                         {
@@ -174,12 +174,12 @@ public sealed partial class CeleMiaoAuthenticator : IMiaoAuthenticator
                     else if (errorResult is not null)
                     {
                         logger.LogWarning(AppEvents.Auth, "BBS-side auth failed with error {err}: {msg}.", errorResult.Error, errorResult.ErrorDescription);
-                        return new(AuthenticationResultType.InvalidTokenData, null, null);
+                        return AuthenticationResult.InvalidTokenData;
                     }
                     else
                     {
                         logger.LogWarning(AppEvents.Auth, "BBS-side returned an empty response.");
-                        return new(AuthenticationResultType.InternalServerError, null, null);
+                        return AuthenticationResult.InternalServerError;
                     }
                 }
                 return await AuthenticateByTokenAsync(tokenObject.AccessToken, token);
@@ -188,7 +188,7 @@ public sealed partial class CeleMiaoAuthenticator : IMiaoAuthenticator
         catch (Exception e)
         {
             logger.LogError(AppEvents.Auth, e, "Exception occurred while authenticating.");
-            return new AuthenticationResult(AuthenticationResultType.InternalServerError);
+            return AuthenticationResult.InternalServerError;
         }
     }
 
@@ -212,7 +212,7 @@ public sealed partial class CeleMiaoAuthenticator : IMiaoAuthenticator
                     result.SuspendReason, result.SuspendMessage,
                     result.SuspendedUntil
                 );
-                return new AuthenticationResult(AuthenticationResultType.Suspended, result.SuspendMessage);
+                return AuthenticationResult.Suspended(result.SuspendMessage);
             }
 
             if (result.Color is not { Length: 7 } || !TryParseHexColor(result.Color.AsSpan(1), out Color color))
@@ -220,21 +220,20 @@ public sealed partial class CeleMiaoAuthenticator : IMiaoAuthenticator
                 color = Color.White;
                 logger.LogWarning(AppEvents.Auth, "Failed to parse color \"{hex}\" for player {name}, falling back to white.", result.Color, result.UserName);
             }
-            return new AuthenticationResult(
-                AuthenticationResultType.Success,
+            return AuthenticationResult.Success(
                 new PlayerInfo(result.ID, result.UserName, result.Prefix ?? string.Empty, result.AvatarUrl ?? string.Empty, color),
-                null
+                hasUniqueAuthID: true
             );
         }
         else if (errorResult is not null)
         {
             logger.LogWarning(AppEvents.Auth, "BBS-side auth failed with error {err}: {msg}.", errorResult.Error, errorResult.ErrorDescription);
-            return new(AuthenticationResultType.InvalidTokenData);
+            return AuthenticationResult.InvalidTokenData;
         }
         else
         {
             logger.LogWarning(AppEvents.Auth, "BBS-side returned an empty response.");
-            return new(AuthenticationResultType.InternalServerError);
+            return AuthenticationResult.InternalServerError;
         }
     }
 

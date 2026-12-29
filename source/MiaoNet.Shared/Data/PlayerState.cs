@@ -42,6 +42,9 @@ public sealed class PlayerState : IContextualRefBinarySerializable<PlayerState, 
 
     public void ApplyDelta(PlayerStateDelta delta)
     {
+        if (delta.HasFollowerDeltas)
+            EnsureFollowerDeltasMatch(delta.FollowerDeltas);
+
         Position = delta.Position;
         StateFlags = delta.StateFlags;
         Animation = delta.Animation;
@@ -54,7 +57,10 @@ public sealed class PlayerState : IContextualRefBinarySerializable<PlayerState, 
         if (delta.HasFollowerInitials)
             ApplyFollowersInitials(delta.FollowerInitials);
         else if (delta.HasFollowerDeltas)
-            ApplyFollowersDeltas(delta.FollowerDeltas);
+            ApplyFollowerDeltas(delta.FollowerDeltas);
+
+        if (delta.StateFlags.HasFlag(PlayerStateFlags.Dashing))
+            LastDashDirection = delta.DashDirection / (float)byte.MaxValue * MathF.Tau;
 
         if (delta.HasWindDirection)
             WindDirection = delta.WindDirection;
@@ -70,18 +76,28 @@ public sealed class PlayerState : IContextualRefBinarySerializable<PlayerState, 
 
     public void ApplyFollowersDeltas(FollowerInfoDelta[] followersDeltas)
     {
-        if (followersDeltas.Length != FollowerInfos.Length)
-        {
-            throw new ArgumentException(
-                string.Format(
-                    CultureInfo.InvariantCulture,
-                    SR.DeltasLengthMismatch,
-                    followersDeltas.Length,
-                    FollowerInfos.Length
-                ),
-                nameof(followersDeltas)
-            );
-        }
+        EnsureFollowerDeltasMatch(followersDeltas);
+        ApplyFollowerDeltas(followersDeltas);
+    }
+
+    private void EnsureFollowerDeltasMatch(FollowerInfoDelta[] followerDeltas)
+    {
+        if (followerDeltas.Length == FollowerInfos.Length)
+            return;
+
+        throw new ArgumentException(
+            string.Format(
+                CultureInfo.InvariantCulture,
+                SR.DeltasLengthMismatch,
+                followerDeltas.Length,
+                FollowerInfos.Length
+            ),
+            nameof(followerDeltas)
+        );
+    }
+
+    private void ApplyFollowerDeltas(FollowerInfoDelta[] followersDeltas)
+    {
         for (int i = 0; i < followersDeltas.Length; i++)
         {
             var fi = FollowerInfos[i];

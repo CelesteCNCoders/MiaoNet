@@ -9,6 +9,6 @@ public sealed class CustomAuthenticator : IMiaoAuthenticator
         // authenticationData is a PlayerInfo here
         PlayerInfo info = RefBinarySerialization.Deserialize<PlayerInfo>(authenticationData);
 
-        return new AuthenticationResult(AuthenticationResultType.Success, info, null);
+        return AuthenticationResult.Success(info);
     }
 }

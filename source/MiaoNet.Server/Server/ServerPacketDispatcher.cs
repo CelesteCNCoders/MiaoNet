@@ -3,7 +3,7 @@ using MiaoNet.Shared;
 
 namespace MiaoNet.Server;
 
-public delegate Task ServerPacketHandler<TPacket>(MiaoClientConnection connection, PacketEnvelope envelope, TPacket packet)
+public delegate void ServerPacketHandler<TPacket>(ServerPlayer player, PacketEnvelope envelope, TPacket packet)
     where TPacket : IContextualPacket;
 
 public sealed class ServerPacketHandlerRegister
@@ -12,10 +12,10 @@ public sealed class ServerPacketHandlerRegister
 
     public void Register<TPacket>(ServerPacketHandler<TPacket> handler) where TPacket : IContextualPacket
     {
-        Task HandlePacketAsync(MiaoClientConnection c, PacketEnvelope envelope, IContextualPacket p)
-            => handler(c, envelope, (TPacket)p);
+        void HandlePacket(ServerPlayer player, PacketEnvelope envelope, IContextualPacket packet)
+            => handler(player, envelope, (TPacket)packet);
 
-        dictionary.Add(typeof(TPacket), HandlePacketAsync);
+        dictionary.Add(typeof(TPacket), HandlePacket);
     }
 
     public FrozenDictionary<Type, ServerPacketHandler<IContextualPacket>> ToFrozenDictionary()
@@ -31,16 +31,12 @@ public sealed class ServerPacketDispatcher
         dictionary = register.ToFrozenDictionary();
     }
 
-    public async ValueTask<bool> DispatchPacketAsync(MiaoClientConnection connection, PacketEnvelope envelope, IContextualPacket packet)
+    public bool DispatchPacket(ServerPlayer player, PacketEnvelope envelope, IContextualPacket packet)
     {
-        if (dictionary.TryGetValue(packet.GetType(), out var handler))
-        {
-            await handler(connection, envelope, packet);
-            return true;
-        }
-        else
-        {
+        if (!dictionary.TryGetValue(packet.GetType(), out var handler))
             return false;
-        }
+
+        handler(player, envelope, packet);
+        return true;
     }
 }

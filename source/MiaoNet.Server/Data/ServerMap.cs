@@ -6,47 +6,55 @@ namespace MiaoNet.Server;
 
 public sealed class ServerMap : IPlayerScope
 {
-    private ImmutableHashSet<MiaoClientConnection> players;
+    private ImmutableHashSet<ServerPlayer> players;
 
-    public ReaderWriterLockSlim StateLock { get; }
+    /// <summary>
+    /// Protects this map's membership and the mutable frame state of its players.
+    /// Frame updates take a read lock; membership changes, baseline snapshots and
+    /// relocation transactions take a write lock.
+    /// </summary>
+    internal ReaderWriterLockSlim StateLock { get; }
 
     public PlayerMapLocation MapLocation { get; }
 
-    public ImmutableHashSet<MiaoClientConnection> Players => players;
+    public ImmutableHashSet<ServerPlayer> Players => players;
 
-    IEnumerable<MiaoClientConnection> IPlayerScope.Players => players;
+    IEnumerable<ServerPlayer> IPlayerScope.Players => players;
 
-    public ServerMap(PlayerMapLocation mapLocation, MiaoClientConnection connection)
+    public ServerMap(PlayerMapLocation mapLocation, ServerPlayer player)
     {
-        players = ImmutableHashSet<MiaoClientConnection>.Empty.Add(connection);
+        players = ImmutableHashSet<ServerPlayer>.Empty.Add(player);
         MapLocation = mapLocation;
         StateLock = new();
     }
 
-    public void OnAddPlayer(MiaoClientConnection connection)
+    internal void OnAddPlayer(ServerPlayer player)
     {
-        bool result = ImmutableInterlocked.Update(ref players, (d, c) => d.Add(c), connection);
+        Debug.Assert(StateLock.IsWriteLockHeld);
+
+        bool result = ImmutableInterlocked.Update(ref players, (d, c) => d.Add(c), player);
         Debug.Assert(result);
     }
 
-    public void OnRemovePlayer(MiaoClientConnection connection)
+    internal void OnRemovePlayer(ServerPlayer player)
     {
-        bool result = ImmutableInterlocked.Update(ref players, (d, c) => d.Remove(c), connection);
+        Debug.Assert(StateLock.IsWriteLockHeld);
+
+        bool result = ImmutableInterlocked.Update(ref players, (d, c) => d.Remove(c), player);
         Debug.Assert(result);
     }
 
-    public IReadOnlyCollection<PlayerMovedInitialDataWithID> GetPlayerMovedInitialDatas(MiaoClientConnection except)
+    public IReadOnlyCollection<PlayerMovedInitialDataWithID> GetPlayerMovedInitialDatas(ServerPlayer except)
     {
         Debug.Assert(StateLock.IsWriteLockHeld);
 
         var list = new List<PlayerMovedInitialDataWithID>(players.Count);
-        foreach (var con in players)
+        foreach (var player in players)
         {
-            var p = con.Player;
             // players that in debug map can cause null state
-            if (con == except || p.State is null)
+            if (player == except || player.State is null)
                 continue;
-            list.Add(new PlayerMovedInitialDataWithID(p.ID, new PlayerMovedInitialData(p.State!.Clone())));
+            list.Add(new PlayerMovedInitialDataWithID(player.ID, new PlayerMovedInitialData(player.State.Clone())));
         }
         return list;
     }

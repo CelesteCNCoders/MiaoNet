@@ -172,6 +172,8 @@ partial class MiaoNetContext
             if (e is ConnectionException { AuthenticationResult: AuthenticationResultType.InvalidTokenData })
                 ClientRC.AuthenticationCode = null;
 #endif
+            Logger.Error(LT.MiaoNetConnection, "Connection establishment failed.");
+            Logger.LogDetailed(e, LT.MiaoNetConnection);
             StatusComponent.ShowStatusMessage(ConnectionStatus.DescribeEstablishFailure(e));
             EndGameConnection(connecting.Lifetime);
             return;
@@ -202,6 +204,12 @@ partial class MiaoNetContext
         ConnectionEndInfo end = connected.Lifetime.Completion.Result;
         if (end.Kind == ConnectionEndKind.RemoteDisconnect)
             Logger.Info(LT.MiaoNetConnection, $"Received a disconnect packet: reason {end.RemoteReason}, message \"{end.Message}\".");
+
+        if (end.Kind == ConnectionEndKind.Error && end.Error is not null)
+        {
+            Logger.Error(LT.MiaoNetConnection, "Connection session failed.");
+            Logger.LogDetailed(end.Error, LT.MiaoNetConnection);
+        }
 
         StatusComponent.ShowStatusMessage(ConnectionStatus.DescribeEnd(end));
         EndGameConnection(connected.Lifetime);

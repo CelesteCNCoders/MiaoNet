@@ -37,11 +37,16 @@ public static class ConnectionStatus
 
     public static string InvalidTokenData => Dialog.Get($"{Base}invalid_token_data");
 
-    public static string Suspended => Dialog.Get($"{Base}suspended");
+    public static string Suspended(string? message)
+        => string.IsNullOrWhiteSpace(message)
+            ? Dialog.Get($"{Base}suspended")
+            : PFormat.Format(Dialog.Get($"{Base}suspended_with_message"), message);
 
     public static string InternalServerError => Dialog.Get($"{Base}internal_server_error");
 
     public static string InvalidPlayerName => Dialog.Get($"{Base}invalid_player_name");
+
+    public static string AlreadyLoggedIn => Dialog.Get($"{Base}already_logged_in");
 
     public static string ConnectionAttemptTimedOut => Dialog.Get($"{Base}connect_timeout");
 
@@ -108,9 +113,9 @@ public static class ConnectionStatus
                             => InvalidTokenData,
                         AuthenticationResultType.InternalServerError => InternalServerError,
                         AuthenticationResultType.InvalidPlayerName => InvalidPlayerName,
-                        AuthenticationResultType.Suspended
-                            => connectionException.DeniedReason ?? Suspended,
-                        _ => connectionException.DeniedReason ?? DisconnectedExceptionally,
+                        AuthenticationResultType.Suspended => Suspended(connectionException.DeniedReason),
+                        AuthenticationResultType.AlreadyLoggedIn => AlreadyLoggedIn,
+                        _ => DisconnectedExceptionally,
                     },
                 ConnectionFailureKind.InvalidInitialData => DisconnectedExceptionally,
                 ConnectionFailureKind.Unexpected => DescribeUnexpectedEstablishFailure(connectionException),
