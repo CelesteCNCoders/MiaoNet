@@ -32,6 +32,8 @@
     <Compile Include="..\MiaoNet.ClientShared\MiaoSslException.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.Shared\SafeGuard.cs" LinkBase="0-Shared/Command" />
     <Compile Include="..\MiaoNet.Client\Chat\ChatText*.cs" LinkBase="0-Shared/Chat" />
+    <Compile Include="..\MiaoNet.Client\Chat\TextInputLayout.cs" LinkBase="0-Shared/Chat" />
+    <Compile Include="..\MiaoNet.Client\Chat\TextInputViewport.cs" LinkBase="0-Shared/Chat" />
     <Compile Include="..\MiaoNet.Client\Data\ChatMentionColorizer.cs" LinkBase="0-Shared/ChatInput" />
     <Compile Include="..\MiaoNet.Client\Parsing\ChatFreeTextScanner.cs" LinkBase="0-Shared/Parsing" />
     <Compile Include="..\MiaoNet.Client\Parsing\ChatInputDiagnostic.cs" LinkBase="0-Shared/Parsing" />

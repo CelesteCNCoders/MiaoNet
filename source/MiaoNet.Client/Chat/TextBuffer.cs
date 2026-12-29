@@ -2,20 +2,31 @@ namespace Celeste.Mod.MiaoNet;
 
 internal sealed class TextBuffer
 {
-    public string Text { get; private set; }
+    private string text;
+
+    public string Text
+    {
+        get => text;
+        private set
+        {
+            text = value;
+            TextChanged?.Invoke();
+        }
+    }
 
     // unfortunately we need this
     public string TextBeforeCaret { get; private set; }
 
     public string TextAfterCaret { get; private set; }
 
+    public event Action? TextChanged;
     public event Action? TextOrCaretChanged;
 
     public int CaretPosition { get; private set; }
 
     public TextBuffer(string text = "")
     {
-        Text = text;
+        this.text = text;
         TextAfterCaret = "";
         TextBeforeCaret = text;
         CaretPosition = text.Length;
@@ -77,25 +88,10 @@ internal sealed class TextBuffer
         return false;
     }
 
-    public void DoCompletion(int remove, string text, char separator, int maxTextLength)
+    public void ReplaceRange(int start, int length, string text, int caretPosition)
     {
-        int start = CaretPosition - remove;
-        string afterCaret = TextAfterCaret;
-
-        // Reuse the separator already after the caret instead of inserting a duplicate one.
-        bool sameSeparator = afterCaret.Length > 0 && afterCaret[0] == separator;
-        bool whitespaceSeparator = afterCaret.Length > 0 &&
-            char.IsWhiteSpace(separator) && char.IsWhiteSpace(afterCaret[0]);
-        bool separatorExists = sameSeparator || whitespaceSeparator;
-
-        string inserted = separatorExists ? text : text + separator;
-        int available = maxTextLength - (Text.Length - remove);
-        if (inserted.Length > available)
-            inserted = inserted[..Math.Max(0, available)];
-
-        Text = string.Concat(Text.AsSpan(0, start), inserted, afterCaret);
-        // Land the caret past the separator, as if the user had typed it.
-        SetCaretPositionAndClamp(start + inserted.Length + (separatorExists ? 1 : 0));
+        Text = string.Concat(Text.AsSpan(0, start), text, Text.AsSpan(start + length));
+        SetCaretPositionAndClamp(caretPosition);
     }
 
     public void Clear()
