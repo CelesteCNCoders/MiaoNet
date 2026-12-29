@@ -178,6 +178,8 @@ public sealed partial class CeleMiaoAuthenticator : IMiaoAuthenticator
         }
 
         var (color, gradient) = NameGradient.Parse(result.Color);
+        if (gradient is not null && string.IsNullOrWhiteSpace(result.Prefix))
+            (color, gradient) = (Color.White, null);
 
         return new AuthenticationResult(
             AuthenticationResultType.Success,

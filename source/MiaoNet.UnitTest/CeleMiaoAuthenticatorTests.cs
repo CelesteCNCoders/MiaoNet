@@ -13,6 +13,30 @@ namespace MiaoNet.UnitTest;
 public sealed class CeleMiaoAuthenticatorTests
 {
     [TestMethod]
+    public async Task CustomAuthenticationCannotProvideBadgeGradients()
+    {
+        var (first, gradient) = NameGradient.Parse("H|#FF0000|#0000FF");
+        var forged = new PlayerInfo(-1, "local", "Star", "", first, gradient);
+        var result = await new CustomAuthenticator().AuthenticateAsync(
+            RefBinarySerialization.Serialize(forged), false, default);
+        Assert.IsNotNull(result.PlayerInfo);
+        Assert.IsNull(result.PlayerInfo.Gradient);
+        Assert.AreEqual(Color.White, result.PlayerInfo.Color);
+        Assert.AreEqual(forged.DisplayName, result.PlayerInfo.DisplayName);
+    }
+
+    [TestMethod]
+    public async Task ForumGradientRequiresATitle()
+    {
+        using var http = new HttpClient(new OAuthHandler { NoTitle = true });
+        var authenticator = new CeleMiaoAuthenticator(CreateOptions(), NullLogger<CeleMiaoAuthenticator>.Instance, http);
+        var result = await authenticator.AuthenticateAsync("code"u8.ToArray(), true, default);
+        Assert.IsNotNull(result.PlayerInfo);
+        Assert.IsNull(result.PlayerInfo.Gradient);
+        Assert.AreEqual(Color.White, result.PlayerInfo.Color);
+    }
+
+    [TestMethod]
     public async Task RefreshedTokenDataCanAuthenticateAgainWithoutAnotherRefresh()
     {
         var handler = new OAuthHandler();
@@ -143,6 +167,7 @@ public sealed class CeleMiaoAuthenticatorTests
 
     private sealed class OAuthHandler : HttpMessageHandler
     {
+        public bool NoTitle { get; init; }
         public bool Rotate { get; init; }
         public bool ExpireFirstRefresh { get; init; }
         public string? LastRefresh { get; private set; }
@@ -210,19 +235,14 @@ public sealed class CeleMiaoAuthenticatorTests
                 Assert.AreEqual(string.Empty, request.RequestUri.Query);
                 Assert.AreEqual("Bearer", request.Headers.Authorization?.Scheme);
                 LastAuthenticatedAccessToken = request.Headers.Authorization?.Parameter;
-                return JsonResponse("""
-                    {
-                      "id": 42,
-                      "username": "OAuth tester",
-                      "avatar_url": null,
-                      "is_email_confirmed": 1,
-                      "prefix": null,
-                      "color": "V|#123456|#BBAADD|#C0FFEE",
-                      "suspended_until": null,
-                      "suspend_message": null,
-                      "suspend_reason": null
-                    }
-                    """);
+                return JsonResponse(JsonSerializer.Serialize(new
+                {
+                    id = 42,
+                    username = "OAuth tester",
+                    is_email_confirmed = 1,
+                    prefix = NoTitle ? null : "Star",
+                    color = "V|#123456|#BBAADD|#C0FFEE"
+                }));
             }
 
             Assert.Fail($"Unexpected request: {request.Method} {request.RequestUri}");

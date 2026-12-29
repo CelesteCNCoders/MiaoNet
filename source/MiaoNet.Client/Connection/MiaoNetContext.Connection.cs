@@ -172,9 +172,8 @@ partial class MiaoNetContext
             var settings = MiaoNetModule.Settings;
             string name = settings.Name;
             string? prefix = settings.Prefix;
-            string? value = settings.Color;
-            var (color, gradient) = NameGradient.Parse(value is { Length: 6 } ? "#" + value : value);
-            PlayerInfo playerInfo = new(-1, name, prefix ?? string.Empty, settings.AvatarUrl ?? string.Empty, color, gradient);
+            // 本地身份没有论坛徽章，不能自行指定头衔渐变。
+            PlayerInfo playerInfo = new(-1, name, prefix ?? string.Empty, settings.AvatarUrl ?? string.Empty, Color.White);
             MemoryStream ms = new(32);
             RefBinaryWriter writer = new(ms);
             writer.Write(playerInfo);

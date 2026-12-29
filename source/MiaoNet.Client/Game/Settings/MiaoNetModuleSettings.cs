@@ -36,8 +36,6 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
 
     public string? Prefix { get; set; }
 
-    public string? Color { get; set; }
-
     public string? AvatarUrl { get; set; }
 
 #endif

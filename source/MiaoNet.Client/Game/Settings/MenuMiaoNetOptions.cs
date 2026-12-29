@@ -76,9 +76,6 @@ public static class MenuMiaoNetOptions
         AddAuthPropButton(menu, inGame, Dialog.Get("miaonet_options_custom_auth_prefix"),
             () => settings.Prefix, v => settings.Prefix = v
         );
-        AddAuthPropButton(menu, inGame, Dialog.Get("miaonet_options_custom_auth_color"),
-            () => settings.Color, v => settings.Color = v
-        );
         AddAuthPropButton(menu, inGame, Dialog.Get("miaonet_options_custom_auth_avatar_url"),
             () => settings.AvatarUrl, v => settings.AvatarUrl = v
         );
