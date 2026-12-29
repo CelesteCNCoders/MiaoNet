@@ -51,6 +51,7 @@ internal sealed class TextInputControl
         buffer.TextChanged += () =>
         {
             layout = null;
+            viewport.Refit();
             TextChanged?.Invoke();
         };
         buffer.TextOrCaretChanged += () =>
@@ -173,7 +174,11 @@ internal sealed class TextInputControl
         {
             switch (chr)
             {
-            case (char)8: operated = buffer.Backspace(); break;
+            case (char)8:
+                operated = buffer.Backspace();
+                if (operated)
+                    viewport.PreserveCaretOffset();
+                break;
             case (char)2: operated = buffer.MoveCaretToHome(); break;
             case (char)3: operated = buffer.MoveCaretToEnd(); break;
             case (char)127: operated = buffer.Delete(); break;
@@ -199,6 +204,8 @@ internal sealed class TextInputControl
     {
         if (imeEditingText == text && imeEditingStart == start)
             return;
+        if (imeEditingText != text)
+            viewport.Refit();
         imeEditingText = text;
         imeEditingStart = start;
         layout = null;

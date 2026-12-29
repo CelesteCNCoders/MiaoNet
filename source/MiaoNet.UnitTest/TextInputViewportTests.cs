@@ -125,6 +125,52 @@ public sealed class TextInputViewportTests
         Assert.AreEqual(new TextInputLayout.Run(2, ":thinking:", true), line.Runs.Single(r => r.IsComposition));
     }
 
+    [TestMethod]
+    public void BackspaceRefillsFromLeftUntilTheWholeLineFits()
+    {
+        var viewport = new TextInputViewport();
+        string text = "abcdef";
+        for (int n = text.Length; n >= 0; n--)
+        {
+            if (n < text.Length)
+            {
+                viewport.Refit();
+                viewport.PreserveCaretOffset();
+            }
+            var line = Line(text[..n], n);
+            var view = viewport.Update(line, 3, 1, MeasureCharacters, out _);
+            Assert.AreEqual(text[Math.Max(0, n - 3)..n], Visible(line, view));
+            Assert.AreEqual((float)Math.Min(n, 3), view.CaretOffset);
+        }
+    }
+
+    [TestMethod]
+    public void BackspaceKeepsCaretPositionWithHiddenTextOnBothSides()
+    {
+        var viewport = new TextInputViewport();
+        viewport.Update(Line("abcdefgh", 5), 4, 1, MeasureCharacters, out _);
+        var moved = viewport.Update(Line("abcdefgh", 3), 4, 1, MeasureCharacters, out _);
+        Assert.AreEqual(new TextInputView(1, 5, 2), moved);
+        viewport.Refit();
+        viewport.PreserveCaretOffset();
+        var line = Line("abdefgh", 2);
+        var deleted = viewport.Update(line, 4, 1, MeasureCharacters, out _);
+        Assert.AreEqual(new TextInputView(0, 4, 2), deleted);
+        Assert.AreEqual("abde", Visible(line, deleted));
+    }
+
+    [TestMethod]
+    public void CompletingAnEmojiRestoresHiddenTextWithoutChangingTheSource()
+    {
+        var viewport = new TextInputViewport();
+        viewport.Update(Line("abc:think", 9), 4, 1, MeasureCharacters, out _);
+        viewport.Refit();
+        var line = Line("abc:thinking:", 13);
+        var view = viewport.Update(line, 4, 1, MeasureCharacters, out _);
+        Assert.AreEqual(new TextInputView(0, 4, 4), view);
+        Assert.AreEqual("abc\uE000", Visible(line, view));
+    }
+
     private static string Visible(TextInputLayout layout, TextInputView view)
         => string.Concat(layout.Runs.Select(run => run.Slice(view.Start, view.End)));
 
