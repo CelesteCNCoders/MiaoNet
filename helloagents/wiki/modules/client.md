@@ -10,7 +10,13 @@
 
 ### 玩家名称
 
-`OnlinePlayer.GetDisplayName` 可拼接头像、头衔与昵称。`GhostNameTag` 处理透明度、缩放与屏幕边缘限制。`PlayerListComponent` 按字体测量结果定位文本。
+`PlayerName` 持有头像标记和独立的名称文本。`MiaoNetFont.DrawName` 统一渲染名牌、玩家列表和聊天发送者，头像保留原色。`GhostNameTag` 处理透明度、缩放与屏幕边缘限制。`PlayerListComponent` 按字体测量结果定位文本。
+
+### 渐变缓存
+
+`GradientMask` 按实际字形偏移、字距和纹理范围组合颜色。整段头衔及昵称共用 2 至 4 个等距 sRGB 色标，单个汉字也能纵向渐变。描边复用同一纹理，透明度随当前界面变化。
+
+在 `RenderCore` 入口每帧最多合成四个名称。缓存键为字体、名称和渐变，按最近使用顺序回收。上限为 256 项、约 24 MiB 的 RGBA 像素。资源尚未准备好、文字过长或设备异常时使用首色。切换语言、设备重置、断开连接与卸载都会清理资源。
 
 ## 头像缓存与格式
 

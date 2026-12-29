@@ -10,7 +10,7 @@
 
 ### 身份认证
 
-`CeleMiaoAuthenticator` 区分授权码和既有凭据。访问令牌过期时执行刷新，读取论坛用户信息后构造 `PlayerInfo`。当前颜色解析要求长度为七，失败回退白色。
+`CeleMiaoAuthenticator` 区分授权码和既有凭据。访问令牌过期时执行刷新，读取论坛用户信息后构造 `PlayerInfo`。通过单次请求的 Bearer 头读取资料。`NameGradient.Parse` 接受三位或六位十六进制纯色以及横向、纵向渐变，非法或缺失时回退白色。
 
 ### 运维与桥接
 
