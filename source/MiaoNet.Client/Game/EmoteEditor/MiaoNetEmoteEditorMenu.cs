@@ -12,8 +12,8 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
     private readonly EditorHints hints;
     private readonly EmoteListView emoteListView;
     private readonly EditorTextField textField;
-    private readonly EmoteAnimationEditor animationEditor;
-    private readonly EmotePreview preview;
+    private readonly EmoteAnimationPanel animationPanel;
+    private readonly EmotePreviewPanel previewPanel;
     private readonly Dictionary<EmoteAtlasCategory, EmoteResourcePicker> pickersByCategory = [];
     private readonly Action onBack;
     private EmoteResourcePicker? activePicker;
@@ -34,18 +34,21 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         hints = new(this);
         Focused = AutoScroll = false;
         MinWidth = FrameLayout.OptionWidth;
-        textField = new(model.MarkDirty);
+
+        textField = new();
         emoteListView = new(model);
+        previewPanel = new(ui.UseMenuNavigation);
+        animationPanel = new(this, ui.UseMenuNavigation);
+
         emoteListView.SelectionRequested += OnSelectionRequested;
         emoteListView.ItemActivated += OnItemActivated;
         emoteListView.AddRequested += OnAddRequested;
-        preview = new(ui.UseMenuNavigation);
-        animationEditor = new(this, ui.UseMenuNavigation, OpenPicker, accept => ShowConfirmation("switch", accept), draft =>
-        {
-            model.MarkDirty();
-            preview.Play(draft);
-        });
-        editorRoot.Children.AddRange([emoteListView, animationEditor, textField, preview]);
+        textField.TextChanged += OnDraftChanged;
+        animationPanel.AnimationChanged += OnDraftChanged;
+        animationPanel.ResourcePickerRequested += OnResourcePickerRequested;
+        animationPanel.CategoryChangeRequested += OnCategoryChangeRequested;
+
+        editorRoot.Children.AddRange([emoteListView, animationPanel, textField, previewPanel]);
         AddBackButton(editorRoot);
         BindCurrentDraft();
     }
@@ -90,17 +93,16 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
 
     private void BindCurrentDraft()
     {
-        SetEditPanelActive(false);
         var draft = model.CurrentDraft;
-        preview.Visible = draft is not null;
-        textField.Draft = draft;
-        textField.Visible = draft?.IsSprite == false;
-        animationEditor.Visible = draft?.IsSprite == true;
-        if (draft is null)
-            return;
-        if (draft.IsSprite)
-            animationEditor.Bind(draft);
-        preview.Stop(draft);
+        textField.Bind(draft);
+        animationPanel.Bind(draft);
+        previewPanel.Bind(draft);
+    }
+
+    private void OnDraftChanged()
+    {
+        model.MarkDirty();
+        previewPanel.Play();
     }
 
     private void OnSelectionRequested(int index)
@@ -108,7 +110,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         if (!model.Select(index))
             return;
         BindCurrentDraft();
-        preview.Play(model.CurrentDraft!);
+        previewPanel.Play();
     }
 
     private void OnItemActivated(int index, EmoteListAction action)
@@ -147,7 +149,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
     private void EnterDraft()
     {
         SetEditPanelActive(ui.UseMenuNavigation);
-        preview.Play(model.CurrentDraft!);
+        previewPanel.Play();
     }
 
     private void ShowConfirmation(string action, Action accept)
@@ -178,7 +180,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
                 return activePicker.NavigationTarget;
             if (!isEditPanelActive)
                 return emoteListView.NavigationTarget;
-            return animationEditor.Visible ? animationEditor.NavigationTarget : null;
+            return animationPanel.Visible ? animationPanel.NavigationTarget : null;
         }
     }
 
@@ -230,18 +232,18 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         }
         else if (command is EditorCommand.Next or EditorCommand.Previous && model.CurrentDraft is not null)
             SetEditPanelActive(EditorNavigation.SwitchRegion(isEditPanelActive ? 1 : 0, 2, command) == 1);
-        else if (command == EditorCommand.Play && model.CurrentDraft is not null)
-            preview.Play(model.CurrentDraft);
+        else if (command == EditorCommand.Play)
+            previewPanel.Play();
         else if (isEditPanelActive)
         {
-            if (animationEditor.Visible)
-                animationEditor.Navigate(command);
+            if (animationPanel.Visible)
+                animationPanel.Navigate(command);
         }
         else
             emoteListView.Navigate(command);
 
-        if (preview.Visible)
-            preview.Update();
+        if (previewPanel.Visible)
+            previewPanel.Update();
     }
 
     private void Cancel()
@@ -259,14 +261,24 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
             Back();
     }
 
-    private void OpenPicker()
+    private void OnCategoryChangeRequested(EmoteAtlasCategory category)
+    {
+        void Apply() => animationPanel.ChangeCategory(category);
+
+        if (model.CurrentDraft!.Frames.Count == 0)
+            Apply();
+        else
+            ShowConfirmation("switch", Apply);
+    }
+
+    private void OnResourcePickerRequested()
     {
         var draft = model.CurrentDraft!;
         if (!pickersByCategory.TryGetValue(draft.Category, out activePicker))
         {
             activePicker = new(draft.Category, ui.UseMenuNavigation, key =>
             {
-                animationEditor.Append(key);
+                animationPanel.Append(key);
                 SlidePicker(false);
             });
             AddBackButton(activePicker.Root);

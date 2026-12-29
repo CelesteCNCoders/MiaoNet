@@ -2,35 +2,32 @@ namespace Celeste.Mod.MiaoNet;
 
 internal sealed class EditorTextField : EditorControl
 {
-    private EmoteEditorDraft? draft;
     private readonly TextInputControl inputControl = new() { MaxTextLength = 20 };
+    private EmoteEditorDraft? draft;
 
-    public EmoteEditorDraft? Draft
-    {
-        get => draft;
-        set
-        {
-            draft = value;
-            inputControl.SetText(value?.Text ?? string.Empty);
-        }
-    }
+    public event Action? TextChanged;
 
     public bool Editing { get; private set; }
 
-    private readonly Action changed;
-
-    public EditorTextField(Action changed) : base(EditorLayout.TextField)
+    public EditorTextField() : base(EditorLayout.TextField)
     {
-        this.changed = changed;
         Activate = Focus;
+    }
+
+    public void Bind(EmoteEditorDraft? value)
+    {
+        Blur();
+        draft = value is { IsSprite: false } ? value : null;
+        Visible = draft is not null;
+        inputControl.SetText(draft?.Text ?? string.Empty);
     }
 
     public void Focus()
     {
-        if (Editing)
+        if (Editing || draft is null)
             return;
 
-        inputControl.SetText(Draft!.Text);
+        inputControl.SetText(draft.Text);
         inputControl.TextChanged += OnTextChanged;
         inputControl.Activate();
         Editing = true;
@@ -48,8 +45,8 @@ internal sealed class EditorTextField : EditorControl
 
     private void OnTextChanged()
     {
-        Draft!.Text = inputControl.Text;
-        changed();
+        draft!.Text = inputControl.Text;
+        TextChanged?.Invoke();
     }
 
     public void Update() => inputControl.Update(allowCaretMovement: true);

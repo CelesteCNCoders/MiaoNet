@@ -3,7 +3,7 @@ using static Celeste.Mod.MiaoNet.EditorUI;
 
 namespace Celeste.Mod.MiaoNet;
 
-internal sealed class EmoteAnimationEditor : EditorControl
+internal sealed class EmoteAnimationPanel : EditorControl
 {
     private const int MaxFps = 60;
     private const int AddRow = 3;
@@ -17,50 +17,58 @@ internal sealed class EmoteAnimationEditor : EditorControl
     private readonly EditorOption loopOption;
     private readonly EditorButton addFrameButton;
     private readonly EditorScroll frameList = new(FrameLayout.ListArea, FrameLayout.VisibleRows);
-    private readonly Action<Action> confirmSwitch;
-    private readonly Action<EmoteEditorDraft> onChanged;
-    private EmoteEditorDraft draft = null!;
+    private EmoteEditorDraft? boundDraft;
+    private EmoteEditorDraft Draft => boundDraft ?? throw new InvalidOperationException("No animation is bound.");
     private int rowIndex;
     private int actionIndex;
     private int categoryIndex;
 
+    public event Action? AnimationChanged;
+    public event Action? ResourcePickerRequested;
+    public event Action<EmoteAtlasCategory>? CategoryChangeRequested;
+
     private static string FormatFps(int value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    public EmoteAnimationEditor(TextMenu menu, bool useMenuNavigation, Action open,
-        Action<Action> confirmSwitch, Action<EmoteEditorDraft> onChanged)
+    public EmoteAnimationPanel(TextMenu menu, bool useMenuNavigation)
     {
-        this.confirmSwitch = confirmSwitch;
-        this.onChanged = onChanged;
         menu.Add(fpsSlider);
         menu.Add(loopToggle);
         fpsSlider.Change(value =>
         {
-            draft.Fps = value;
-            onChanged(draft);
+            Draft.Fps = value;
+            AnimationChanged?.Invoke();
         });
         loopToggle.Change(value =>
         {
-            draft.Loop = value;
-            onChanged(draft);
+            Draft.Loop = value;
+            AnimationChanged?.Invoke();
         });
         for (int i = 0; i < Categories.Length; i++)
         {
             int slot = i;
             categoryButtons.Children.Add(new EditorButton(FrameLayout.Category(i), Categories[i].ToString(),
-                () => SwitchCategory(slot), FrameLayout.CategoryScale) { FocusGroup = categoryButtons });
+                () => RequestCategoryChange(slot), FrameLayout.CategoryScale) { FocusGroup = categoryButtons });
         }
         fpsOption = new(fpsSlider, FrameLayout.Option(FrameLayout.FpsY, (int)menu.Width), useMenuNavigation);
         loopOption = new(loopToggle, FrameLayout.Option(FrameLayout.LoopY, (int)menu.Width), useMenuNavigation);
-        addFrameButton = new(FrameLayout.AddFrame, "+", open, FrameLayout.AddScale) { Framed = true };
+        addFrameButton = new(FrameLayout.AddFrame, "+", () => ResourcePickerRequested?.Invoke(), FrameLayout.AddScale)
+        {
+            Framed = true
+        };
         Children.AddRange([categoryButtons, fpsOption, loopOption, addFrameButton, frameList]);
         for (int slot = 0; slot < FrameLayout.VisibleRows; slot++)
             frameList.Children.Add(new FrameRow(this, slot));
         frameList.Changed = BindRows;
     }
 
-    public void Bind(EmoteEditorDraft value)
+    public void Bind(EmoteEditorDraft? value)
     {
-        draft = value;
+        boundDraft = value is { IsSprite: true } ? value : null;
+        Visible = boundDraft is not null;
+        if (boundDraft is null)
+            return;
+
+        var draft = boundDraft;
         categoryIndex = Array.IndexOf(Categories, draft.Category);
         for (int i = 0; i < categoryButtons.Children.Count; i++)
             ((EditorButton)categoryButtons.Children[i]).Selected = i == categoryIndex;
@@ -75,35 +83,32 @@ internal sealed class EmoteAnimationEditor : EditorControl
         Refresh(0);
     }
 
-    private void SwitchCategory(int slot)
+    private void RequestCategoryChange(int slot)
     {
-        if (slot == categoryIndex)
-            return;
-        void Switch()
-        {
-            draft.Category = Categories[slot];
-            draft.Frames.Clear();
-            Bind(draft);
-            onChanged(draft);
-        }
-        if (draft.Frames.Count == 0)
-            Switch();
-        else
-            confirmSwitch(Switch);
+        if (slot != categoryIndex)
+            CategoryChangeRequested?.Invoke(Categories[slot]);
+    }
+
+    public void ChangeCategory(EmoteAtlasCategory category)
+    {
+        Draft.Category = category;
+        Draft.Frames.Clear();
+        Bind(Draft);
+        AnimationChanged?.Invoke();
     }
 
     public void Append(string key)
     {
-        draft.Frames.Add(key);
+        Draft.Frames.Add(key);
         rowIndex = AddRow;
         actionIndex = 0;
-        Refresh(draft.Frames.Count - FrameLayout.VisibleRows);
-        onChanged(draft);
+        Refresh(Draft.Frames.Count - FrameLayout.VisibleRows);
+        AnimationChanged?.Invoke();
     }
 
     private void Refresh(int first)
     {
-        frameList.Reset(draft.Frames.Count, first);
+        frameList.Reset(Draft.Frames.Count, first);
         addFrameButton.Enabled = frameList.Count < byte.MaxValue;
         rowIndex = Math.Min(rowIndex, FirstFrame + frameList.Count - 1);
         if (rowIndex == AddRow && !addFrameButton.Enabled)
@@ -141,7 +146,7 @@ internal sealed class EmoteAnimationEditor : EditorControl
             actionIndex = Math.Clamp(actionIndex + direction, 0, CurrentRow.Actions.Count - 1);
         }
         else if (rowIndex == 0 && direction != 0)
-            SwitchCategory(Math.Clamp(categoryIndex + direction, 0, Categories.Length - 1));
+            RequestCategoryChange(Math.Clamp(categoryIndex + direction, 0, Categories.Length - 1));
         else if (NavigationTarget is EditorOption option)
             option.Adjust(direction);
     }
@@ -150,7 +155,7 @@ internal sealed class EmoteAnimationEditor : EditorControl
     {
         rowIndex = FirstFrame + index;
         Refresh(EditorNavigation.Reveal(frameList.First, index, FrameLayout.VisibleRows));
-        onChanged(draft);
+        AnimationChanged?.Invoke();
     }
 
     private List<string> SplitGroup(EmoteEditorDraft draft, int index)
@@ -170,13 +175,13 @@ internal sealed class EmoteAnimationEditor : EditorControl
 
     private sealed class FrameRow : EditorControl
     {
-        private readonly EmoteAnimationEditor editor;
+        private readonly EmoteAnimationPanel editor;
         private readonly EditorButton split;
         private readonly EditorButton up;
         private readonly EditorButton down;
         public List<EditorControl> Actions { get; } = [];
 
-        public FrameRow(EmoteAnimationEditor editor, int slot)
+        public FrameRow(EmoteAnimationPanel editor, int slot)
         {
             this.editor = editor;
             Bounds = FrameLayout.Row(slot);
@@ -190,7 +195,7 @@ internal sealed class EmoteAnimationEditor : EditorControl
 
         public void Bind(int index)
         {
-            var draft = editor.draft;
+            var draft = editor.Draft;
             Index = index;
             Visible = index < draft.Frames.Count;
             if (!Visible)
@@ -211,14 +216,14 @@ internal sealed class EmoteAnimationEditor : EditorControl
 
         private void Split()
         {
-            var draft = editor.draft;
+            var draft = editor.Draft;
             draft.Split(Index, editor.SplitGroup(draft, Index));
             editor.Changed(Index);
         }
 
         private void Move(int delta)
         {
-            var entries = editor.draft.Frames;
+            var entries = editor.Draft.Frames;
             int next = Index + delta;
             (entries[Index], entries[next]) = (entries[next], entries[Index]);
             editor.Changed(next);
@@ -226,13 +231,13 @@ internal sealed class EmoteAnimationEditor : EditorControl
 
         private void Delete()
         {
-            editor.draft.Frames.RemoveAt(Index);
+            editor.Draft.Frames.RemoveAt(Index);
             editor.Changed(Index);
         }
 
         protected override void DrawContent(EditorUI ui, Rectangle area)
         {
-            int count = ui.FrameThumbnail(FrameLayout.Thumbnail(area.Y), editor.draft, Index);
+            int count = ui.FrameThumbnail(FrameLayout.Thumbnail(area.Y), editor.Draft, Index);
             if (count > 1)
                 ui.Label(FrameLayout.Count(area.Y),
                     $"({count} {Local("frames")})", FrameLayout.CountScale, Color.LightGray, left: true);
