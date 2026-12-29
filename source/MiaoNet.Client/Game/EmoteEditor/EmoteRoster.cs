@@ -8,19 +8,20 @@ internal sealed class EmoteRoster : EditorControl
     private readonly List<(EmoteEditorDraft Draft, EmoteSettings Entry)> drafts = [];
     private readonly Action remap;
     private readonly Action changed;
-    private readonly EditorScroll scroll = new(RosterLayout.ListArea, RosterLayout.VisibleRows);
-    private readonly EditorButton animation;
-    private readonly EditorButton text;
+    private readonly EditorScroll draftList = new(RosterLayout.ListArea, RosterLayout.VisibleRows);
+    private readonly EditorButton addAnimationButton;
+    private readonly EditorButton addTextButton;
     private readonly Action enter;
     private readonly Action requestDelete;
-    private int index;
-    private bool onAdd;
-    private bool addText;
+    private int selectedIndex;
+    private bool isOnAddRow;
+    private bool isAddTextSelected;
     private int column;
-    public EmoteEditorDraft? Current => drafts.Count == 0 ? null : drafts[index].Draft;
-    public EmoteSettings CurrentEntry => drafts[index].Entry;
-    public EditorControl NavigationTarget => onAdd || Current is null ? (addText ? text : animation)
-        : scroll.Children[index - scroll.First].Children[column];
+    public EmoteEditorDraft? CurrentDraft => drafts.Count == 0 ? null : drafts[selectedIndex].Draft;
+    public EmoteSettings CurrentEntry => drafts[selectedIndex].Entry;
+    public EditorControl NavigationTarget => isOnAddRow || CurrentDraft is null
+        ? (isAddTextSelected ? addTextButton : addAnimationButton)
+        : draftList.Children[selectedIndex - draftList.First].Children[column];
 
     public EmoteRoster(MiaoNetModuleSettings settings, Action enter, Action remap, Action requestDelete, Action changed)
     {
@@ -28,15 +29,15 @@ internal sealed class EmoteRoster : EditorControl
         this.changed = changed;
         this.enter = enter;
         this.requestDelete = requestDelete;
-        animation = new(RosterLayout.AddAnimation, "+ " + Local("animation"), () => AddDraft(true));
-        text = new(RosterLayout.AddText, "+ " + Local("text"), () => AddDraft(false));
-        Children.AddRange([animation, text, scroll]);
+        addAnimationButton = new(RosterLayout.AddAnimation, "+ " + Local("animation"), () => AddDraft(true));
+        addTextButton = new(RosterLayout.AddText, "+ " + Local("text"), () => AddDraft(false));
+        Children.AddRange([addAnimationButton, addTextButton, draftList]);
         foreach (var entry in settings.EmoteEntries)
             drafts.Add((EmoteEditorDraft.Load(entry.Content), new EmoteSettings { Key = entry.Key, Mouse = entry.Mouse }));
         for (int slot = 0; slot < RosterLayout.VisibleRows; slot++)
-            scroll.Children.Add(new RosterRow(this, slot));
-        scroll.Changed = BindRows;
-        scroll.Reset(drafts.Count);
+            draftList.Children.Add(new RosterRow(this, slot));
+        draftList.Changed = BindRows;
+        draftList.Reset(drafts.Count);
     }
 
     public int PrepareSave(out List<EmoteSettings> entries, out int empty)
@@ -61,24 +62,24 @@ internal sealed class EmoteRoster : EditorControl
 
     private void BindRows()
     {
-        int i = scroll.First;
-        foreach (RosterRow row in scroll.Children)
+        int i = draftList.First;
+        foreach (RosterRow row in draftList.Children)
             row.Bind(i++);
     }
 
     private void AddDraft(bool sprite)
     {
-        addText = !sprite;
+        isAddTextSelected = !sprite;
         drafts.Add((new(sprite), new()));
         changed();
-        scroll.Reset(drafts.Count, drafts.Count - RosterLayout.VisibleRows);
+        draftList.Reset(drafts.Count, drafts.Count - RosterLayout.VisibleRows);
         Select(drafts.Count - 1, 0);
     }
 
     private void Select(int position, int target)
     {
-        index = position;
-        onAdd = false;
+        selectedIndex = position;
+        isOnAddRow = false;
         column = target;
         switch (column)
         {
@@ -91,32 +92,32 @@ internal sealed class EmoteRoster : EditorControl
     public void Delete()
     {
         changed();
-        drafts.RemoveAt(index);
-        index = Math.Min(index, Math.Max(0, drafts.Count - 1));
+        drafts.RemoveAt(selectedIndex);
+        selectedIndex = Math.Min(selectedIndex, Math.Max(0, drafts.Count - 1));
         column = 0;
-        scroll.Reset(drafts.Count, scroll.First);
+        draftList.Reset(drafts.Count, draftList.First);
     }
 
     public bool Navigate(EditorCommand command)
     {
-        int old = index;
-        int row = EditorNavigation.Move(onAdd || Current is null ? 0 : index + 1, drafts.Count + 1,
+        int old = selectedIndex;
+        int row = EditorNavigation.Move(isOnAddRow || CurrentDraft is null ? 0 : selectedIndex + 1, drafts.Count + 1,
             RosterLayout.VisibleRows, command, wrap: true);
-        onAdd = row == 0;
-        if (onAdd)
+        isOnAddRow = row == 0;
+        if (isOnAddRow)
         {
             column = 0;
             if (command is EditorCommand.Left or EditorCommand.Right)
-                addText = command == EditorCommand.Right;
+                isAddTextSelected = command == EditorCommand.Right;
         }
         else
         {
-            index = row - 1;
+            selectedIndex = row - 1;
             if (command is EditorCommand.Left or EditorCommand.Right)
                 column = Math.Clamp(column + (command == EditorCommand.Left ? -1 : 1), 0, 2);
-            scroll.First = EditorNavigation.Reveal(scroll.First, index, RosterLayout.VisibleRows);
+            draftList.First = EditorNavigation.Reveal(draftList.First, selectedIndex, RosterLayout.VisibleRows);
         }
-        return old != index;
+        return old != selectedIndex;
     }
 
     protected override void DrawContent(EditorUI ui, Rectangle area)
@@ -146,7 +147,7 @@ internal sealed class EmoteRoster : EditorControl
 
         protected override void DrawContent(EditorUI ui, Rectangle area)
         {
-            bool selected = Index == roster.index;
+            bool selected = Index == roster.selectedIndex;
             if (selected || item.Focused)
             {
                 Rectangle shade = Bounds;

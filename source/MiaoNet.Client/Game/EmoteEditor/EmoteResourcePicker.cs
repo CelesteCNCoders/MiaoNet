@@ -11,27 +11,28 @@ internal sealed class EmoteResourcePicker
     private readonly EmoteAtlasCategory category;
     private readonly bool useMenuNavigation;
     private readonly Action<string> append;
-    private readonly EditorScroll grid = new(PickerLayout.Grid, Rows);
-    private readonly EditorScroll choices = new(Choices, VisibleChoices);
-    private readonly Dictionary<string, (int Cursor, int First)> locations = new();
-    private readonly EditorButton up;
+    private readonly EditorScroll resourceGrid = new(PickerLayout.Grid, Rows);
+    private readonly EditorScroll frameChoices = new(Choices, VisibleChoices);
+    private readonly Dictionary<string, (int Cursor, int First)> scrollPositionsByPath = new();
+    private readonly EditorButton parentFolderButton;
     private readonly EditorControl preview = new(Preview);
-    private readonly EditorButton add;
+    private readonly EditorButton addButton;
     private string path = "";
     private EmoteAtlasFolder folder;
     private EmoteEditorDraft draft = null!;
-    private string? selected;
-    private string? choice;
-    private float time;
-    private int cursor;
+    private string? selectedResourceKey;
+    private string? selectedChoiceKey;
+    private float previewTime;
+    private int gridIndex;
     private int choiceIndex;
-    private bool details;
+    private bool isDetailsPanelActive;
     private string? attribution;
 
     public EditorControl Root { get; } = new();
 
-    public EditorControl? NavigationTarget => details ? choices.Children[choiceIndex - choices.First]
-        : grid.Count == 0 ? null : grid.Children[cursor - grid.First * Columns];
+    public EditorControl? NavigationTarget => isDetailsPanelActive
+        ? frameChoices.Children[choiceIndex - frameChoices.First]
+        : resourceGrid.Count == 0 ? null : resourceGrid.Children[gridIndex - resourceGrid.First * Columns];
 
     public EmoteResourcePicker(EmoteAtlasCategory category, bool useMenuNavigation, Action<string> append)
     {
@@ -41,35 +42,35 @@ internal sealed class EmoteResourcePicker
         this.append = append;
         folder = new(atlas.Textures.Keys, path);
 
-        up = new(Up, "<", () => UpOneLevel(), EditorLayout.LabelScale);
-        up.Visible = !useMenuNavigation;
-        grid.Changed = RefreshGrid;
-        choices.Changed = BindChoices;
+        parentFolderButton = new(Up, "<", () => UpOneLevel(), EditorLayout.LabelScale);
+        parentFolderButton.Visible = !useMenuNavigation;
+        resourceGrid.Changed = RefreshGrid;
+        frameChoices.Changed = BindChoices;
 
         Root.Paint = (ui, _) => ui.Heading(Choices.Left, Choices.Width, EditorUI.Local("preview"));
         preview.Paint = (ui, area) =>
         {
-            ui.Texture(area, Sample(choice!, draft.Fps));
+            ui.Texture(area, Sample(selectedChoiceKey!, draft.Fps));
             if (attribution is null)
                 return;
             ui.Label(Attribution, attribution, SourceScale, Color.LightSteelBlue);
             ui.Label(Compatibility, EditorUI.Local("missing_mod"), SourceScale, Color.LightGoldenrodYellow);
         };
-        add = new(Add, EditorUI.Local("add"), () => append(choice!), 1f);
-        Root.Children.AddRange([up, breadcrumbs, preview, grid, choices, add]);
+        addButton = new(Add, EditorUI.Local("add"), () => append(selectedChoiceKey!), 1f);
+        Root.Children.AddRange([parentFolderButton, breadcrumbs, preview, resourceGrid, frameChoices, addButton]);
 
         for (int slot = 0; slot < Rows * Columns; slot++)
-            grid.Children.Add(new ResourceCell(this, slot));
+            resourceGrid.Children.Add(new ResourceCell(this, slot));
 
         for (int i = 0; i < VisibleChoices; i++)
         {
             int slot = i;
             var button = new EditorButton(Choice(slot), "", () => ActivateChoice(slot));
-            choices.Children.Add(button);
+            frameChoices.Children.Add(button);
         }
 
         RefreshBreadcrumbs();
-        grid.Reset(GridRows);
+        resourceGrid.Reset(GridRows);
     }
 
     private int GridRows => (folder.Folders.Count + folder.Entries.Count + Columns - 1) / Columns;
@@ -82,58 +83,58 @@ internal sealed class EmoteResourcePicker
 
     public void Update(EditorCommand command)
     {
-        time += Engine.RawDeltaTime;
+        previewTime += Engine.RawDeltaTime;
         if (!useMenuNavigation)
             return;
 
         int count = folder.Folders.Count + folder.Entries.Count;
-        if (!details && count > 0)
+        if (!isDetailsPanelActive && count > 0)
         {
-            cursor = EditorNavigation.Move(cursor, count, Rows, command, Columns);
-            grid.First = EditorNavigation.Reveal(grid.First, cursor / Columns, Rows);
-            if (cursor >= folder.Folders.Count)
-                Select(folder.Entries[cursor - folder.Folders.Count]);
-            else if (selected is not null)
+            gridIndex = EditorNavigation.Move(gridIndex, count, Rows, command, Columns);
+            resourceGrid.First = EditorNavigation.Reveal(resourceGrid.First, gridIndex / Columns, Rows);
+            if (gridIndex >= folder.Folders.Count)
+                Select(folder.Entries[gridIndex - folder.Folders.Count]);
+            else if (selectedResourceKey is not null)
             {
-                selected = choice = null;
+                selectedResourceKey = selectedChoiceKey = null;
                 RefreshChoices();
             }
         }
 
-        if (selected is not null && command is EditorCommand.Next or EditorCommand.Previous)
-            details = EditorNavigation.SwitchRegion(details ? 1 : 0, 2, command) == 1;
+        if (selectedResourceKey is not null && command is EditorCommand.Next or EditorCommand.Previous)
+            isDetailsPanelActive = EditorNavigation.SwitchRegion(isDetailsPanelActive ? 1 : 0, 2, command) == 1;
 
-        if (!details)
+        if (!isDetailsPanelActive)
             return;
 
-        var frames = folder.Groups.GetValueOrDefault(selected!);
+        var frames = folder.Groups.GetValueOrDefault(selectedResourceKey!);
         int next = EditorNavigation.Move(choiceIndex, 1 + (frames?.Count ?? 0), VisibleChoices, command);
         if (next != choiceIndex)
         {
             choiceIndex = next;
-            choice = GetChoice(next);
-            time = 0;
-            RefreshChoices(EditorNavigation.Reveal(choices.First, choiceIndex, VisibleChoices));
+            selectedChoiceKey = GetChoice(next);
+            previewTime = 0;
+            RefreshChoices(EditorNavigation.Reveal(frameChoices.First, choiceIndex, VisibleChoices));
         }
     }
 
     public bool Cancel()
     {
-        if (!details)
+        if (!isDetailsPanelActive)
             return UpOneLevel();
-        details = false;
+        isDetailsPanelActive = false;
         return true;
     }
 
     private void Navigate(string target)
     {
-        locations[path] = (cursor, grid.First);
+        scrollPositionsByPath[path] = (gridIndex, resourceGrid.First);
         path = target;
         folder = new(atlas.Textures.Keys, path);
-        selected = choice = null;
-        details = false;
-        (cursor, int first) = locations.GetValueOrDefault(path);
-        grid.Reset(GridRows, first);
+        selectedResourceKey = selectedChoiceKey = null;
+        isDetailsPanelActive = false;
+        (gridIndex, int first) = scrollPositionsByPath.GetValueOrDefault(path);
+        resourceGrid.Reset(GridRows, first);
         RefreshBreadcrumbs();
         RefreshChoices();
     }
@@ -148,44 +149,44 @@ internal sealed class EmoteResourcePicker
 
     private void Select(string key)
     {
-        if (selected == key)
+        if (selectedResourceKey == key)
             return;
-        selected = choice = key;
+        selectedResourceKey = selectedChoiceKey = key;
         choiceIndex = 0;
-        time = 0;
+        previewTime = 0;
         RefreshChoices(0);
     }
 
     private void ActivateCell(int index)
     {
-        cursor = index;
+        gridIndex = index;
         if (index < folder.Folders.Count)
             Navigate(folder.Folders[index]);
         else
         {
             Select(folder.Entries[index - folder.Folders.Count]);
-            details = useMenuNavigation;
+            isDetailsPanelActive = useMenuNavigation;
         }
     }
 
     private void ActivateChoice(int slot)
     {
-        int index = choices.Children[slot].Index;
+        int index = frameChoices.Children[slot].Index;
         choiceIndex = index;
-        choice = GetChoice(index);
-        if (useMenuNavigation && draft.CanAppend(choice))
+        selectedChoiceKey = GetChoice(index);
+        if (useMenuNavigation && draft.CanAppend(selectedChoiceKey))
         {
-            details = false;
-            append(choice);
+            isDetailsPanelActive = false;
+            append(selectedChoiceKey);
             return;
         }
-        time = 0;
+        previewTime = 0;
         RefreshChoices();
     }
 
     private string GetChoice(int index)
     {
-        string selectedKey = selected!;
+        string selectedKey = selectedResourceKey!;
         var frames = folder.Groups.GetValueOrDefault(selectedKey);
         return index == 0 ? selectedKey : frames![index - 1];
     }
@@ -210,14 +211,14 @@ internal sealed class EmoteResourcePicker
     private MTexture Sample(string key, int fps)
     {
         if (folder.Groups.TryGetValue(key, out var frames))
-            key = frames[(int)(time * fps) % frames.Count];
+            key = frames[(int)(previewTime * fps) % frames.Count];
         return atlas[key];
     }
 
     private void RefreshGrid()
     {
-        int index = grid.First * Columns;
-        foreach (ResourceCell cell in grid.Children)
+        int index = resourceGrid.First * Columns;
+        foreach (ResourceCell cell in resourceGrid.Children)
             cell.Bind(index++);
     }
 
@@ -250,7 +251,7 @@ internal sealed class EmoteResourcePicker
 
         protected override void DrawContent(EditorUI ui, Rectangle area)
         {
-            bool selected = key == picker.selected;
+            bool selected = key == picker.selectedResourceKey;
             ui.Shade(Bounds, Color.Black * (Focused || selected ? 0.65f : 0.28f));
             if (directory)
             {
@@ -266,23 +267,25 @@ internal sealed class EmoteResourcePicker
 
     private void RefreshChoices(int? first = null)
     {
-        attribution = choice is null ? null : GetAttribution(choice);
+        attribution = selectedChoiceKey is null ? null : GetAttribution(selectedChoiceKey);
         preview.Bounds = attribution is null ? Preview : PreviewWithSource;
-        int count = selected is null ? 0 : 1 + (folder.Groups.GetValueOrDefault(selected)?.Count ?? 0);
-        choices.Reset(count, first ?? choices.First);
+        int count = selectedResourceKey is null
+            ? 0
+            : 1 + (folder.Groups.GetValueOrDefault(selectedResourceKey)?.Count ?? 0);
+        frameChoices.Reset(count, first ?? frameChoices.First);
     }
 
     private void BindChoices()
     {
-        preview.Visible = selected is not null;
-        choices.Visible = selected is not null;
-        add.Visible = !useMenuNavigation && selected is not null;
-        add.Enabled = choice is not null && draft.CanAppend(choice);
-        for (int slot = 0; slot < choices.Children.Count; slot++)
+        preview.Visible = selectedResourceKey is not null;
+        frameChoices.Visible = selectedResourceKey is not null;
+        addButton.Visible = !useMenuNavigation && selectedResourceKey is not null;
+        addButton.Enabled = selectedChoiceKey is not null && draft.CanAppend(selectedChoiceKey);
+        for (int slot = 0; slot < frameChoices.Children.Count; slot++)
         {
-            var button = (EditorButton)choices.Children[slot];
-            int index = choices.First + slot;
-            button.Visible = index < choices.Count;
+            var button = (EditorButton)frameChoices.Children[slot];
+            int index = frameChoices.First + slot;
+            button.Visible = index < frameChoices.Count;
             if (!button.Visible)
                 continue;
             string item = GetChoice(index);
@@ -291,13 +294,13 @@ internal sealed class EmoteResourcePicker
                 label += $"  ({frames.Count})";
             button.Text = label;
             button.Index = index;
-            button.Selected = choice == item;
+            button.Selected = selectedChoiceKey == item;
         }
     }
 
     private void RefreshBreadcrumbs()
     {
-        up.Enabled = path.Length > 0;
+        parentFolderButton.Enabled = path.Length > 0;
         breadcrumbs.Children.Clear();
         int x = useMenuNavigation ? PickerLayout.Grid.Left : Breadcrumbs.Left;
         int slot = (Breadcrumbs.Right - x) / (path.Count(c => c == '/') + 1);

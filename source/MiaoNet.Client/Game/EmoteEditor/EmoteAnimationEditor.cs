@@ -10,19 +10,19 @@ internal sealed class EmoteAnimationEditor : EditorControl
     private const int FirstFrame = AddRow + 1;
     private static readonly EmoteAtlasCategory[] Categories = Enum.GetValues<EmoteAtlasCategory>();
     private readonly Dictionary<(EmoteAtlasCategory, string), List<string>> splitGroups = [];
-    private readonly EditorControl categories = new();
-    private readonly TextMenu.Slider fps = new(Local("frame_rate"), FormatFps, 0, MaxFps);
-    private readonly TextMenu.OnOff loop = new(Local("loop"), true);
-    private readonly EditorOption rate;
-    private readonly EditorOption repeat;
-    private readonly EditorButton add;
-    private readonly EditorScroll frames = new(FrameLayout.ListArea, FrameLayout.VisibleRows);
+    private readonly EditorControl categoryButtons = new();
+    private readonly TextMenu.Slider fpsSlider = new(Local("frame_rate"), FormatFps, 0, MaxFps);
+    private readonly TextMenu.OnOff loopToggle = new(Local("loop"), true);
+    private readonly EditorOption fpsOption;
+    private readonly EditorOption loopOption;
+    private readonly EditorButton addFrameButton;
+    private readonly EditorScroll frameList = new(FrameLayout.ListArea, FrameLayout.VisibleRows);
     private readonly Action<Action> confirmSwitch;
     private readonly Action<EmoteEditorDraft> onChanged;
     private EmoteEditorDraft draft = null!;
-    private int row;
-    private int action;
-    private int category;
+    private int rowIndex;
+    private int actionIndex;
+    private int categoryIndex;
 
     private static string FormatFps(int value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
@@ -31,14 +31,14 @@ internal sealed class EmoteAnimationEditor : EditorControl
     {
         this.confirmSwitch = confirmSwitch;
         this.onChanged = onChanged;
-        menu.Add(fps);
-        menu.Add(loop);
-        fps.Change(value =>
+        menu.Add(fpsSlider);
+        menu.Add(loopToggle);
+        fpsSlider.Change(value =>
         {
             draft.Fps = value;
             onChanged(draft);
         });
-        loop.Change(value =>
+        loopToggle.Change(value =>
         {
             draft.Loop = value;
             onChanged(draft);
@@ -46,38 +46,38 @@ internal sealed class EmoteAnimationEditor : EditorControl
         for (int i = 0; i < Categories.Length; i++)
         {
             int slot = i;
-            categories.Children.Add(new EditorButton(FrameLayout.Category(i), Categories[i].ToString(),
-                () => SwitchCategory(slot), FrameLayout.CategoryScale) { FocusGroup = categories });
+            categoryButtons.Children.Add(new EditorButton(FrameLayout.Category(i), Categories[i].ToString(),
+                () => SwitchCategory(slot), FrameLayout.CategoryScale) { FocusGroup = categoryButtons });
         }
-        rate = new(fps, FrameLayout.Option(FrameLayout.FpsY, (int)menu.Width), useMenuNavigation);
-        repeat = new(loop, FrameLayout.Option(FrameLayout.LoopY, (int)menu.Width), useMenuNavigation);
-        add = new(FrameLayout.AddFrame, "+", open, FrameLayout.AddScale) { Framed = true };
-        Children.AddRange([categories, rate, repeat, add, frames]);
+        fpsOption = new(fpsSlider, FrameLayout.Option(FrameLayout.FpsY, (int)menu.Width), useMenuNavigation);
+        loopOption = new(loopToggle, FrameLayout.Option(FrameLayout.LoopY, (int)menu.Width), useMenuNavigation);
+        addFrameButton = new(FrameLayout.AddFrame, "+", open, FrameLayout.AddScale) { Framed = true };
+        Children.AddRange([categoryButtons, fpsOption, loopOption, addFrameButton, frameList]);
         for (int slot = 0; slot < FrameLayout.VisibleRows; slot++)
-            frames.Children.Add(new FrameRow(this, slot));
-        frames.Changed = BindRows;
+            frameList.Children.Add(new FrameRow(this, slot));
+        frameList.Changed = BindRows;
     }
 
     public void Bind(EmoteEditorDraft value)
     {
         draft = value;
-        category = Array.IndexOf(Categories, draft.Category);
-        for (int i = 0; i < categories.Children.Count; i++)
-            ((EditorButton)categories.Children[i]).Selected = i == category;
-        if (fps.Values.Count > MaxFps + 1)
-            fps.Values.RemoveAt(MaxFps + 1);
+        categoryIndex = Array.IndexOf(Categories, draft.Category);
+        for (int i = 0; i < categoryButtons.Children.Count; i++)
+            ((EditorButton)categoryButtons.Children[i]).Selected = i == categoryIndex;
+        if (fpsSlider.Values.Count > MaxFps + 1)
+            fpsSlider.Values.RemoveAt(MaxFps + 1);
         if (draft.Fps > MaxFps)
-            fps.Add(FormatFps(draft.Fps), draft.Fps, true);
+            fpsSlider.Add(FormatFps(draft.Fps), draft.Fps, true);
         else
-            fps.Index = draft.Fps;
-        loop.Index = draft.Loop ? 1 : 0;
-        row = action = 0;
+            fpsSlider.Index = draft.Fps;
+        loopToggle.Index = draft.Loop ? 1 : 0;
+        rowIndex = actionIndex = 0;
         Refresh(0);
     }
 
     private void SwitchCategory(int slot)
     {
-        if (slot == category)
+        if (slot == categoryIndex)
             return;
         void Switch()
         {
@@ -95,61 +95,61 @@ internal sealed class EmoteAnimationEditor : EditorControl
     public void Append(string key)
     {
         draft.Frames.Add(key);
-        row = AddRow;
-        action = 0;
+        rowIndex = AddRow;
+        actionIndex = 0;
         Refresh(draft.Frames.Count - FrameLayout.VisibleRows);
         onChanged(draft);
     }
 
     private void Refresh(int first)
     {
-        frames.Reset(draft.Frames.Count, first);
-        add.Enabled = frames.Count < byte.MaxValue;
-        row = Math.Min(row, FirstFrame + frames.Count - 1);
-        if (row == AddRow && !add.Enabled)
-            row = FirstFrame + frames.Count - 1;
+        frameList.Reset(draft.Frames.Count, first);
+        addFrameButton.Enabled = frameList.Count < byte.MaxValue;
+        rowIndex = Math.Min(rowIndex, FirstFrame + frameList.Count - 1);
+        if (rowIndex == AddRow && !addFrameButton.Enabled)
+            rowIndex = FirstFrame + frameList.Count - 1;
     }
 
     private void BindRows()
     {
-        int index = frames.First;
-        foreach (FrameRow child in frames.Children)
+        int index = frameList.First;
+        foreach (FrameRow child in frameList.Children)
             child.Bind(index++);
     }
 
-    private FrameRow CurrentRow => (FrameRow)frames.Children[row - FirstFrame - frames.First];
+    private FrameRow CurrentRow => (FrameRow)frameList.Children[rowIndex - FirstFrame - frameList.First];
 
-    public EditorControl NavigationTarget => row switch
+    public EditorControl NavigationTarget => rowIndex switch
     {
-        0 => categories.Children[category],
-        1 => rate,
-        2 => repeat,
-        AddRow => add,
-        _ => CurrentRow.Actions[Math.Min(action, CurrentRow.Actions.Count - 1)]
+        0 => categoryButtons.Children[categoryIndex],
+        1 => fpsOption,
+        2 => loopOption,
+        AddRow => addFrameButton,
+        _ => CurrentRow.Actions[Math.Min(actionIndex, CurrentRow.Actions.Count - 1)]
     };
 
     public void Navigate(EditorCommand command)
     {
-        int previous = row;
-        row = EditorNavigation.Move(row, FirstFrame + frames.Count, FrameLayout.VisibleRows, command);
-        if (row == AddRow && !add.Enabled)
-            row += previous > AddRow ? -1 : 1;
+        int previous = rowIndex;
+        rowIndex = EditorNavigation.Move(rowIndex, FirstFrame + frameList.Count, FrameLayout.VisibleRows, command);
+        if (rowIndex == AddRow && !addFrameButton.Enabled)
+            rowIndex += previous > AddRow ? -1 : 1;
         int direction = command == EditorCommand.Left ? -1 : command == EditorCommand.Right ? 1 : 0;
-        if (row >= FirstFrame)
+        if (rowIndex >= FirstFrame)
         {
-            frames.First = EditorNavigation.Reveal(frames.First, row - FirstFrame, FrameLayout.VisibleRows);
-            action = Math.Clamp(action + direction, 0, CurrentRow.Actions.Count - 1);
+            frameList.First = EditorNavigation.Reveal(frameList.First, rowIndex - FirstFrame, FrameLayout.VisibleRows);
+            actionIndex = Math.Clamp(actionIndex + direction, 0, CurrentRow.Actions.Count - 1);
         }
-        else if (row == 0 && direction != 0)
-            SwitchCategory(Math.Clamp(category + direction, 0, Categories.Length - 1));
+        else if (rowIndex == 0 && direction != 0)
+            SwitchCategory(Math.Clamp(categoryIndex + direction, 0, Categories.Length - 1));
         else if (NavigationTarget is EditorOption option)
             option.Adjust(direction);
     }
 
     private void Changed(int index)
     {
-        row = FirstFrame + index;
-        Refresh(EditorNavigation.Reveal(frames.First, index, FrameLayout.VisibleRows));
+        rowIndex = FirstFrame + index;
+        Refresh(EditorNavigation.Reveal(frameList.First, index, FrameLayout.VisibleRows));
         onChanged(draft);
     }
 

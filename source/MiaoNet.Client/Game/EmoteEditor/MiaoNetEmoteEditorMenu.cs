@@ -87,7 +87,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
     private void BindCurrentDraft()
     {
         SetEditPanelActive(false);
-        var draft = roster.Current;
+        var draft = roster.CurrentDraft;
         preview.Visible = draft is not null;
         textField.Draft = draft;
         textField.Visible = draft?.IsSprite == false;
@@ -103,7 +103,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
     {
         BindCurrentDraft();
         SetEditPanelActive(ui.UseMenuNavigation);
-        preview.Play(roster.Current!);
+        preview.Play(roster.CurrentDraft!);
     }
 
     private void MarkDirty() => isDirty = true;
@@ -202,10 +202,10 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
             if (MInput.Mouse.PressedLeftButton)
                 textField.Blur();
         }
-        else if (command is EditorCommand.Next or EditorCommand.Previous && roster.Current is not null)
+        else if (command is EditorCommand.Next or EditorCommand.Previous && roster.CurrentDraft is not null)
             SetEditPanelActive(EditorNavigation.SwitchRegion(isEditPanelActive ? 1 : 0, 2, command) == 1);
-        else if (command == EditorCommand.Play && roster.Current is not null)
-            preview.Play(roster.Current);
+        else if (command == EditorCommand.Play && roster.CurrentDraft is not null)
+            preview.Play(roster.CurrentDraft);
         else if (isEditPanelActive)
         {
             if (animationEditor.Visible)
@@ -214,7 +214,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         else if (roster.Navigate(command))
         {
             BindCurrentDraft();
-            preview.Play(roster.Current!);
+            preview.Play(roster.CurrentDraft!);
         }
         if (preview.Visible)
             preview.Update();
@@ -237,7 +237,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
 
     private void OpenPicker()
     {
-        var draft = roster.Current!;
+        var draft = roster.CurrentDraft!;
         if (!pickersByCategory.TryGetValue(draft.Category, out activePicker))
         {
             activePicker = new(draft.Category, ui.UseMenuNavigation, key =>
@@ -347,7 +347,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         bindingCapture?.Render(ui);
         if (!ui.UseMenuNavigation || !isReadyForInput || bindingCapture is not null)
             return;
-        if (confirmationDialog is not null || roster.Current is null)
+        if (confirmationDialog is not null || roster.CurrentDraft is null)
             hints.RenderBasic();
         else if (textField.Editing)
             hints.RenderText();
