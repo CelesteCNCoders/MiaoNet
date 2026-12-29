@@ -4,15 +4,7 @@ internal sealed class TextBuffer
 {
     private string text;
 
-    public string Text
-    {
-        get => text;
-        private set
-        {
-            text = value;
-            TextChanged?.Invoke();
-        }
-    }
+    public string Text => text;
 
     // unfortunately we need this
     public string TextBeforeCaret { get; private set; }
@@ -37,14 +29,23 @@ internal sealed class TextBuffer
         int oldPos = CaretPosition;
         CaretPosition = Math.Clamp(newPosition, 0, Text.Length);
         UpdateTextBeforeAfterCaret();
+        TextOrCaretChanged?.Invoke();
         return oldPos != CaretPosition;
+    }
+
+    private void SetTextAndCaret(string newText, int newCaretPosition)
+    {
+        text = newText;
+        CaretPosition = Math.Clamp(newCaretPosition, 0, text.Length);
+        UpdateTextBeforeAfterCaret();
+        TextChanged?.Invoke();
+        TextOrCaretChanged?.Invoke();
     }
 
     private void UpdateTextBeforeAfterCaret()
     {
         TextBeforeCaret = Text[..CaretPosition];
         TextAfterCaret = Text[CaretPosition..];
-        TextOrCaretChanged?.Invoke();
     }
 
     public bool MoveCaretToHome()
@@ -70,8 +71,8 @@ internal sealed class TextBuffer
         if (CaretPosition > 0)
         {
             string newText = string.Concat(Text.AsSpan(0, CaretPosition - 1), Text.AsSpan(CaretPosition));
-            Text = newText;
-            return MoveCaretBackward();
+            SetTextAndCaret(newText, CaretPosition - 1);
+            return true;
         }
         return false;
     }
@@ -81,8 +82,7 @@ internal sealed class TextBuffer
         if (CaretPosition < Text.Length)
         {
             string newText = string.Concat(Text.AsSpan(0, CaretPosition), Text.AsSpan(CaretPosition + 1));
-            Text = newText;
-            UpdateTextBeforeAfterCaret();
+            SetTextAndCaret(newText, CaretPosition);
             return true;
         }
         return false;
@@ -90,34 +90,28 @@ internal sealed class TextBuffer
 
     public void ReplaceRange(int start, int length, string text, int caretPosition)
     {
-        Text = string.Concat(Text.AsSpan(0, start), text, Text.AsSpan(start + length));
-        SetCaretPositionAndClamp(caretPosition);
+        SetTextAndCaret(string.Concat(Text.AsSpan(0, start), text, Text.AsSpan(start + length)), caretPosition);
     }
 
     public void Clear()
     {
-        Text = string.Empty;
-        CaretPosition = 0;
-        UpdateTextBeforeAfterCaret();
+        SetTextAndCaret(string.Empty, 0);
     }
 
     public void InputChar(char chr)
     {
         string newText = string.Concat(Text.AsSpan(0, CaretPosition), [chr], Text.AsSpan(CaretPosition));
-        Text = newText;
-        MoveCaretForward();
+        SetTextAndCaret(newText, CaretPosition + 1);
     }
 
     public void InputString(string text)
     {
         string newText = string.Concat(Text.AsSpan(0, CaretPosition), text, Text.AsSpan(CaretPosition));
-        Text = newText;
-        MoveCaretForward(text.Length);
+        SetTextAndCaret(newText, CaretPosition + text.Length);
     }
 
     public void SetText(string text)
     {
-        Text = text;
-        MoveCaretToEnd();
+        SetTextAndCaret(text, text.Length);
     }
 }
