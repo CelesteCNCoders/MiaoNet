@@ -26,7 +26,8 @@ internal sealed class EmoteAnimationEditor : EditorControl
 
     private static string FormatFps(int value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    public EmoteAnimationEditor(TextMenu menu, bool keyboard, Action open, Action<Action> confirmSwitch, Action<EmoteEditorDraft> onChanged)
+    public EmoteAnimationEditor(TextMenu menu, bool useMenuNavigation, Action open,
+        Action<Action> confirmSwitch, Action<EmoteEditorDraft> onChanged)
     {
         this.confirmSwitch = confirmSwitch;
         this.onChanged = onChanged;
@@ -48,8 +49,8 @@ internal sealed class EmoteAnimationEditor : EditorControl
             categories.Children.Add(new EditorButton(FrameLayout.Category(i), Categories[i].ToString(),
                 () => SwitchCategory(slot), FrameLayout.CategoryScale) { FocusGroup = categories });
         }
-        rate = new(fps, FrameLayout.Option(FrameLayout.FpsY, (int)menu.Width), keyboard);
-        repeat = new(loop, FrameLayout.Option(FrameLayout.LoopY, (int)menu.Width), keyboard);
+        rate = new(fps, FrameLayout.Option(FrameLayout.FpsY, (int)menu.Width), useMenuNavigation);
+        repeat = new(loop, FrameLayout.Option(FrameLayout.LoopY, (int)menu.Width), useMenuNavigation);
         add = new(FrameLayout.AddFrame, "+", open, FrameLayout.AddScale) { Framed = true };
         Children.AddRange([categories, rate, repeat, add, frames]);
         for (int slot = 0; slot < FrameLayout.VisibleRows; slot++)
@@ -118,7 +119,7 @@ internal sealed class EmoteAnimationEditor : EditorControl
 
     private FrameRow CurrentRow => (FrameRow)frames.Children[row - FirstFrame - frames.First];
 
-    public EditorControl Target => row switch
+    public EditorControl NavigationTarget => row switch
     {
         0 => categories.Children[category],
         1 => rate,
@@ -141,7 +142,7 @@ internal sealed class EmoteAnimationEditor : EditorControl
         }
         else if (row == 0 && direction != 0)
             SwitchCategory(Math.Clamp(category + direction, 0, Categories.Length - 1));
-        else if (Target is EditorOption option)
+        else if (NavigationTarget is EditorOption option)
             option.Adjust(direction);
     }
 

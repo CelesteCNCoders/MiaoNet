@@ -4,7 +4,7 @@ internal sealed class EditorOption : EditorControl
 {
     private readonly TextMenu.Item item;
 
-    public EditorOption(TextMenu.Item item, Rectangle bounds, bool keyboard) : base(bounds)
+    public EditorOption(TextMenu.Item item, Rectangle bounds, bool useMenuNavigation) : base(bounds)
     {
         this.item = item;
         Scroll = Adjust;
@@ -12,7 +12,7 @@ internal sealed class EditorOption : EditorControl
         {
             if (item is TextMenu.OnOff)
                 item.ConfirmPressed();
-            else if (!keyboard)
+            else if (!useMenuNavigation)
                 Adjust(MInput.Mouse.Position.X < Bounds.Right - item.RightWidth() / 2 ? -1 : 1);
         };
     }

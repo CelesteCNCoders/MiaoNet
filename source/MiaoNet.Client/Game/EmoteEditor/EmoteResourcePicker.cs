@@ -9,7 +9,7 @@ internal sealed class EmoteResourcePicker
     private readonly EditorControl breadcrumbs = new();
     private readonly Atlas atlas;
     private readonly EmoteAtlasCategory category;
-    private readonly bool keyboard;
+    private readonly bool useMenuNavigation;
     private readonly Action<string> append;
     private readonly EditorScroll grid = new(PickerLayout.Grid, Rows);
     private readonly EditorScroll choices = new(Choices, VisibleChoices);
@@ -30,19 +30,19 @@ internal sealed class EmoteResourcePicker
 
     public EditorControl Root { get; } = new();
 
-    public EditorControl? Focused => details ? choices.Children[choiceIndex - choices.First]
+    public EditorControl? NavigationTarget => details ? choices.Children[choiceIndex - choices.First]
         : grid.Count == 0 ? null : grid.Children[cursor - grid.First * Columns];
 
-    public EmoteResourcePicker(EmoteAtlasCategory category, bool keyboard, Action<string> append)
+    public EmoteResourcePicker(EmoteAtlasCategory category, bool useMenuNavigation, Action<string> append)
     {
         atlas = BakedEmoteData.GetAtlas(category);
         this.category = category;
-        this.keyboard = keyboard;
+        this.useMenuNavigation = useMenuNavigation;
         this.append = append;
         folder = new(atlas.Textures.Keys, path);
 
         up = new(Up, "<", () => UpOneLevel(), EditorLayout.LabelScale);
-        up.Visible = !keyboard;
+        up.Visible = !useMenuNavigation;
         grid.Changed = RefreshGrid;
         choices.Changed = BindChoices;
 
@@ -83,7 +83,7 @@ internal sealed class EmoteResourcePicker
     public void Update(EditorCommand command)
     {
         time += Engine.RawDeltaTime;
-        if (!keyboard)
+        if (!useMenuNavigation)
             return;
 
         int count = folder.Folders.Count + folder.Entries.Count;
@@ -164,7 +164,7 @@ internal sealed class EmoteResourcePicker
         else
         {
             Select(folder.Entries[index - folder.Folders.Count]);
-            details = keyboard;
+            details = useMenuNavigation;
         }
     }
 
@@ -173,7 +173,7 @@ internal sealed class EmoteResourcePicker
         int index = choices.Children[slot].Index;
         choiceIndex = index;
         choice = GetChoice(index);
-        if (keyboard && draft.CanAppend(choice))
+        if (useMenuNavigation && draft.CanAppend(choice))
         {
             details = false;
             append(choice);
@@ -276,7 +276,7 @@ internal sealed class EmoteResourcePicker
     {
         preview.Visible = selected is not null;
         choices.Visible = selected is not null;
-        add.Visible = !keyboard && selected is not null;
+        add.Visible = !useMenuNavigation && selected is not null;
         add.Enabled = choice is not null && draft.CanAppend(choice);
         for (int slot = 0; slot < choices.Children.Count; slot++)
         {
@@ -299,7 +299,7 @@ internal sealed class EmoteResourcePicker
     {
         up.Enabled = path.Length > 0;
         breadcrumbs.Children.Clear();
-        int x = keyboard ? PickerLayout.Grid.Left : Breadcrumbs.Left;
+        int x = useMenuNavigation ? PickerLayout.Grid.Left : Breadcrumbs.Left;
         int slot = (Breadcrumbs.Right - x) / (path.Count(c => c == '/') + 1);
         int separator = Math.Min(SeparatorWidth, slot / 4);
         for (int start = -1; start < path.Length;)

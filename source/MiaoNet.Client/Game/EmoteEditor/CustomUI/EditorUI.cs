@@ -9,11 +9,11 @@ internal sealed class EditorUI
     public float Offset { get; set; }
     public static readonly Color SelectedColor = Calc.HexToColor("72DEFF");
     public Color HoverColor { get; set; }
-    public bool Keyboard { get; }
+    public bool UseMenuNavigation { get; }
 
     public EditorUI(Entity owner, bool useMouse)
     {
-        Keyboard = !useMouse;
+        UseMenuNavigation = !useMouse;
         selection.UseRawDeltaTime = true;
         owner.Add(selection);
     }
@@ -31,7 +31,7 @@ internal sealed class EditorUI
         if (control is not null)
         {
             control.Focused = true;
-            if (Keyboard)
+            if (UseMenuNavigation)
             {
                 var group = control.FocusGroup;
                 bouncing = group is not null && (group != focused?.FocusGroup || focusedIndex != control.Index) ? group : control;
@@ -42,12 +42,12 @@ internal sealed class EditorUI
         focusedIndex = control?.Index ?? 0;
     }
 
-    public void Dispatch(EditorControl root, EditorControl? target, EditorCommand command)
+    public void Dispatch(EditorControl root, EditorControl? navigationTarget, EditorCommand command)
     {
-        if (Keyboard)
+        if (UseMenuNavigation)
         {
             if (command == EditorCommand.Confirm)
-                target?.Activate?.Invoke();
+                navigationTarget?.Activate?.Invoke();
             return;
         }
         var point = MousePoint();
@@ -102,7 +102,7 @@ internal sealed class EditorUI
     }
 
     public Color ItemColor(bool selected, bool hover)
-        => hover && (Keyboard || !selected) ? HoverColor : selected ? SelectedColor : Color.White;
+        => hover && (UseMenuNavigation || !selected) ? HoverColor : selected ? SelectedColor : Color.White;
 
     public int FrameThumbnail(Rectangle area, EmoteEditorDraft draft, int index)
     {

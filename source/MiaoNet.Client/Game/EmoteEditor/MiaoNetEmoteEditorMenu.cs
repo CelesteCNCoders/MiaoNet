@@ -7,24 +7,24 @@ namespace Celeste.Mod.MiaoNet;
 internal sealed class MiaoNetEmoteEditorMenu : TextMenu
 {
     private readonly EditorUI ui;
-    private readonly EditorControl page = new();
+    private readonly EditorControl editorRoot = new();
     private readonly EditorHints hints;
     private readonly EmoteRoster roster;
-    private readonly EditorTextField field;
-    private readonly EmoteAnimationEditor animation;
+    private readonly EditorTextField textField;
+    private readonly EmoteAnimationEditor animationEditor;
     private readonly EmotePreview preview;
-    private readonly Dictionary<EmoteAtlasCategory, EmoteResourcePicker> browsers = [];
+    private readonly Dictionary<EmoteAtlasCategory, EmoteResourcePicker> pickersByCategory = [];
     private readonly Action onBack;
-    private EmoteResourcePicker? picker;
-    private float pickerProgress;
+    private EmoteResourcePicker? activePicker;
+    private float pickerSlideProgress;
     private float backdropAlpha;
-    private EditorConfirmation? confirmation;
+    private EditorConfirmation? confirmationDialog;
     private bool mouseWasVisible;
     private bool inputUIWasVisible;
-    private bool ready;
-    private bool editing;
+    private bool isReadyForInput;
+    private bool isEditPanelActive;
     private bool isDirty;
-    private EditorBindingCapture? capture;
+    private EditorBindingCapture? bindingCapture;
 
     public MiaoNetEmoteEditorMenu(Action onBack)
     {
@@ -33,22 +33,22 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         hints = new(this);
         Focused = AutoScroll = false;
         MinWidth = FrameLayout.OptionWidth;
-        field = new(MarkDirty);
-        roster = new(MiaoNetModule.Settings, EnterDraft, RequestBinding, RequestDelete, MarkDirty);
-        preview = new(ui.Keyboard);
-        animation = new(this, ui.Keyboard, OpenPicker, accept => Confirm("switch", accept), draft =>
+        textField = new(MarkDirty);
+        roster = new(MiaoNetModule.Settings, EnterDraft, BeginBindingCapture, RequestDelete, MarkDirty);
+        preview = new(ui.UseMenuNavigation);
+        animationEditor = new(this, ui.UseMenuNavigation, OpenPicker, accept => ShowConfirmation("switch", accept), draft =>
         {
             MarkDirty();
             preview.Play(draft);
         });
-        page.Children.AddRange([roster, animation, field, preview]);
-        AddBackButton(page);
-        SelectDraft();
+        editorRoot.Children.AddRange([roster, animationEditor, textField, preview]);
+        AddBackButton(editorRoot);
+        BindCurrentDraft();
     }
 
     private void AddBackButton(EditorControl root)
     {
-        if (!ui.Keyboard)
+        if (!ui.UseMenuNavigation)
             root.Children.Add(new EditorButton(EditorLayout.Back, "< " + Local("back"), Back, EditorLayout.BackScale) { Left = true });
     }
 
@@ -56,7 +56,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
     {
         base.Added(scene);
         mouseWasVisible = Engine.Instance.IsMouseVisible;
-        Engine.Instance.IsMouseVisible = !ui.Keyboard;
+        Engine.Instance.IsMouseVisible = !ui.UseMenuNavigation;
         if (scene is Overworld overworld)
         {
             inputUIWasVisible = overworld.ShowInputUI;
@@ -66,7 +66,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
 
     private void ReleaseInput()
     {
-        field.Blur();
+        textField.Blur();
         Engine.Instance.IsMouseVisible = mouseWasVisible;
         if (Scene is Overworld overworld)
             overworld.ShowInputUI = inputUIWasVisible;
@@ -84,134 +84,136 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         base.SceneEnd(scene);
     }
 
-    private void SelectDraft()
+    private void BindCurrentDraft()
     {
-        SetEditing(false);
+        SetEditPanelActive(false);
         var draft = roster.Current;
         preview.Visible = draft is not null;
-        field.Draft = draft;
-        field.Visible = draft?.IsSprite == false;
-        animation.Visible = draft?.IsSprite == true;
+        textField.Draft = draft;
+        textField.Visible = draft?.IsSprite == false;
+        animationEditor.Visible = draft?.IsSprite == true;
         if (draft is null)
             return;
         if (draft.IsSprite)
-            animation.Bind(draft);
+            animationEditor.Bind(draft);
         preview.Stop(draft);
     }
 
     private void EnterDraft()
     {
-        SelectDraft();
-        SetEditing(ui.Keyboard);
+        BindCurrentDraft();
+        SetEditPanelActive(ui.UseMenuNavigation);
         preview.Play(roster.Current!);
     }
 
     private void MarkDirty() => isDirty = true;
 
-    private void RequestBinding()
+    private void BeginBindingCapture()
     {
-        SelectDraft();
-        capture = new(roster.CurrentEntry, MarkDirty);
+        BindCurrentDraft();
+        bindingCapture = new(roster.CurrentEntry, MarkDirty);
     }
 
     private void RequestDelete()
     {
-        SelectDraft();
-        Confirm("delete", () =>
+        BindCurrentDraft();
+        ShowConfirmation("delete", () =>
         {
             roster.Delete();
-            SelectDraft();
+            BindCurrentDraft();
         });
     }
 
-    private void Confirm(string action, Action accept)
-        => confirmation = new(Local(action + "_title"), CloseDialog, Local("cancel"), (Local(action), accept));
+    private void ShowConfirmation(string action, Action accept)
+        => confirmationDialog = new(Local(action + "_title"), CloseConfirmation, Local("cancel"), (Local(action), accept));
 
-    private void CloseDialog() => confirmation = null;
+    private void CloseConfirmation() => confirmationDialog = null;
 
-    private void SetEditing(bool active)
+    private void SetEditPanelActive(bool active)
     {
-        editing = active;
-        if (active && field.Visible)
-            field.Focus();
+        isEditPanelActive = active;
+        if (active && textField.Visible)
+            textField.Focus();
         else
-            field.Blur();
+            textField.Blur();
     }
 
-    private EditorControl ActiveRoot => confirmation ?? picker?.Root ?? page;
+    private EditorControl ActiveRoot => confirmationDialog ?? activePicker?.Root ?? editorRoot;
 
-    private EditorControl? Target
+    private EditorControl? NavigationTarget
     {
         get
         {
-            if (!ui.Keyboard)
+            if (!ui.UseMenuNavigation)
                 return null;
-            if (confirmation is not null)
-                return confirmation.Target;
-            if (picker is not null)
-                return picker.Focused;
-            if (!editing)
-                return roster.Target;
-            return animation.Visible ? animation.Target : null;
+            if (confirmationDialog is not null)
+                return confirmationDialog.NavigationTarget;
+            if (activePicker is not null)
+                return activePicker.NavigationTarget;
+            if (!isEditPanelActive)
+                return roster.NavigationTarget;
+            return animationEditor.Visible ? animationEditor.NavigationTarget : null;
         }
     }
 
     public override void Update()
     {
         base.Update();
-        if (!ready || !Engine.Instance.IsActive)
+        if (!isReadyForInput || !Engine.Instance.IsActive)
             return;
-        if (capture is not null)
+        if (bindingCapture is not null)
         {
-            if (capture.Update())
+            if (bindingCapture.Update())
             {
-                capture = null;
+                bindingCapture = null;
                 Input.ESC.ConsumePress();
                 Input.MenuCancel.ConsumePress();
                 Input.MenuConfirm.ConsumePress();
             }
             return;
         }
-        EditorCommand command = ui.Keyboard ? EditorInput.Read(field.Editing)
+        EditorCommand command = ui.UseMenuNavigation ? EditorInput.Read(textField.Editing)
             : MInput.Mouse.PressedRightButton ? EditorCommand.Cancel : EditorCommand.None;
-        if (ui.Keyboard)
-            hints.Press(command, field.Editing, Scene.RawTimeActive);
-        if (field.Editing)
-            field.Update();
+        if (ui.UseMenuNavigation)
+            hints.Press(command, textField.Editing, Scene.RawTimeActive);
+        if (textField.Editing)
+            textField.Update();
         if (command == EditorCommand.Cancel)
             Cancel();
         else
         {
-            if (confirmation is not null)
-                confirmation.Update(command);
-            else if (picker is not null)
-                picker.Update(command);
+            if (confirmationDialog is not null)
+                confirmationDialog.Update(command);
+            else if (activePicker is not null)
+                activePicker.Update(command);
             else
                 UpdateEditor(command);
-            ui.Dispatch(ActiveRoot, Target, command);
+            ui.Dispatch(ActiveRoot, NavigationTarget, command);
         }
-        ui.Focus(!ready || capture is not null ? null : ui.Keyboard ? Target : ActiveRoot.HitTest(EditorUI.MousePoint()));
+        ui.Focus(!isReadyForInput || bindingCapture is not null
+            ? null
+            : ui.UseMenuNavigation ? NavigationTarget : ActiveRoot.HitTest(EditorUI.MousePoint()));
     }
 
     private void UpdateEditor(EditorCommand command)
     {
-        if (!ui.Keyboard)
+        if (!ui.UseMenuNavigation)
         {
             if (MInput.Mouse.PressedLeftButton)
-                field.Blur();
+                textField.Blur();
         }
         else if (command is EditorCommand.Next or EditorCommand.Previous && roster.Current is not null)
-            SetEditing(EditorNavigation.SwitchRegion(editing ? 1 : 0, 2, command) == 1);
+            SetEditPanelActive(EditorNavigation.SwitchRegion(isEditPanelActive ? 1 : 0, 2, command) == 1);
         else if (command == EditorCommand.Play && roster.Current is not null)
             preview.Play(roster.Current);
-        else if (editing)
+        else if (isEditPanelActive)
         {
-            if (animation.Visible)
-                animation.Navigate(command);
+            if (animationEditor.Visible)
+                animationEditor.Navigate(command);
         }
         else if (roster.Navigate(command))
         {
-            SelectDraft();
+            BindCurrentDraft();
             preview.Play(roster.Current!);
         }
         if (preview.Visible)
@@ -220,15 +222,15 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
 
     private void Cancel()
     {
-        if (confirmation is not null)
-            confirmation = null;
-        else if (picker is not null)
+        if (confirmationDialog is not null)
+            confirmationDialog = null;
+        else if (activePicker is not null)
         {
-            if (!picker.Cancel())
+            if (!activePicker.Cancel())
                 Back();
         }
-        else if (field.Editing || editing)
-            SetEditing(false);
+        else if (textField.Editing || isEditPanelActive)
+            SetEditPanelActive(false);
         else
             Back();
     }
@@ -236,23 +238,23 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
     private void OpenPicker()
     {
         var draft = roster.Current!;
-        if (!browsers.TryGetValue(draft.Category, out picker))
+        if (!pickersByCategory.TryGetValue(draft.Category, out activePicker))
         {
-            picker = new(draft.Category, ui.Keyboard, key =>
+            activePicker = new(draft.Category, ui.UseMenuNavigation, key =>
             {
-                animation.Append(key);
+                animationEditor.Append(key);
                 SlidePicker(false);
             });
-            AddBackButton(picker.Root);
-            browsers.Add(draft.Category, picker);
+            AddBackButton(activePicker.Root);
+            pickersByCategory.Add(draft.Category, activePicker);
         }
-        picker.Open(draft);
+        activePicker.Open(draft);
         SlidePicker(true);
     }
 
     private void Back()
     {
-        if (picker is not null)
+        if (activePicker is not null)
         {
             SlidePicker(false);
             Audio.Play(SFX.ui_main_button_back);
@@ -267,12 +269,12 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         int invalid = roster.PrepareSave(out var entries, out int empty);
         if (invalid >= 0)
         {
-            confirmation = new(PFormat.Format(CultureInfo.CurrentCulture, Local("invalid"), invalid + 1), CloseDialog, Local("continue"),
-                (Local("discard"), ExitEditor));
+            confirmationDialog = new(PFormat.Format(CultureInfo.CurrentCulture, Local("invalid"), invalid + 1),
+                CloseConfirmation, Local("continue"), (Local("discard"), ExitEditor));
             return;
         }
         string title = empty == 0 ? Local("save_title") : PFormat.Format(CultureInfo.CurrentCulture, Local("empty_title"), empty);
-        confirmation = new(title, CloseDialog, Local("continue"),
+        confirmationDialog = new(title, CloseConfirmation, Local("continue"),
             (Local(empty == 0 ? "save" : "remove_empty"), () =>
             {
                 MiaoNetModule.Instance.SaveEmotes(entries);
@@ -283,23 +285,23 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
 
     private void ExitEditor()
     {
-        ready = false;
-        field.Blur();
+        isReadyForInput = false;
+        textField.Blur();
         FlyOut();
         onBack();
     }
 
     private void SlidePicker(bool opening)
     {
-        ready = false;
+        isReadyForInput = false;
         Tween.Set(this, Tween.TweenMode.Oneshot, 0.25f, Ease.QuadInOut, t =>
         {
-            pickerProgress = opening ? t.Eased : 1f - t.Eased;
+            pickerSlideProgress = opening ? t.Eased : 1f - t.Eased;
         }).OnComplete = _ =>
         {
             if (!opening)
-                picker = null;
-            ready = true;
+                activePicker = null;
+            isReadyForInput = true;
         };
     }
 
@@ -322,8 +324,8 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
     {
         Draw.Rect(-1f, -1f, Engine.Width + 2, Engine.Height + 2, Color.Black * (0.78f * backdropAlpha));
         ui.HoverColor = HighlightColor;
-        ui.Offset = X - EditorLayout.CenterX - Engine.Width * pickerProgress;
-        if (pickerProgress < 1f)
+        ui.Offset = X - EditorLayout.CenterX - Engine.Width * pickerSlideProgress;
+        if (pickerSlideProgress < 1f)
         {
             DrawTitle(Dialog.Clean("miaonet_options_emote_editor"));
             ui.Panel(EditorLayout.RosterPanel);
@@ -331,25 +333,25 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
             ui.Panel(EditorLayout.PreviewPanel);
             ui.Heading(EditorLayout.EditLeft, EditorLayout.EditWidth, Local("edit"));
             ui.Heading(PreviewLayout.Left, PreviewLayout.Width, Local("preview"));
-            page.Render(ui);
+            editorRoot.Render(ui);
         }
-        if (pickerProgress > 0f)
+        if (pickerSlideProgress > 0f)
         {
             ui.Offset += Engine.Width;
             DrawTitle(Local("pick"));
             ui.Panel(PickerLayout.BrowserPanel);
             ui.Panel(PickerLayout.DetailsPanel);
-            picker!.Root.Render(ui);
+            activePicker!.Root.Render(ui);
         }
-        confirmation?.Render(ui);
-        capture?.Render(ui);
-        if (!ui.Keyboard || !ready || capture is not null)
+        confirmationDialog?.Render(ui);
+        bindingCapture?.Render(ui);
+        if (!ui.UseMenuNavigation || !isReadyForInput || bindingCapture is not null)
             return;
-        if (confirmation is not null || roster.Current is null)
+        if (confirmationDialog is not null || roster.Current is null)
             hints.RenderBasic();
-        else if (field.Editing)
+        else if (textField.Editing)
             hints.RenderText();
-        else if (picker is not null)
+        else if (activePicker is not null)
             hints.RenderPicker();
         else
             hints.RenderEditor();
@@ -369,7 +371,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         {
             backdropAlpha = t.Eased;
             X = MathHelper.Lerp(fromX, targetX, t.Eased);
-        }).OnComplete = _ => ready = true;
+        }).OnComplete = _ => isReadyForInput = true;
     }
 
     private void FlyOut()

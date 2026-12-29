@@ -5,7 +5,7 @@ internal sealed class EditorConfirmation : EditorControl
     private readonly string title;
     private float fade;
     private int index;
-    public EditorControl Target => Children[index];
+    public EditorControl NavigationTarget => Children[index];
 
     public EditorConfirmation(string title, Action close, string cancel, params (string Label, Action Execute)[] options)
     {

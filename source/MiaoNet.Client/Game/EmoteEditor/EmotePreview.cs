@@ -5,9 +5,9 @@ internal sealed class EmotePreview : EditorControl
     private readonly EditorButton play;
     private EmoteEditorDraft? draft;
 
-    public EmotePreview(bool keyboard)
+    public EmotePreview(bool useMenuNavigation)
     {
-        play = new(PreviewLayout.Play, EditorUI.Local("play"), () => Play(draft!)) { Visible = !keyboard };
+        play = new(PreviewLayout.Play, EditorUI.Local("play"), () => Play(draft!)) { Visible = !useMenuNavigation };
         Children.Add(play);
     }
 

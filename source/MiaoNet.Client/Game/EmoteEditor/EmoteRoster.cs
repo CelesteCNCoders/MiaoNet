@@ -19,7 +19,7 @@ internal sealed class EmoteRoster : EditorControl
     private int column;
     public EmoteEditorDraft? Current => drafts.Count == 0 ? null : drafts[index].Draft;
     public EmoteSettings CurrentEntry => drafts[index].Entry;
-    public EditorControl Target => onAdd || Current is null ? (addText ? text : animation)
+    public EditorControl NavigationTarget => onAdd || Current is null ? (addText ? text : animation)
         : scroll.Children[index - scroll.First].Children[column];
 
     public EmoteRoster(MiaoNetModuleSettings settings, Action enter, Action remap, Action requestDelete, Action changed)
@@ -150,11 +150,12 @@ internal sealed class EmoteRoster : EditorControl
             if (selected || item.Focused)
             {
                 Rectangle shade = Bounds;
-                if (ui.Keyboard)
+                if (ui.UseMenuNavigation)
                     shade.Width = delete.Bounds.Right - shade.Left;
-                float opacity = (selected ? 0.4f : 0f) + (!ui.Keyboard && item.Focused ? 0.22f : 0f);
+                float opacity = (selected ? 0.4f : 0f) + (!ui.UseMenuNavigation && item.Focused ? 0.22f : 0f);
                 ui.Shade(shade, Color.Black * opacity);
-                ui.Shade(EditorLayout.Indicator(area), ui.ItemColor(selected, item.Focused || ui.Keyboard && (binding.Focused || delete.Focused)));
+                ui.Shade(EditorLayout.Indicator(area),
+                    ui.ItemColor(selected, item.Focused || ui.UseMenuNavigation && (binding.Focused || delete.Focused)));
             }
         }
 
