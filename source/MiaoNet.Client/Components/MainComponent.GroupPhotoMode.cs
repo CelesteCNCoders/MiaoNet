@@ -7,10 +7,16 @@ public sealed partial class MainComponent
 
     private void UpdateGroupPhotoCamera(Level level, Player player, MiaoNetModuleSettings settings)
     {
-        bool inputBlocked = level.Paused || context.HasComponentFocus;
-        if (!settings.GroupPhotoMode || Watching || HeldByOthers || level.InCutscene || inputBlocked)
+        if (!settings.GroupPhotoMode || Watching || HeldByOthers || level.InCutscene
+            || (groupPhotoCameraMoving && player.StateMachine.State != Player.StFrozen))
         {
             StopGroupPhotoCameraMovement(level);
+            return;
+        }
+
+        if (level.Paused || context.HasComponentFocus)
+        {
+            settings.GroupPhotoCameraToggle.ConsumePress();
             return;
         }
 
@@ -33,12 +39,6 @@ public sealed partial class MainComponent
 
         if (!groupPhotoCameraMoving)
             return;
-
-        if (player.StateMachine.State != Player.StFrozen)
-        {
-            StopGroupPhotoCameraMovement(level);
-            return;
-        }
 
         Vector2 movement = new(Input.MoveX.Value, Input.MoveY.Value);
         level.Camera.Position += movement * 120f * Engine.RawDeltaTime;
