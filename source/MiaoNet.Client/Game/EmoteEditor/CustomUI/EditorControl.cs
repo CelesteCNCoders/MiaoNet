@@ -11,7 +11,7 @@ internal class EditorControl
     public List<EditorControl> Children { get; } = [];
     public Action? Activate { get; set; }
     public Action<int>? Scroll { get; set; }
-    public Action<EditorUI, Rectangle>? Paint { get; set; }
+    public Action<EditorRenderer, Rectangle>? Paint { get; set; }
 
     public EditorControl(Rectangle bounds = default)
     {
@@ -31,19 +31,19 @@ internal class EditorControl
         return Bounds.Contains(point) && (wheel ? Scroll is not null : Activate is not null) ? this : null;
     }
 
-    public void Render(EditorUI ui, int offset = 0)
+    public void Render(EditorRenderer renderer, int offset = 0)
     {
         if (!Visible)
             return;
-        offset += ui.BounceOffset(this);
+        offset += renderer.BounceOffset(this);
         var area = Bounds;
         area.Y += offset;
-        DrawContent(ui, area);
+        DrawContent(renderer, area);
         foreach (var child in Children)
-            child.Render(ui, offset);
+            child.Render(renderer, offset);
     }
 
-    protected virtual void DrawContent(EditorUI ui, Rectangle area) => Paint?.Invoke(ui, area);
+    protected virtual void DrawContent(EditorRenderer renderer, Rectangle area) => Paint?.Invoke(renderer, area);
 }
 
 internal sealed class EditorButton : EditorControl
@@ -61,10 +61,10 @@ internal sealed class EditorButton : EditorControl
         this.scale = scale;
     }
 
-    protected override void DrawContent(EditorUI ui, Rectangle area)
+    protected override void DrawContent(EditorRenderer renderer, Rectangle area)
     {
         if (Framed)
-            ui.Panel(area);
-        ui.Label(area, Text, scale, Enabled ? ui.ItemColor(Selected, Focused) : Color.DarkSlateGray, Left);
+            renderer.Panel(area);
+        renderer.Label(area, Text, scale, Enabled ? renderer.ItemColor(Selected, Focused) : Color.DarkSlateGray, Left);
     }
 }

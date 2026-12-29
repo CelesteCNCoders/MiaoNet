@@ -20,19 +20,19 @@ internal sealed class EmotePreviewStage
         }
     }
 
-    public Vector2 EmotePosition(EditorUI ui) => ui.At(Center, Ground - GhostEmote.HeightAboveFeet * Scale);
+    public Vector2 EmotePosition(EditorRenderer renderer) => renderer.At(Center, Ground - GhostEmote.HeightAboveFeet * Scale);
 
     public void Update(float deltaTime) => idle.Update(deltaTime);
 
-    public void Render(EditorUI ui)
+    public void Render(EditorRenderer renderer)
     {
         int left = Center - platform.TilesX * TileSize / 2;
         for (int x = 0; x < platform.TilesX; x++)
         {
             for (int y = 0; y < platform.TilesY; y++)
-                platform.Tiles[x, y]?.Draw(ui.At(left + x * TileSize, Ground + y * TileSize), Vector2.Zero, Color.White, Scale);
+                platform.Tiles[x, y]?.Draw(renderer.At(left + x * TileSize, Ground + y * TileSize), Vector2.Zero, Color.White, Scale);
         }
 
-        idle.Render(ui);
+        idle.Render(renderer);
     }
 }

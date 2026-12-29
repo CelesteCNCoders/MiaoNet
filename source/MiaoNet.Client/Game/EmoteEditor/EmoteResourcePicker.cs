@@ -10,8 +10,8 @@ internal sealed class EmoteResourcePicker
     private readonly Atlas atlas;
     private readonly EmoteAtlasCategory category;
     private readonly bool useMenuNavigation;
-    private readonly EditorScroll resourceGrid = new(PickerLayout.Grid, Rows);
-    private readonly EditorScroll frameChoices = new(Choices, VisibleChoices);
+    private readonly EditorScrollView resourceGrid = new(PickerLayout.Grid, Rows);
+    private readonly EditorScrollView frameChoices = new(Choices, VisibleChoices);
     private readonly Dictionary<string, (int Cursor, int First)> scrollPositionsByPath = new();
     private readonly EditorButton parentFolderButton;
     private readonly EditorControl preview = new(Preview);
@@ -44,19 +44,19 @@ internal sealed class EmoteResourcePicker
 
         parentFolderButton = new(Up, "<", () => UpOneLevel(), EditorLayout.LabelScale);
         parentFolderButton.Visible = !useMenuNavigation;
-        resourceGrid.Changed = RefreshGrid;
-        frameChoices.Changed = BindChoices;
+        resourceGrid.Changed += RefreshGrid;
+        frameChoices.Changed += BindChoices;
 
-        Root.Paint = (ui, _) => ui.Heading(Choices.Left, Choices.Width, EditorUI.Local("preview"));
-        preview.Paint = (ui, area) =>
+        Root.Paint = (renderer, _) => renderer.Heading(Choices.Left, Choices.Width, EditorStrings.Local("preview"));
+        preview.Paint = (renderer, area) =>
         {
-            ui.Texture(area, Sample(selectedChoiceKey!, draft.Fps));
+            renderer.Texture(area, Sample(selectedChoiceKey!, draft.Fps));
             if (attribution is null)
                 return;
-            ui.Label(Attribution, attribution, SourceScale, Color.LightSteelBlue);
-            ui.Label(Compatibility, EditorUI.Local("missing_mod"), SourceScale, Color.LightGoldenrodYellow);
+            renderer.Label(Attribution, attribution, SourceScale, Color.LightSteelBlue);
+            renderer.Label(Compatibility, EditorStrings.Local("missing_mod"), SourceScale, Color.LightGoldenrodYellow);
         };
-        addButton = new(Add, EditorUI.Local("add"), () => FrameChosen?.Invoke(selectedChoiceKey!), 1f);
+        addButton = new(Add, EditorStrings.Local("add"), () => FrameChosen?.Invoke(selectedChoiceKey!), 1f);
         Root.Children.AddRange([parentFolderButton, breadcrumbs, preview, resourceGrid, frameChoices, addButton]);
 
         for (int slot = 0; slot < Rows * Columns; slot++)
@@ -205,7 +205,7 @@ internal sealed class EmoteResourcePicker
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(id => ("modname_" + id.DialogKeyify()).DialogCleanOrNull() ?? id);
         string sources = string.Join(", ", names);
-        return sources.Length == 0 ? null : PFormat.Format(CultureInfo.CurrentCulture, EditorUI.Local("texture_from"), sources);
+        return sources.Length == 0 ? null : PFormat.Format(CultureInfo.CurrentCulture, EditorStrings.Local("texture_from"), sources);
     }
 
     private MTexture Sample(string key, int fps)
@@ -249,19 +249,19 @@ internal sealed class EmoteResourcePicker
                 label += $"  ({group.Count})";
         }
 
-        protected override void DrawContent(EditorUI ui, Rectangle area)
+        protected override void DrawContent(EditorRenderer renderer, Rectangle area)
         {
             bool selected = key == picker.selectedResourceKey;
-            ui.Shade(Bounds, Color.Black * (Focused || selected ? 0.65f : 0.28f));
+            renderer.Shade(Bounds, Color.Black * (Focused || selected ? 0.65f : 0.28f));
             if (directory)
             {
-                ui.Shade(FolderTab(area), Color.White);
-                ui.Shade(FolderBody(area), Color.White);
-                ui.Shade(FolderLine(area), Color.Black * 0.3f);
+                renderer.Shade(FolderTab(area), Color.White);
+                renderer.Shade(FolderBody(area), Color.White);
+                renderer.Shade(FolderLine(area), Color.Black * 0.3f);
             }
             else
-                ui.Texture(Image(area), picker.Sample(key, picker.draft.Fps));
-            ui.Label(Name(area), label, NameScale, ui.ItemColor(selected, Focused));
+                renderer.Texture(Image(area), picker.Sample(key, picker.draft.Fps));
+            renderer.Label(Name(area), label, NameScale, renderer.ItemColor(selected, Focused));
         }
     }
 
@@ -314,8 +314,8 @@ internal sealed class EmoteResourcePicker
             int width = (int)Math.Ceiling(size.X * scale);
             int height = (int)Math.Ceiling(size.Y * scale);
             var segment = new EditorControl(new(x, Breadcrumbs.Center.Y - height / 2, width, height));
-            segment.Paint = (ui, area) => MiaoNetFont.DrawOutline(label, ui.At(area.Left, area.Center.Y),
-                new Vector2(0f, 0.5f), Vector2.One * scale, segment.Focused ? ui.HoverColor : Color.White);
+            segment.Paint = (renderer, area) => MiaoNetFont.DrawOutline(label, renderer.At(area.Left, area.Center.Y),
+                new Vector2(0f, 0.5f), Vector2.One * scale, segment.Focused ? renderer.HoverColor : Color.White);
             breadcrumbs.Children.Add(segment);
             x += width;
             if (end < path.Length)
@@ -323,7 +323,7 @@ internal sealed class EmoteResourcePicker
                 segment.Activate = () => Navigate(path[..end]);
                 breadcrumbs.Children.Add(new EditorControl(new(x, Breadcrumbs.Top, separator, Breadcrumbs.Height))
                 {
-                    Paint = (ui, area) => ui.Label(area, "/", color: Color.Gray)
+                    Paint = (renderer, area) => renderer.Label(area, "/", color: Color.Gray)
                 });
             }
             x += separator;

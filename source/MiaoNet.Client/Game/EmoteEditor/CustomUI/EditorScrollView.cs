@@ -1,13 +1,14 @@
 namespace Celeste.Mod.MiaoNet;
 
-internal sealed class EditorScroll : EditorControl
+internal sealed class EditorScrollView : EditorControl
 {
     private readonly int visible;
     private int first;
     private int count;
-    public Action? Changed { get; set; }
 
-    public EditorScroll(Rectangle bounds, int visible) : base(bounds)
+    public event Action? Changed;
+
+    public EditorScrollView(Rectangle bounds, int visible) : base(bounds)
     {
         this.visible = visible;
         Scroll = delta => First -= delta;
@@ -35,14 +36,14 @@ internal sealed class EditorScroll : EditorControl
         }
     }
 
-    protected override void DrawContent(EditorUI ui, Rectangle area)
+    protected override void DrawContent(EditorRenderer renderer, Rectangle area)
     {
         int last = Math.Max(0, count - visible);
         if (last == 0)
             return;
         int height = Math.Max(EditorLayout.MinThumbHeight, area.Height * visible / count);
         const int Width = EditorLayout.ScrollBarWidth;
-        ui.Shade(new(area.Right - Width, area.Top, Width, area.Height), Color.Black * 0.5f);
-        ui.Shade(new(area.Right - Width, area.Top + (area.Height - height) * First / last, Width, height), Color.White * 0.7f);
+        renderer.Shade(new(area.Right - Width, area.Top, Width, area.Height), Color.Black * 0.5f);
+        renderer.Shade(new(area.Right - Width, area.Top + (area.Height - height) * First / last, Width, height), Color.White * 0.7f);
     }
 }

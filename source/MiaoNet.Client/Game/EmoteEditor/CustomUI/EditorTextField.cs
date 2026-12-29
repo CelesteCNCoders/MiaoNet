@@ -51,11 +51,11 @@ internal sealed class EditorTextField : EditorControl
 
     public void Update() => inputControl.Update(allowCaretMovement: true);
 
-    protected override void DrawContent(EditorUI ui, Rectangle area)
+    protected override void DrawContent(EditorRenderer renderer, Rectangle area)
     {
-        ui.Shade(area, Color.Black * (Editing ? 0.65f : 0.4f));
+        renderer.Shade(area, Color.Black * (Editing ? 0.65f : 0.4f));
         Rectangle textBounds = EditorLayout.TextContent;
-        textBounds.X += (int)ui.Offset + EditorLayout.LabelPadding;
+        textBounds.X += (int)renderer.Offset + EditorLayout.LabelPadding;
         textBounds.Width -= EditorLayout.LabelPadding;
         int lineHeight = (int)(MiaoNetFont.ENZhsLineHeight * EditorLayout.TextScale);
         textBounds.Y += (textBounds.Height - lineHeight) / 2;

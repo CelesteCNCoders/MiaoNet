@@ -1,70 +1,14 @@
 namespace Celeste.Mod.MiaoNet;
 
-internal sealed class EditorUI
+internal sealed class EditorRenderer(EditorFocusManager focus)
 {
-    private readonly Wiggler selection = Wiggler.Create(0.25f, 3f);
-    private EditorControl? focused;
-    private EditorControl? bouncing;
-    private int focusedIndex;
+    private static readonly Color SelectedColor = Calc.HexToColor("72DEFF");
+
     public float Offset { get; set; }
-    public static readonly Color SelectedColor = Calc.HexToColor("72DEFF");
     public Color HoverColor { get; set; }
-    public bool UseMenuNavigation { get; }
+    public bool UseMenuNavigation => focus.UseMenuNavigation;
 
-    public EditorUI(Entity owner, bool useMouse)
-    {
-        UseMenuNavigation = !useMouse;
-        selection.UseRawDeltaTime = true;
-        owner.Add(selection);
-    }
-
-    public int BounceOffset(EditorControl control)
-        => control == bouncing ? (int)MathF.Round(selection.Value * 8f) : 0;
-
-    public void Focus(EditorControl? control)
-    {
-        if (focused == control && focusedIndex == (control?.Index ?? 0))
-            return;
-        if (focused is not null)
-            focused.Focused = false;
-        bouncing = null;
-        if (control is not null)
-        {
-            control.Focused = true;
-            if (UseMenuNavigation)
-            {
-                var group = control.FocusGroup;
-                bouncing = group is not null && (group != focused?.FocusGroup || focusedIndex != control.Index) ? group : control;
-                selection.Start();
-            }
-        }
-        focused = control;
-        focusedIndex = control?.Index ?? 0;
-    }
-
-    public void Dispatch(EditorControl root, EditorControl? navigationTarget, EditorCommand command)
-    {
-        if (UseMenuNavigation)
-        {
-            if (command == EditorCommand.Confirm)
-                navigationTarget?.Activate?.Invoke();
-            return;
-        }
-        var point = MousePoint();
-        int wheel = Math.Sign(MInput.Mouse.WheelDelta);
-        if (wheel != 0)
-            root.HitTest(point, wheel: true)?.Scroll?.Invoke(wheel);
-        if (MInput.Mouse.PressedLeftButton)
-            root.HitTest(point)?.Activate?.Invoke();
-    }
-
-    public static Point MousePoint()
-    {
-        Vector2 position = MInput.Mouse.Position;
-        return new((int)position.X, (int)position.Y);
-    }
-
-    public static string Local(string key) => Dialog.Clean("miaonet_options_emote_editor_" + key);
+    public int BounceOffset(EditorControl control) => focus.BounceOffset(control);
 
     public Vector2 At(int x, int y) => new(x + Offset, y);
 

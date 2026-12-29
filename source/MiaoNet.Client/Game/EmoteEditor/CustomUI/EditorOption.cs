@@ -25,6 +25,6 @@ internal sealed class EditorOption : EditorControl
             item.RightPressed();
     }
 
-    protected override void DrawContent(EditorUI ui, Rectangle area)
-        => item.Render(ui.At(area.X, area.Center.Y), Focused);
+    protected override void DrawContent(EditorRenderer renderer, Rectangle area)
+        => item.Render(renderer.At(area.X, area.Center.Y), Focused);
 }

@@ -18,11 +18,11 @@ internal sealed class PreviewIdle
         hair.Update(sprite, deltaTime);
     }
 
-    public void Render(EditorUI ui)
+    public void Render(EditorRenderer renderer)
     {
         sprite ??= CreateSprite();
-        sprite.RenderPosition = ui.At(PreviewLayout.Center, PreviewLayout.Ground);
-        hair.Render(sprite, ui);
+        sprite.RenderPosition = renderer.At(PreviewLayout.Center, PreviewLayout.Ground);
+        hair.Render(sprite, renderer);
         sprite.Render();
     }
 

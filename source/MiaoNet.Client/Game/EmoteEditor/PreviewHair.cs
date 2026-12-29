@@ -45,7 +45,7 @@ internal sealed class PreviewHair
         }
     }
 
-    public void Render(Sprite sprite, EditorUI ui)
+    public void Render(Sprite sprite, EditorRenderer renderer)
     {
         if (!TryGetMetadata(sprite, out var metadata) || !metadata.HasHair)
             return;
@@ -58,7 +58,7 @@ internal sealed class PreviewHair
         {
             MTexture texture = i == 0 ? bangs[bang] : segment;
             Vector2 scale = GetScale(i, size);
-            Vector2 position = ui.At((int)nodes[i].X, (int)nodes[i].Y);
+            Vector2 position = renderer.At((int)nodes[i].X, (int)nodes[i].Y);
             texture.Draw(position + new Vector2(-1, 0), origin, border, scale);
             texture.Draw(position + new Vector2(1, 0), origin, border, scale);
             texture.Draw(position + new Vector2(0, -1), origin, border, scale);
@@ -67,7 +67,7 @@ internal sealed class PreviewHair
         for (int i = nodes.Length - 1; i >= 0; i--)
         {
             MTexture texture = i == 0 ? bangs[bang] : segment;
-            texture.Draw(ui.At((int)nodes[i].X, (int)nodes[i].Y), origin, color, GetScale(i, size));
+            texture.Draw(renderer.At((int)nodes[i].X, (int)nodes[i].Y), origin, color, GetScale(i, size));
         }
     }
 

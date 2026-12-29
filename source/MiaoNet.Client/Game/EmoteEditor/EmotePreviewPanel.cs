@@ -11,7 +11,7 @@ internal sealed class EmotePreviewPanel : EditorControl
 
     public EmotePreviewPanel(bool useMenuNavigation)
     {
-        playButton = new(PreviewLayout.Play, EditorUI.Local("play"), Play) { Visible = !useMenuNavigation };
+        playButton = new(PreviewLayout.Play, EditorStrings.Local("play"), Play) { Visible = !useMenuNavigation };
         Children.Add(playButton);
     }
 
@@ -50,14 +50,14 @@ internal sealed class EmotePreviewPanel : EditorControl
             time += Engine.RawDeltaTime;
     }
 
-    protected override void DrawContent(EditorUI ui, Rectangle area)
+    protected override void DrawContent(EditorRenderer renderer, Rectangle area)
     {
-        stage.Render(ui);
+        stage.Render(renderer);
         if (time < Duration)
-            RenderEmote(ui);
+            RenderEmote(renderer);
     }
 
-    private void RenderEmote(EditorUI ui)
+    private void RenderEmote(EditorRenderer renderer)
     {
         float alpha = 1f;
         float scale = 1f;
@@ -72,6 +72,7 @@ internal sealed class EmotePreviewPanel : EditorControl
             alpha = 1f - exit;
             scale = 1f - 0.25f * exit;
         }
-        GhostEmote.DrawAt(stage.EmotePosition(ui), baked?.Sample(time), draft!.Text, 1f, MiaoNetModule.Settings.EmoteOpacityValue, scale, alpha, clamp: false);
+        GhostEmote.DrawAt(stage.EmotePosition(renderer), baked?.Sample(time), draft!.Text, 1f,
+            MiaoNetModule.Settings.EmoteOpacityValue, scale, alpha, clamp: false);
     }
 }

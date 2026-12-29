@@ -1,5 +1,5 @@
 using Microsoft.Xna.Framework.Input;
-using static Celeste.Mod.MiaoNet.EditorUI;
+using static Celeste.Mod.MiaoNet.EditorStrings;
 
 namespace Celeste.Mod.MiaoNet;
 
@@ -11,7 +11,7 @@ internal enum EmoteListAction
 internal sealed class EmoteListView : EditorControl
 {
     private readonly EmoteEditorModel model;
-    private readonly EditorScroll draftList = new(EmoteListLayout.ListArea, EmoteListLayout.VisibleRows);
+    private readonly EditorScrollView draftList = new(EmoteListLayout.ListArea, EmoteListLayout.VisibleRows);
     private readonly EditorButton addAnimationButton;
     private readonly EditorButton addTextButton;
     private bool isOnAddRow;
@@ -34,7 +34,7 @@ internal sealed class EmoteListView : EditorControl
         Children.AddRange([addAnimationButton, addTextButton, draftList]);
         for (int slot = 0; slot < EmoteListLayout.VisibleRows; slot++)
             draftList.Children.Add(new EmoteListRow(this, slot));
-        draftList.Changed = BindRows;
+        draftList.Changed += BindRows;
         RefreshEntries();
     }
 
@@ -88,8 +88,8 @@ internal sealed class EmoteListView : EditorControl
             SelectionRequested?.Invoke(index);
     }
 
-    protected override void DrawContent(EditorUI ui, Rectangle area)
-        => ui.Heading(EmoteListLayout.Left, EmoteListLayout.Width, Local("roster"));
+    protected override void DrawContent(EditorRenderer renderer, Rectangle area)
+        => renderer.Heading(EmoteListLayout.Left, EmoteListLayout.Width, Local("roster"));
 
     private sealed class EmoteListRow : EditorControl
     {
@@ -126,42 +126,42 @@ internal sealed class EmoteListView : EditorControl
             Index = item.Index = binding.Index = delete.Index = index;
         }
 
-        protected override void DrawContent(EditorUI ui, Rectangle area)
+        protected override void DrawContent(EditorRenderer renderer, Rectangle area)
         {
             bool selected = Index == listView.model.SelectedIndex;
             if (selected || item.Focused)
             {
                 Rectangle shade = Bounds;
-                if (ui.UseMenuNavigation)
+                if (renderer.UseMenuNavigation)
                     shade.Width = delete.Bounds.Right - shade.Left;
-                float opacity = (selected ? 0.4f : 0f) + (!ui.UseMenuNavigation && item.Focused ? 0.22f : 0f);
-                ui.Shade(shade, Color.Black * opacity);
-                ui.Shade(EditorLayout.Indicator(area),
-                    ui.ItemColor(selected, item.Focused || ui.UseMenuNavigation && (binding.Focused || delete.Focused)));
+                float opacity = (selected ? 0.4f : 0f) + (!renderer.UseMenuNavigation && item.Focused ? 0.22f : 0f);
+                renderer.Shade(shade, Color.Black * opacity);
+                renderer.Shade(EditorLayout.Indicator(area),
+                    renderer.ItemColor(selected, item.Focused || renderer.UseMenuNavigation && (binding.Focused || delete.Focused)));
             }
         }
 
-        private void DrawBinding(EditorUI ui, Rectangle area)
+        private void DrawBinding(EditorRenderer renderer, Rectangle area)
         {
             var entry = listView.model.Entries[Index].Binding;
-            Color color = binding.Focused ? ui.HoverColor : Color.White;
+            Color color = binding.Focused ? renderer.HoverColor : Color.White;
             if (entry.Key != Keys.None)
-                ui.Texture(area, Input.GuiKey(entry.Key), color);
+                renderer.Texture(area, Input.GuiKey(entry.Key), color);
             else if (entry.Mouse.HasValue)
-                ui.Texture(area, Input.GuiMouseButton(entry.Mouse.Value), color);
+                renderer.Texture(area, Input.GuiMouseButton(entry.Mouse.Value), color);
             else
-                ui.Label(area, "-", color: color);
+                renderer.Label(area, "-", color: color);
         }
 
-        private void DrawItem(EditorUI ui, Rectangle area)
+        private void DrawItem(EditorRenderer renderer, Rectangle area)
         {
             var draft = listView.model.Entries[Index].Draft;
             if (draft.IsSprite && draft.Frames.Count > 0)
-                ui.FrameThumbnail(EmoteListLayout.Thumbnail(area), draft, 0);
+                renderer.FrameThumbnail(EmoteListLayout.Thumbnail(area), draft, 0);
             else
             {
                 string name = draft.IsSprite ? Local("animation") : draft.Text.Length == 0 ? Local("text") : draft.Text;
-                ui.Label(EmoteListLayout.Name(area), name, EmoteListLayout.NameScale, left: true);
+                renderer.Label(EmoteListLayout.Name(area), name, EmoteListLayout.NameScale, left: true);
             }
         }
     }

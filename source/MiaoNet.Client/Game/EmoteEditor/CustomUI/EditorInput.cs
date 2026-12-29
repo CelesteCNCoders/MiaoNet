@@ -3,10 +3,19 @@ using Microsoft.Xna.Framework.Input;
 
 namespace Celeste.Mod.MiaoNet;
 
-internal static class EditorInput
+internal sealed class EditorInput(bool useMouse)
 {
-    public static EditorCommand Read(bool typing)
+    public bool UseMenuNavigation { get; } = !useMouse;
+
+    public EditorCommand Read(bool typing)
     {
+        if (!UseMenuNavigation)
+        {
+            if (MInput.Mouse.PressedRightButton)
+                return EditorCommand.Cancel;
+            return MInput.Mouse.PressedLeftButton ? EditorCommand.Confirm : EditorCommand.None;
+        }
+
         var keyboard = MInput.Keyboard;
         if (keyboard.Pressed(Keys.Tab))
             return keyboard.Check(Keys.LeftShift) || keyboard.Check(Keys.RightShift) ? EditorCommand.Previous : EditorCommand.Next;
@@ -33,5 +42,26 @@ internal static class EditorInput
         if (Input.MenuRight.Pressed) return EditorCommand.Right;
         if (keyboard.Pressed(Keys.P) || Input.MenuJournal.Pressed) return EditorCommand.Play;
         return EditorCommand.None;
+    }
+
+    public EditorControl? ResolveTarget(EditorControl root, EditorControl? navigationTarget)
+        => UseMenuNavigation ? navigationTarget : root.HitTest(MousePoint());
+
+    public void Dispatch(EditorControl root, EditorControl? navigationTarget, EditorCommand command)
+    {
+        if (!UseMenuNavigation)
+        {
+            int wheel = Math.Sign(MInput.Mouse.WheelDelta);
+            if (wheel != 0)
+                root.HitTest(MousePoint(), wheel: true)?.Scroll?.Invoke(wheel);
+        }
+        if (command == EditorCommand.Confirm)
+            ResolveTarget(root, navigationTarget)?.Activate?.Invoke();
+    }
+
+    private static Point MousePoint()
+    {
+        Vector2 position = MInput.Mouse.Position;
+        return new((int)position.X, (int)position.Y);
     }
 }

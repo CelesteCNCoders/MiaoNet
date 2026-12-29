@@ -1,13 +1,15 @@
 using System.Globalization;
 using MiaoNet.Shared;
-using static Celeste.Mod.MiaoNet.EditorUI;
+using static Celeste.Mod.MiaoNet.EditorStrings;
 
 namespace Celeste.Mod.MiaoNet;
 
 internal sealed class MiaoNetEmoteEditorMenu : TextMenu
 {
     private readonly EmoteEditorModel model;
-    private readonly EditorUI ui;
+    private readonly EditorInput input;
+    private readonly EditorFocusManager focus;
+    private readonly EditorRenderer renderer;
     private readonly EditorControl editorRoot = new();
     private readonly EditorHints hints;
     private readonly EmoteListView emoteListView;
@@ -19,26 +21,28 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
     private EmoteResourcePicker? activePicker;
     private float pickerSlideProgress;
     private float backdropAlpha;
-    private EditorConfirmation? confirmationDialog;
+    private EditorConfirmationDialog? confirmationDialog;
     private bool mouseWasVisible;
     private bool inputUIWasVisible;
     private bool isReadyForInput;
     private bool isEditPanelActive;
-    private EditorBindingCapture? bindingCapture;
+    private EditorBindingOverlay? bindingOverlay;
 
     public MiaoNetEmoteEditorMenu(Action onBack)
     {
         this.onBack = onBack;
         model = new(MiaoNetModule.Settings.EmoteEntries);
-        ui = new EditorUI(this, MiaoNetModule.Settings.UseMouseInEmoteEditor);
+        input = new(MiaoNetModule.Settings.UseMouseInEmoteEditor);
+        focus = new(this, input.UseMenuNavigation);
+        renderer = new(focus);
         hints = new(this);
         Focused = AutoScroll = false;
         MinWidth = FrameLayout.OptionWidth;
 
         textField = new();
         emoteListView = new(model);
-        previewPanel = new(ui.UseMenuNavigation);
-        animationPanel = new(this, ui.UseMenuNavigation);
+        previewPanel = new(input.UseMenuNavigation);
+        animationPanel = new(this, input.UseMenuNavigation);
 
         emoteListView.SelectionRequested += OnSelectionRequested;
         emoteListView.ItemActivated += OnItemActivated;
@@ -55,7 +59,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
 
     private void AddBackButton(EditorControl root)
     {
-        if (!ui.UseMenuNavigation)
+        if (!input.UseMenuNavigation)
             root.Children.Add(new EditorButton(EditorLayout.Back, "< " + Local("back"), Back, EditorLayout.BackScale) { Left = true });
     }
 
@@ -63,7 +67,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
     {
         base.Added(scene);
         mouseWasVisible = Engine.Instance.IsMouseVisible;
-        Engine.Instance.IsMouseVisible = !ui.UseMenuNavigation;
+        Engine.Instance.IsMouseVisible = !input.UseMenuNavigation;
         if (scene is Overworld overworld)
         {
             inputUIWasVisible = overworld.ShowInputUI;
@@ -123,7 +127,8 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
                 EnterDraft();
                 break;
             case EmoteListAction.Rebind:
-                bindingCapture = new(model.CurrentEntry!.Binding, model.MarkDirty);
+                bindingOverlay = new(model.CurrentEntry!.Binding);
+                bindingOverlay.BindingChanged += model.MarkDirty;
                 break;
             case EmoteListAction.Delete:
                 ShowConfirmation("delete", OnDeleteConfirmed);
@@ -148,7 +153,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
 
     private void EnterDraft()
     {
-        SetEditPanelActive(ui.UseMenuNavigation);
+        SetEditPanelActive(input.UseMenuNavigation);
         previewPanel.Play();
     }
 
@@ -172,7 +177,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
     {
         get
         {
-            if (!ui.UseMenuNavigation)
+            if (!input.UseMenuNavigation)
                 return null;
             if (confirmationDialog is not null)
                 return confirmationDialog.NavigationTarget;
@@ -189,20 +194,14 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         base.Update();
         if (!isReadyForInput || !Engine.Instance.IsActive)
             return;
-        if (bindingCapture is not null)
+        if (bindingOverlay is not null)
         {
-            if (bindingCapture.Update())
-            {
-                bindingCapture = null;
-                Input.ESC.ConsumePress();
-                Input.MenuCancel.ConsumePress();
-                Input.MenuConfirm.ConsumePress();
-            }
+            if (bindingOverlay.Update())
+                bindingOverlay = null;
             return;
         }
-        EditorCommand command = ui.UseMenuNavigation ? EditorInput.Read(textField.Editing)
-            : MInput.Mouse.PressedRightButton ? EditorCommand.Cancel : EditorCommand.None;
-        if (ui.UseMenuNavigation)
+        EditorCommand command = input.Read(textField.Editing);
+        if (input.UseMenuNavigation)
             hints.Press(command, textField.Editing, Scene.RawTimeActive);
         if (textField.Editing)
             textField.Update();
@@ -216,18 +215,19 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
                 activePicker.Update(command);
             else
                 UpdateEditor(command);
-            ui.Dispatch(ActiveRoot, NavigationTarget, command);
+            input.Dispatch(ActiveRoot, NavigationTarget, command);
         }
-        ui.Focus(!isReadyForInput || bindingCapture is not null
-            ? null
-            : ui.UseMenuNavigation ? NavigationTarget : ActiveRoot.HitTest(EditorUI.MousePoint()));
+        var target = isReadyForInput && bindingOverlay is null
+            ? input.ResolveTarget(ActiveRoot, NavigationTarget)
+            : null;
+        focus.SetFocus(target);
     }
 
     private void UpdateEditor(EditorCommand command)
     {
-        if (!ui.UseMenuNavigation)
+        if (!input.UseMenuNavigation)
         {
-            if (MInput.Mouse.PressedLeftButton)
+            if (command == EditorCommand.Confirm)
                 textField.Blur();
         }
         else if (command is EditorCommand.Next or EditorCommand.Previous && model.CurrentDraft is not null)
@@ -276,7 +276,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         var draft = model.CurrentDraft!;
         if (!pickersByCategory.TryGetValue(draft.Category, out activePicker))
         {
-            activePicker = new(draft.Category, ui.UseMenuNavigation);
+            activePicker = new(draft.Category, input.UseMenuNavigation);
             activePicker.FrameChosen += OnFrameChosen;
             AddBackButton(activePicker.Root);
             pickersByCategory.Add(draft.Category, activePicker);
@@ -363,29 +363,29 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
     private void RenderEditor()
     {
         Draw.Rect(-1f, -1f, Engine.Width + 2, Engine.Height + 2, Color.Black * (0.78f * backdropAlpha));
-        ui.HoverColor = HighlightColor;
-        ui.Offset = X - EditorLayout.CenterX - Engine.Width * pickerSlideProgress;
+        renderer.HoverColor = HighlightColor;
+        renderer.Offset = X - EditorLayout.CenterX - Engine.Width * pickerSlideProgress;
         if (pickerSlideProgress < 1f)
         {
             DrawTitle(Dialog.Clean("miaonet_options_emote_editor"));
-            ui.Panel(EditorLayout.EmoteListPanel);
-            ui.Panel(EditorLayout.EditPanel);
-            ui.Panel(EditorLayout.PreviewPanel);
-            ui.Heading(EditorLayout.EditLeft, EditorLayout.EditWidth, Local("edit"));
-            ui.Heading(PreviewLayout.Left, PreviewLayout.Width, Local("preview"));
-            editorRoot.Render(ui);
+            renderer.Panel(EditorLayout.EmoteListPanel);
+            renderer.Panel(EditorLayout.EditPanel);
+            renderer.Panel(EditorLayout.PreviewPanel);
+            renderer.Heading(EditorLayout.EditLeft, EditorLayout.EditWidth, Local("edit"));
+            renderer.Heading(PreviewLayout.Left, PreviewLayout.Width, Local("preview"));
+            editorRoot.Render(renderer);
         }
         if (pickerSlideProgress > 0f)
         {
-            ui.Offset += Engine.Width;
+            renderer.Offset += Engine.Width;
             DrawTitle(Local("pick"));
-            ui.Panel(PickerLayout.BrowserPanel);
-            ui.Panel(PickerLayout.DetailsPanel);
-            activePicker!.Root.Render(ui);
+            renderer.Panel(PickerLayout.BrowserPanel);
+            renderer.Panel(PickerLayout.DetailsPanel);
+            activePicker!.Root.Render(renderer);
         }
-        confirmationDialog?.Render(ui);
-        bindingCapture?.Render(ui);
-        if (!ui.UseMenuNavigation || !isReadyForInput || bindingCapture is not null)
+        confirmationDialog?.Render(renderer);
+        bindingOverlay?.Render(renderer);
+        if (!input.UseMenuNavigation || !isReadyForInput || bindingOverlay is not null)
             return;
         if (confirmationDialog is not null || model.CurrentDraft is null)
             hints.RenderBasic();
@@ -398,7 +398,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
     }
 
     private void DrawTitle(string title)
-        => ActiveFont.DrawEdgeOutline(title, ui.At(EditorLayout.CenterX, EditorLayout.TitleY),
+        => ActiveFont.DrawEdgeOutline(title, renderer.At(EditorLayout.CenterX, EditorLayout.TitleY),
             new Vector2(0.5f), Vector2.One * EditorLayout.TitleScale, Color.Gray, 4f, Color.DarkSlateBlue, 2f, Color.Black);
 
     public void FlyIn()

@@ -1,5 +1,5 @@
 using MiaoNet.Shared;
-using static Celeste.Mod.MiaoNet.EditorUI;
+using static Celeste.Mod.MiaoNet.EditorStrings;
 
 namespace Celeste.Mod.MiaoNet;
 
@@ -16,7 +16,7 @@ internal sealed class EmoteAnimationPanel : EditorControl
     private readonly EditorOption fpsOption;
     private readonly EditorOption loopOption;
     private readonly EditorButton addFrameButton;
-    private readonly EditorScroll frameList = new(FrameLayout.ListArea, FrameLayout.VisibleRows);
+    private readonly EditorScrollView frameList = new(FrameLayout.ListArea, FrameLayout.VisibleRows);
     private EmoteDraft? boundDraft;
     private EmoteDraft Draft => boundDraft ?? throw new InvalidOperationException("No animation is bound.");
     private int rowIndex;
@@ -58,7 +58,7 @@ internal sealed class EmoteAnimationPanel : EditorControl
         Children.AddRange([categoryButtons, fpsOption, loopOption, addFrameButton, frameList]);
         for (int slot = 0; slot < FrameLayout.VisibleRows; slot++)
             frameList.Children.Add(new FrameRow(this, slot));
-        frameList.Changed = BindRows;
+        frameList.Changed += BindRows;
     }
 
     public void Bind(EmoteDraft? value)
@@ -236,11 +236,11 @@ internal sealed class EmoteAnimationPanel : EditorControl
             }
         }
 
-        protected override void DrawContent(EditorUI ui, Rectangle area)
+        protected override void DrawContent(EditorRenderer renderer, Rectangle area)
         {
-            int count = ui.FrameThumbnail(FrameLayout.Thumbnail(area.Y), panel.Draft, Index);
+            int count = renderer.FrameThumbnail(FrameLayout.Thumbnail(area.Y), panel.Draft, Index);
             if (count > 1)
-                ui.Label(FrameLayout.Count(area.Y),
+                renderer.Label(FrameLayout.Count(area.Y),
                     $"({count} {Local("frames")})", FrameLayout.CountScale, Color.LightGray, left: true);
         }
     }

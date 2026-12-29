@@ -1,13 +1,13 @@
 namespace Celeste.Mod.MiaoNet;
 
-internal sealed class EditorConfirmation : EditorControl
+internal sealed class EditorConfirmationDialog : EditorControl
 {
     private readonly string title;
     private float fade;
     private int index;
     public EditorControl NavigationTarget => Children[index];
 
-    public EditorConfirmation(string title, Action close, string cancel, params (string Label, Action Execute)[] options)
+    public EditorConfirmationDialog(string title, Action close, string cancel, params (string Label, Action Execute)[] options)
     {
         this.title = title;
         Children.Add(new EditorButton(ConfirmationLayout.Option(0), cancel, close, 1f));
@@ -27,10 +27,10 @@ internal sealed class EditorConfirmation : EditorControl
                 command == EditorCommand.Up ? EditorCommand.Previous : command);
     }
 
-    protected override void DrawContent(EditorUI ui, Rectangle area)
+    protected override void DrawContent(EditorRenderer renderer, Rectangle area)
     {
         Draw.Rect(-1f, -1f, Engine.Width + 2, Engine.Height + 2, Color.Black * (0.9f * fade));
-        ActiveFont.DrawEdgeOutline(title, ui.At(EditorLayout.CenterX, ConfirmationLayout.TitleY),
+        ActiveFont.DrawEdgeOutline(title, renderer.At(EditorLayout.CenterX, ConfirmationLayout.TitleY),
             new Vector2(0.5f), Vector2.One * ConfirmationLayout.TitleScale, Color.Gray, 4f, Color.DarkSlateBlue, 2f, Color.Black);
     }
 }

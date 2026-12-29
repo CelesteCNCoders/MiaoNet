@@ -1,5 +1,5 @@
 using Microsoft.Xna.Framework.Input;
-using static Celeste.Mod.MiaoNet.EditorUI;
+using static Celeste.Mod.MiaoNet.EditorStrings;
 
 namespace Celeste.Mod.MiaoNet;
 
