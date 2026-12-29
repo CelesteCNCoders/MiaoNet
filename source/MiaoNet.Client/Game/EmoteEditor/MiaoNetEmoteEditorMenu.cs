@@ -276,16 +276,19 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         var draft = model.CurrentDraft!;
         if (!pickersByCategory.TryGetValue(draft.Category, out activePicker))
         {
-            activePicker = new(draft.Category, ui.UseMenuNavigation, key =>
-            {
-                animationPanel.Append(key);
-                SlidePicker(false);
-            });
+            activePicker = new(draft.Category, ui.UseMenuNavigation);
+            activePicker.FrameChosen += OnFrameChosen;
             AddBackButton(activePicker.Root);
             pickersByCategory.Add(draft.Category, activePicker);
         }
         activePicker.Open(draft);
         SlidePicker(true);
+    }
+
+    private void OnFrameChosen(string key)
+    {
+        animationPanel.AppendFrame(key);
+        SlidePicker(false);
     }
 
     private void Back()

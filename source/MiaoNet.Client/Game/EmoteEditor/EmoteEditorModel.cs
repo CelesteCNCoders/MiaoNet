@@ -1,6 +1,6 @@
 namespace Celeste.Mod.MiaoNet;
 
-internal sealed record EmoteEditorEntry(EmoteEditorDraft Draft, EmoteSettings Binding);
+internal sealed record EmoteEditorEntry(EmoteDraft Draft, EmoteSettings Binding);
 
 internal readonly record struct EmoteSaveResult(List<EmoteSettings> Entries, int EmptyCount, int? InvalidIndex = null);
 
@@ -11,7 +11,7 @@ internal sealed class EmoteEditorModel
     public IReadOnlyList<EmoteEditorEntry> Entries => entries;
     public int SelectedIndex { get; private set; }
     public EmoteEditorEntry? CurrentEntry => SelectedIndex < 0 ? null : entries[SelectedIndex];
-    public EmoteEditorDraft? CurrentDraft => CurrentEntry?.Draft;
+    public EmoteDraft? CurrentDraft => CurrentEntry?.Draft;
     public bool IsDirty { get; private set; }
 
     public EmoteEditorModel(IEnumerable<EmoteSettings> settings)
@@ -19,7 +19,7 @@ internal sealed class EmoteEditorModel
         foreach (var entry in settings)
         {
             var binding = new EmoteSettings { Key = entry.Key, Mouse = entry.Mouse };
-            entries.Add(new(EmoteEditorDraft.Load(entry.Content), binding));
+            entries.Add(new(EmoteDraft.Load(entry.Content), binding));
         }
         SelectedIndex = entries.Count == 0 ? -1 : 0;
     }
@@ -38,7 +38,7 @@ internal sealed class EmoteEditorModel
 
     public void Add(bool sprite)
     {
-        entries.Add(new(new EmoteEditorDraft(sprite), new EmoteSettings()));
+        entries.Add(new(new EmoteDraft(sprite), new EmoteSettings()));
         SelectedIndex = entries.Count - 1;
         MarkDirty();
     }

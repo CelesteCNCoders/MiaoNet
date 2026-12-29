@@ -104,7 +104,7 @@ internal sealed class EditorUI
     public Color ItemColor(bool selected, bool hover)
         => hover && (UseMenuNavigation || !selected) ? HoverColor : selected ? SelectedColor : Color.White;
 
-    public int FrameThumbnail(Rectangle area, EmoteEditorDraft draft, int index)
+    public int FrameThumbnail(Rectangle area, EmoteDraft draft, int index)
     {
         var atlas = BakedEmoteData.GetAtlas(draft.Category);
         string key = draft.Frames[index];

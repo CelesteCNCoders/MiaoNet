@@ -95,12 +95,13 @@ public sealed class EmoteEditorModelTests
     {
         var model = new EmoteEditorModel([new() { Content = "valid" }, new() { Content = "" }]);
         model.Add(sprite: true);
-        model.CurrentDraft!.Frames.Add("two words");
+        model.CurrentDraft!.AppendFrame("two words");
         var result = model.PrepareSave();
         Assert.AreEqual(2, result.InvalidIndex);
         Assert.IsEmpty(result.Entries);
 
-        model.CurrentDraft.Frames[0] = "idle";
+        model.CurrentDraft.RemoveFrame(0);
+        model.CurrentDraft.AppendFrame("idle");
         var retry = model.PrepareSave();
         Assert.IsNull(retry.InvalidIndex);
         Assert.AreEqual(1, retry.EmptyCount);

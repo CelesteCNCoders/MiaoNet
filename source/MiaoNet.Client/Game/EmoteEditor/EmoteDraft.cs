@@ -4,28 +4,46 @@ using MiaoNet.Shared;
 
 namespace Celeste.Mod.MiaoNet;
 
-internal sealed class EmoteEditorDraft
+internal sealed class EmoteDraft
 {
+    private readonly List<string> frames = [];
+
     public bool IsSprite { get; }
     public string Text { get; set; } = string.Empty;
-    public EmoteAtlasCategory Category { get; set; } = EmoteAtlasCategory.Portrait;
+    public EmoteAtlasCategory Category { get; private set; } = EmoteAtlasCategory.Portrait;
     public int Fps { get; set; } = EmoteData.DefaultFps;
     public bool Loop { get; set; } = true;
-    public List<string> Frames { get; } = [];
+    public IReadOnlyList<string> Frames => frames;
+    public bool IsAtFrameLimit => frames.Count >= byte.MaxValue;
 
     public bool IsEmpty => IsSprite ? Frames.Count == 0 : string.IsNullOrWhiteSpace(Text);
 
-    public EmoteEditorDraft(bool sprite)
+    public EmoteDraft(bool sprite)
     {
         IsSprite = sprite;
     }
+
+    public void ChangeCategory(EmoteAtlasCategory category)
+    {
+        if (Category == category)
+            return;
+        Category = category;
+        frames.Clear();
+    }
+
+    public void AppendFrame(string key) => frames.Add(key);
+
+    public void RemoveFrame(int index) => frames.RemoveAt(index);
+
+    public void SwapFrames(int first, int second)
+        => (frames[first], frames[second]) = (frames[second], frames[first]);
 
     public EmoteData ToEmoteData()
     {
         int length = Math.Max(0, Frames.Max(frame => frame.Length) - byte.MaxValue);
         string prefix = Frames[0][..length];
-        string[] frames = Frames.Select(frame => frame[length..]).ToArray();
-        return new(checked((ushort)Fps), Loop, Category, prefix, frames);
+        string[] suffixes = Frames.Select(frame => frame[length..]).ToArray();
+        return new(checked((ushort)Fps), Loop, Category, prefix, suffixes);
     }
 
     public bool TryEncode(out string content)
@@ -116,12 +134,11 @@ internal sealed class EmoteEditorDraft
 
     public void Split(int index, IReadOnlyList<string> group)
     {
-        Frames.RemoveAt(index);
-        Frames.InsertRange(index, group);
+        frames.RemoveAt(index);
+        frames.InsertRange(index, group);
     }
 
     // Only the suffix is limited to 255 characters, not the full atlas key.
-
     public bool CanAppend(string key)
     {
         foreach (string frame in Frames)
@@ -133,19 +150,19 @@ internal sealed class EmoteEditorDraft
         return true;
     }
 
-    public static EmoteEditorDraft Load(string content)
+    public static EmoteDraft Load(string content)
     {
         if (!EmoteData.TryParse(content, out var data))
             return new(false) { Text = content };
 
-        var draft = new EmoteEditorDraft(true)
+        var draft = new EmoteDraft(true)
         {
             Category = data.Category,
             Fps = data.Fps,
             Loop = data.Loop
         };
         foreach (string frame in data.Frames)
-            draft.Frames.Add(data.Prefix + frame);
+            draft.AppendFrame(data.Prefix + frame);
         return draft;
     }
 }

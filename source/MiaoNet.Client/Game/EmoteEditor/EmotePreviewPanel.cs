@@ -5,7 +5,7 @@ internal sealed class EmotePreviewPanel : EditorControl
     private const float Duration = 1.6f;
     private readonly EmotePreviewStage stage = new();
     private readonly EditorButton playButton;
-    private EmoteEditorDraft? draft;
+    private EmoteDraft? draft;
     private BakedEmoteData? baked;
     private float time = Duration;
 
@@ -17,7 +17,7 @@ internal sealed class EmotePreviewPanel : EditorControl
 
     private bool CanPlay => draft is not null && (draft.Frames.Count > 0 || draft.Text.Length > 0);
 
-    public void Bind(EmoteEditorDraft? value)
+    public void Bind(EmoteDraft? value)
     {
         draft = value;
         Visible = draft is not null;

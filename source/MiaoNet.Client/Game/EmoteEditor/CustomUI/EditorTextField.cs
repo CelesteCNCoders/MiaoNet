@@ -3,7 +3,7 @@ namespace Celeste.Mod.MiaoNet;
 internal sealed class EditorTextField : EditorControl
 {
     private readonly TextInputControl inputControl = new() { MaxTextLength = 20 };
-    private EmoteEditorDraft? draft;
+    private EmoteDraft? draft;
 
     public event Action? TextChanged;
 
@@ -14,7 +14,7 @@ internal sealed class EditorTextField : EditorControl
         Activate = Focus;
     }
 
-    public void Bind(EmoteEditorDraft? value)
+    public void Bind(EmoteDraft? value)
     {
         Blur();
         draft = value is { IsSprite: false } ? value : null;

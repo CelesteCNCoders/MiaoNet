@@ -10,7 +10,6 @@ internal sealed class EmoteResourcePicker
     private readonly Atlas atlas;
     private readonly EmoteAtlasCategory category;
     private readonly bool useMenuNavigation;
-    private readonly Action<string> append;
     private readonly EditorScroll resourceGrid = new(PickerLayout.Grid, Rows);
     private readonly EditorScroll frameChoices = new(Choices, VisibleChoices);
     private readonly Dictionary<string, (int Cursor, int First)> scrollPositionsByPath = new();
@@ -19,7 +18,7 @@ internal sealed class EmoteResourcePicker
     private readonly EditorButton addButton;
     private string path = "";
     private EmoteAtlasFolder folder;
-    private EmoteEditorDraft draft = null!;
+    private EmoteDraft draft = null!;
     private string? selectedResourceKey;
     private string? selectedChoiceKey;
     private float previewTime;
@@ -28,18 +27,19 @@ internal sealed class EmoteResourcePicker
     private bool isDetailsPanelActive;
     private string? attribution;
 
+    public event Action<string>? FrameChosen;
+
     public EditorControl Root { get; } = new();
 
     public EditorControl? NavigationTarget => isDetailsPanelActive
         ? frameChoices.Children[choiceIndex - frameChoices.First]
         : resourceGrid.Count == 0 ? null : resourceGrid.Children[gridIndex - resourceGrid.First * Columns];
 
-    public EmoteResourcePicker(EmoteAtlasCategory category, bool useMenuNavigation, Action<string> append)
+    public EmoteResourcePicker(EmoteAtlasCategory category, bool useMenuNavigation)
     {
         atlas = BakedEmoteData.GetAtlas(category);
         this.category = category;
         this.useMenuNavigation = useMenuNavigation;
-        this.append = append;
         folder = new(atlas.Textures.Keys, path);
 
         parentFolderButton = new(Up, "<", () => UpOneLevel(), EditorLayout.LabelScale);
@@ -56,7 +56,7 @@ internal sealed class EmoteResourcePicker
             ui.Label(Attribution, attribution, SourceScale, Color.LightSteelBlue);
             ui.Label(Compatibility, EditorUI.Local("missing_mod"), SourceScale, Color.LightGoldenrodYellow);
         };
-        addButton = new(Add, EditorUI.Local("add"), () => append(selectedChoiceKey!), 1f);
+        addButton = new(Add, EditorUI.Local("add"), () => FrameChosen?.Invoke(selectedChoiceKey!), 1f);
         Root.Children.AddRange([parentFolderButton, breadcrumbs, preview, resourceGrid, frameChoices, addButton]);
 
         for (int slot = 0; slot < Rows * Columns; slot++)
@@ -75,7 +75,7 @@ internal sealed class EmoteResourcePicker
 
     private int GridRows => (folder.Folders.Count + folder.Entries.Count + Columns - 1) / Columns;
 
-    public void Open(EmoteEditorDraft draft)
+    public void Open(EmoteDraft draft)
     {
         this.draft = draft;
         RefreshChoices();
@@ -177,7 +177,7 @@ internal sealed class EmoteResourcePicker
         if (useMenuNavigation && draft.CanAppend(selectedChoiceKey))
         {
             isDetailsPanelActive = false;
-            append(selectedChoiceKey);
+            FrameChosen?.Invoke(selectedChoiceKey);
             return;
         }
         previewTime = 0;
