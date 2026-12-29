@@ -338,59 +338,38 @@ public sealed partial class MiaoNetContext : IPacketSerializationContext
     private async Task SafePrepareAvatarAsync(ConnectionOperation operation, int playerID, PlayerInfo playerInfo)
     {
         SafeGuard.Assert(operation.ShowAvatar);
-        try
+        string sid = $"\0mn_avt_{playerID}";
+        string? avatarPath = null;
+        bool hasAvatar = !string.IsNullOrEmpty(playerInfo.AvatarUrl);
+        if (hasAvatar && Uri.TryCreate(playerInfo.AvatarUrl, UriKind.Absolute, out Uri? uri))
         {
-            string sid = $"\0mn_avt_{playerID}";
-
-            if (string.IsNullOrEmpty(playerInfo.AvatarUrl))
+            try
             {
-                QueueForOperation(operation.Generation, () =>
-                {
-                    Emoji.Register(sid, GFX.Gui["miaonet/default_avatar"], 64, 64);
-                    Emoji.Fill(MiaoNetFont.ENZhsFont);
-                });
-                return;
+                avatarPath = await AvatarManager.GetAsync(uri).ConfigureAwait(false);
             }
-
-            if (!Uri.TryCreate(playerInfo.AvatarUrl, UriKind.Absolute, out Uri? uri))
+            catch (Exception e)
             {
-                Logger.Warn(LT.MiaoNetAvatar, $"Invalid url \"{playerInfo.AvatarUrl}\" for player {playerInfo.DisplayName}.");
-                QueueForOperation(operation.Generation, () =>
-                {
-                    Emoji.Register(sid, GFX.Gui["miaonet/missing_avatar"], 64, 64);
-                    Emoji.Fill(MiaoNetFont.ENZhsFont);
-                });
-                return;
+                Logger.Warn(LT.MiaoNetAvatar, $"玩家 {playerID} 的头像下载或解码失败 ({e.GetType().Name})。");
             }
+        }
 
-            string avatarPath = await AvatarManager.GetAsync(uri).ConfigureAwait(false);
-
-            QueueForOperation(operation.Generation, () =>
+        QueueForOperation(operation.Generation, () =>
+        {
+            MTexture texture = GFX.Gui[hasAvatar ? "miaonet/missing_avatar" : "miaonet/default_avatar"];
+            if (avatarPath is not null)
             {
-                MTexture tex;
                 try
                 {
-                    tex = new(VirtualContent.CreateTexture(avatarPath));
+                    texture = new MTexture(VirtualContent.CreateTexture(avatarPath));
                 }
                 catch (Exception e)
                 {
-                    Logger.Error(LT.MiaoNetAvatar, $"Failed to create texture of \"{playerInfo.AvatarUrl}\" for player {playerInfo.DisplayName}");
-                    Logger.LogDetailed(e);
-                    tex = GFX.Gui["miaonet/missing_avatar"];
+                    Logger.Warn(LT.MiaoNetAvatar, $"玩家 {playerID} 的头像纹理创建失败 ({e.GetType().Name})。");
                 }
-                Emoji.Register(sid, tex, 64, 64);
-                Emoji.Fill(MiaoNetFont.ENZhsFont);
-            });
-        }
-        catch (Exception e)
-        {
-            Logger.Error(
-                LT.MiaoNetAvatar,
-                $"Error on avatar preparing for player \"{playerInfo}\" " +
-                $"of id {playerID} with url {playerInfo.AvatarUrl}."
-            );
-            Logger.LogDetailed(e);
-        }
+            }
+            Emoji.Register(sid, texture, 64, 64);
+            Emoji.Fill(MiaoNetFont.ENZhsFont);
+        });
     }
 
     private void QueueForOperation(long generation, Action action)
