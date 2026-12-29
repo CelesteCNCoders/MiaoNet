@@ -31,13 +31,13 @@ internal sealed class ChatItem
     }
 
     public void Render(
-        float x, float y, float fade, float backgroundOpacity, float textOpacity,
-        float messageYPadding, float scale,
-        bool fancyCounter, float counterAnimClock, float counterPopProgress
+        float x, float y, float fade, ChatUIConfig config,
+        float counterAnimClock, float counterPopProgress
     )
     {
+        float scale = config.Scale;
         float lineHeight = MiaoNetFont.ENZhsLineHeight * scale;
-        float messageLineHeight = lineHeight + 2 * messageYPadding;
+        float messageLineHeight = lineHeight + 2 * config.MessageYPadding;
         float timeTextMaxWidth = TimeTextWidthRatio * lineHeight + 2 * TimeTextXPadding;
         float messageWidth = MiaoNetFont.Measure(messageText) * scale;
         float lineWidth = messageWidth;
@@ -54,7 +54,7 @@ internal sealed class ChatItem
         {
             counterText = $"X{RepeatCount}";
             counterGapWidth = RepeatCounterGap * scale;
-            if (fancyCounter)
+            if (config.FancyFoldCounter)
             {
                 counterScale = FoldCounter.GetScale(RepeatCount)
                     + FoldCounter.GetPopScale(Ease.ElasticOut(Math.Clamp(counterPopProgress, 0f, 1f)));
@@ -70,13 +70,13 @@ internal sealed class ChatItem
             y - messageLineHeight,
             lineWidth + 2 * MessageXPadding,
             messageLineHeight,
-            Color.Black * fade * backgroundOpacity
+            Color.Black * fade * config.BackgroundOpacity
         );
 
-        float drawAlpha = fade * textOpacity;
+        float drawAlpha = fade * config.TextOpacity;
 
         float curX = x + MessageXPadding;
-        float curY = y - messageYPadding;
+        float curY = y - config.MessageYPadding;
 
         if (dateTimeText is not null)
         {

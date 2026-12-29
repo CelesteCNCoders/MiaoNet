@@ -13,11 +13,15 @@ public static class ClientRC
 
     private static CancellationTokenSource? cts;
 
+    /// <summary>Captured on the main thread so the HTTP thread never touches game state.</summary>
+    private static string rcLanguage = "en";
+
     public static void Start()
     {
         if (cts is null || cts.IsCancellationRequested)
         {
             Logger.Info(LT.MiaoNetRC, "Starting client RC...");
+            rcLanguage = GameLanguage.GetRCLang(Dialog.Language.Id);
             const int SecondsTimeout = 120;
             cts = new CancellationTokenSource(SecondsTimeout * 1000);
             Thread th = new(new ParameterizedThreadStart(RCThread));
@@ -103,7 +107,7 @@ public static class ClientRC
             else
             {
                 AuthenticationCode = code;
-                res.Redirect($"/success?lang={GameLanguage.GetRCLang(Dialog.Language.Id)}");
+                res.Redirect($"/success?lang={rcLanguage}");
             }
         }
         else if (endPoint == "/success")
@@ -117,9 +121,13 @@ public static class ClientRC
         }
         else if (endPoint == "/raise-game")
         {
-            nint handle = Celeste.Instance.Window.Handle;
-            SDL2.SDL.SDL_RaiseWindow(handle);
-            MiaoNetModule.Instance.MiaoNetContext.QueueConnect();
+            // Window activation and connection intent belong to the game main thread.
+            MainThreadHelper.Schedule(() =>
+            {
+                nint handle = Celeste.Instance.Window.Handle;
+                SDL2.SDL.SDL_RaiseWindow(handle);
+                MiaoNetModule.Instance.MiaoNetContext.Connect();
+            });
             res.StatusCode = (int)HttpStatusCode.NoContent;
         }
         else

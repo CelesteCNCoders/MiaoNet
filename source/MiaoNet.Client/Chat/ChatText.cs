@@ -12,6 +12,10 @@ public sealed class ChatText
 
     public ImmutableArray<ChatTextSegment> Segments { get; }
 
+    internal ChatTextLayout? FontLayout { get; set; }
+    internal bool CanDrawDirectly { get; }
+    internal (float Width, float Height)? DirectSize { get; set; }
+
     static ChatText()
     {
         CommonColors = [
@@ -35,18 +39,32 @@ public sealed class ChatText
     }
 
     public ChatText(ImmutableArray<ChatTextSegment> segments)
-        => Segments = segments;
-
-    public static ImmutableArray<ChatTextSegment> Parse(ReadOnlySpan<char> input, Color defaultColor)
     {
-        #region don't try studying something from these ai generated code
+        Segments = segments;
+        // PixelFont handles LF and outlines directly, but not CR or per-line decorations.
+        CanDrawDirectly = segments.Length == 1 && (segments[0].Style & ~ChatTextStyle.Outline) == 0
+            && !segments[0].Text.AsSpan().Contains('\r');
+    }
+
+    public static ImmutableArray<ChatTextSegment> Parse(string input, Color defaultColor, ChatTextStyle defaultStyle = ChatTextStyle.None)
+        => ParseCore(input.AsSpan(), defaultColor, defaultStyle, input);
+
+    public static ImmutableArray<ChatTextSegment> Parse(ReadOnlySpan<char> input, Color defaultColor, ChatTextStyle defaultStyle = ChatTextStyle.None)
+        => ParseCore(input, defaultColor, defaultStyle, null);
+
+    private static ImmutableArray<ChatTextSegment> ParseCore(
+        ReadOnlySpan<char> input, Color defaultColor, ChatTextStyle defaultStyle, string? source
+    )
+    {
         if (input.IsEmpty)
             return ImmutableArray<ChatTextSegment>.Empty;
+        if (!input.Contains('\\'))
+            return [new ChatTextSegment(defaultStyle, defaultColor, source ?? input.ToString())];
 
         var segmentsBuilder = ImmutableArray.CreateBuilder<ChatTextSegment>();
 
         var currentColor = defaultColor;
-        var currentStyle = ChatTextStyle.None;
+        var currentStyle = defaultStyle;
 
         var sb = new StringBuilder(input.Length);
 
@@ -69,7 +87,7 @@ public sealed class ChatText
                 case 'r':
                     FlushSegment(segmentsBuilder, sb, currentStyle, currentColor);
                     currentColor = defaultColor;
-                    currentStyle = ChatTextStyle.None;
+                    currentStyle = defaultStyle;
                     stateChanged = true;
                     break;
                 case 'u':
@@ -190,9 +208,11 @@ public sealed class ChatText
             >= 'a' and <= 'f' => c - 'a' + 10,
             _ => -1
         };
-        #endregion
     }
 
-    public static ChatText Create(ReadOnlySpan<char> input, Color defaultColor)
-        => new(Parse(input, defaultColor));
+    public static ChatText Create(string input, Color defaultColor, ChatTextStyle defaultStyle = ChatTextStyle.None)
+        => new(Parse(input, defaultColor, defaultStyle));
+
+    public static ChatText Create(ReadOnlySpan<char> input, Color defaultColor, ChatTextStyle defaultStyle = ChatTextStyle.None)
+        => new(Parse(input, defaultColor, defaultStyle));
 }

@@ -1,9 +1,3 @@
-#if MIAO_CLIENT
-using SessionCoreModes = Celeste.Session.CoreModes;
-#elif MIAO_SERVER || MIAO_MOCKCLIENT || INSPECTOR
-using SessionCoreModes = MiaoNet.Shared.CoreModes;
-#endif
-
 using DataEntityID = MiaoNet.Shared.PlayerSessionData.StringIntPair;
 using DataSessionCounter = MiaoNet.Shared.PlayerSessionData.StringIntPair;
 
@@ -74,7 +68,7 @@ public sealed partial class PlayerSessionData : IRefBinarySerializable<PlayerSes
 
     public long Time { get; }
 
-    public SessionCoreModes CoreMode { get; }
+    public CoreModes CoreMode { get; }
 
     #region a huge ctor
     // no one likes a huge ctor though
@@ -96,7 +90,7 @@ public sealed partial class PlayerSessionData : IRefBinarySerializable<PlayerSes
         float bloomBaseAdd,
         float darkRoomAlpha,
         long time,
-        SessionCoreModes coreMode
+        CoreModes coreMode
     )
     {
         Position = position;
@@ -120,7 +114,7 @@ public sealed partial class PlayerSessionData : IRefBinarySerializable<PlayerSes
     }
     #endregion
 
-#if MIAO_CLIENT
+#if MIAO_MOD_CLIENT
 
     public Session CreateSession(AreaKey areaKey, string room)
     {
@@ -255,7 +249,7 @@ public sealed partial class PlayerSessionData : IRefBinarySerializable<PlayerSes
         var bloomBaseAdd = reader.ReadSingle();
         var darkRoomAlpha = reader.ReadSingle();
         var time = reader.ReadInt64();
-        var coreMode = (SessionCoreModes)reader.ReadByte();
+        var coreMode = (CoreModes)reader.ReadByte();
 
         Vector2? respawnPoint = dataFlags.HasFlag(SessionDataFlags.HasRespawnPoint)
             ? reader.ReadVector2()
