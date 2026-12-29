@@ -16,7 +16,7 @@
 
 `NameGradientTests` 与 `PacketFramingTests` 覆盖六种组合、首色、截断、非法方向和多人包。独立的 `NameTextureCacheTests` 检查去重、像素预算、清空以及发送者段与正文隔离。
 
-FoF 的 SQLite 测试引导可加载论坛插件的 `tests/integration/TitleSettingsTest.php`，覆盖管理员编辑、登录会话、部分更新、权限拒绝和游戏读取。前端独立测试使用 Node，并以实际 webpack 产物进行浏览器复验。
+FoF 的 SQLite 测试引导可加载论坛插件的 `tests/integration/TitleSettingsTest.php`，覆盖管理员编辑、登录会话、徽章改色和撤销、同名优先级、拒绝自定义颜色及权限校验和游戏读取。前端独立测试使用 Node，并以实际 webpack 产物进行浏览器复验。
 
 ## 验证边界
 
