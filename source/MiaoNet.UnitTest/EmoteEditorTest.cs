@@ -7,7 +7,7 @@ namespace MiaoNet.UnitTest;
 public sealed class EmoteEditorTest
 {
     [TestMethod]
-    public void Roster_WrapsBetweenAddRowAndLastEmote()
+    public void EmoteList_WrapsBetweenAddRowAndLastEmote()
     {
         Assert.AreEqual(24, EditorNavigation.Move(0, 25, 9, EditorCommand.Up, wrap: true));
         Assert.AreEqual(0, EditorNavigation.Move(24, 25, 9, EditorCommand.Down, wrap: true));

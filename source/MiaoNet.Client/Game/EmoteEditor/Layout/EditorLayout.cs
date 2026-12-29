@@ -3,8 +3,8 @@ namespace Celeste.Mod.MiaoNet;
 // 1920 x 1080
 // +-----------------------------------------------------------+
 // | < Back                       Title                        |
-// |   Roster                     Editor            Preview    |
-// |   [RosterLayout]             [FrameLayout]     [Stage]    |
+// |   Emote list                 Editor            Preview    |
+// |   [EmoteListLayout]          [FrameLayout]     [Stage]    |
 // |                              or [TextField]    [Play]     |
 // +-----------------------------------------------------------+
 internal static class EditorLayout
@@ -27,7 +27,7 @@ internal static class EditorLayout
     public const int EditLeft = CenterX - EditWidth / 2;
     private const int EditInset = 14;
     public static readonly Rectangle EditPanel = Panel(EditLeft - EditInset, EditLeft + EditWidth + EditInset);
-    public static readonly Rectangle RosterPanel = Panel(PanelMargin, EditPanel.Left - PanelGap);
+    public static readonly Rectangle EmoteListPanel = Panel(PanelMargin, EditPanel.Left - PanelGap);
     public static readonly Rectangle PreviewPanel = Panel(EditPanel.Right + PanelGap, Width - PanelMargin);
     public const float HintScale = 0.5f;
     public const int HintGap = 24;

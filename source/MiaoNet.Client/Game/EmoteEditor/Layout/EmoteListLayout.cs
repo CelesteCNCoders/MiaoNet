@@ -3,7 +3,7 @@ namespace Celeste.Mod.MiaoNet;
 // + Animation     + Text
 // | thumb / text     keys | x  :
 // | ...                   | x  : scrollbar
-internal static class RosterLayout
+internal static class EmoteListLayout
 {
     public const int Left = 55;
     public const int Width = 495;
