@@ -484,15 +484,8 @@ public sealed partial class PlayerListComponent : MiaoNetComponent
                 // -- left to right drawing --
                 float x = xOffset + PlayerEntryXPadding;
                 // draw player name
-                string playerName = item.DisplayName;
-                MiaoNetFont.Draw(
-                    playerName,
-                    position: new(x, drawY),
-                    justify: Vector2.Zero,
-                    scale: Vector2.One * scale,
-                    player.Info.Color
-                );
-                x += MiaoNetFont.Measure(playerName).X * scale;
+                MiaoNetFont.DrawName(item.Name, new(x, drawY), Vector2.Zero, Vector2.One * scale);
+                x += MiaoNetFont.Measure(item.DisplayName).X * scale;
 
                 if (player.GlobalFlags.HasFlag(PlayerGlobalFlags.Paused))
                 {

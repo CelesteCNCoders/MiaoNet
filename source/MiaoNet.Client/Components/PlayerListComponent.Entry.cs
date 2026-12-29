@@ -10,7 +10,8 @@ public sealed partial class PlayerListComponent
         private static readonly Color DefaultColor = Color.LightGray;
 
         public readonly OnlinePlayer Player;
-        public string DisplayName;
+        internal readonly PlayerName Name;
+        public string DisplayName => Name.FullText;
         public string? MapName;
         public string? MapRoom;
         public bool IsLocallyKnownMap;
@@ -29,7 +30,7 @@ public sealed partial class PlayerListComponent
         public PlayerListEntry(OnlinePlayer player, bool showAvatar, ClipType clipType)
         {
             Player = player;
-            DisplayName = player.GetDisplayName(true, showAvatar);
+            Name = player.GetPlayerName(showAvatar);
             Update(clipType);
         }
 

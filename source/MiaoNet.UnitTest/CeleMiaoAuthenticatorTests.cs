@@ -31,6 +31,10 @@ public sealed class CeleMiaoAuthenticatorTests
 
         Assert.AreEqual(AuthenticationResultType.Success, initialResult.Type);
         Assert.IsNotNull(initialResult.TokenData);
+        Assert.IsNotNull(initialResult.PlayerInfo);
+        Assert.AreEqual(new Color(0x12, 0x34, 0x56), initialResult.PlayerInfo.Color);
+        Assert.AreEqual(GradientDirection.Vertical, initialResult.PlayerInfo.Gradient?.Direction);
+        Assert.AreEqual(3, initialResult.PlayerInfo.Gradient?.Stops.Length);
 
         AuthenticationResult refreshResult = await authenticator.AuthenticateAsync(
             initialResult.TokenData,
@@ -155,6 +159,7 @@ public sealed class CeleMiaoAuthenticatorTests
         {
             if (request.Method == HttpMethod.Post && request.RequestUri?.AbsolutePath == "/oauth/token")
             {
+                Assert.IsNull(request.Headers.Authorization);
                 string requestJson = await request.Content!.ReadAsStringAsync(cancellationToken);
                 using JsonDocument requestDocument = JsonDocument.Parse(requestJson);
                 string grantType = requestDocument.RootElement.GetProperty("grant_type").GetString()!;
@@ -202,7 +207,9 @@ public sealed class CeleMiaoAuthenticatorTests
 
             if (request.Method == HttpMethod.Get && request.RequestUri?.AbsolutePath == "/api/celeste/user")
             {
-                LastAuthenticatedAccessToken = GetQueryValue(request.RequestUri.Query, "access_token");
+                Assert.AreEqual(string.Empty, request.RequestUri.Query);
+                Assert.AreEqual("Bearer", request.Headers.Authorization?.Scheme);
+                LastAuthenticatedAccessToken = request.Headers.Authorization?.Parameter;
                 return JsonResponse("""
                     {
                       "id": 42,
@@ -210,7 +217,7 @@ public sealed class CeleMiaoAuthenticatorTests
                       "avatar_url": null,
                       "is_email_confirmed": 1,
                       "prefix": null,
-                      "color": "#123456",
+                      "color": "V|#123456|#BBAADD|#C0FFEE",
                       "suspended_until": null,
                       "suspend_message": null,
                       "suspend_reason": null
@@ -220,17 +227,6 @@ public sealed class CeleMiaoAuthenticatorTests
 
             Assert.Fail($"Unexpected request: {request.Method} {request.RequestUri}");
             return new HttpResponseMessage(HttpStatusCode.InternalServerError);
-        }
-
-        private static string? GetQueryValue(string query, string name)
-        {
-            foreach (string pair in query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
-            {
-                string[] parts = pair.Split('=', 2);
-                if (Uri.UnescapeDataString(parts[0]) == name)
-                    return parts.Length == 2 ? Uri.UnescapeDataString(parts[1]) : string.Empty;
-            }
-            return null;
         }
 
         private static HttpResponseMessage JsonResponse(string json)

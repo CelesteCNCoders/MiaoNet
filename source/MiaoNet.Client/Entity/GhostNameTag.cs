@@ -8,22 +8,16 @@ public sealed class GhostNameTag : MiaoNetEntity
 
     public Entity Entity { get; set; }
 
-    public string Text { get; }
+    private readonly PlayerName playerName;
 
-    public Color Color { get; }
+    public string Text => playerName.FullText;
+    public Color Color => playerName.Color;
 
-    private GhostNameTag(Entity entity, string text, Color color)
+    private GhostNameTag(Entity entity, OnlinePlayer onlinePlayer, bool avatar)
     {
         Tag = MiaoNetTag.Hud;
         Entity = entity;
-        Text = text;
-        Color = color;
-    }
-
-    private GhostNameTag(Entity entity, OnlinePlayer onlinePlayer, bool avatar)
-        : this(entity, onlinePlayer.GetDisplayName(true, avatar), onlinePlayer.Info.Color)
-    {
-
+        playerName = onlinePlayer.GetPlayerName(avatar);
     }
 
     public GhostNameTag(Player player, OnlinePlayer onlinePlayer, bool avatar)
@@ -76,12 +70,6 @@ public sealed class GhostNameTag : MiaoNetEntity
                     settings.OffScreenPlayerNameOpacityValue,
                     Vector2.DistanceSquared(position, clampedPosition) / (FadeRadius * FadeRadius)
                 );
-        MiaoNetFont.DrawOutline(
-            Text,
-            clampedPosition,
-            justify,
-            Vector2.One * scale,
-            Color * alpha
-        );
+        MiaoNetFont.DrawName(playerName, clampedPosition, justify, Vector2.One * scale, alpha, outline: true);
     }
 }

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -25,6 +25,8 @@
     <Compile Include="..\MiaoNet.Client\Misc\AvatarImage.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.Client\Misc\AvatarCache.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.ClientShared\ConnectionLifecycleCoordinator.cs" LinkBase="0-Shared" />
+    <Compile Include="..\MiaoNet.ClientShared\NameTextureCache.cs" LinkBase="0-Shared" />
+    <Compile Include="..\MiaoNet.Client\Data\PlayerName.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.ClientShared\BestEffortCleanup.cs" LinkBase="0-Shared" />
     <Compile Include="..\MiaoNet.Shared\SafeGuard.cs" LinkBase="0-Shared/Command" />
     <Compile Include="..\ChatInputBox\ChatInputBox\ChatText*.cs" LinkBase="0-Shared/ChatInputBox" />

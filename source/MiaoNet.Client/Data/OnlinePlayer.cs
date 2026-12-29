@@ -33,16 +33,10 @@ public sealed class OnlinePlayer
         LastPing = -1;
     }
 
-    public string GetDisplayName(bool includePrefix, bool includeAvatarEmoji)
-    {
-        includePrefix &= !string.IsNullOrEmpty(Info.Prefix);
+    private string AvatarText(bool includeAvatar) => includeAvatar ? $":\0mn_avt_{ID}: " : string.Empty;
 
-        return includeAvatarEmoji
-            ? includePrefix 
-                ? $":\0mn_avt_{ID}: [{Info.Prefix}] {Info.Name}" 
-                : $":\0mn_avt_{ID}: {Info.Name}"
-            : includePrefix 
-                ? $"[{Info.Prefix}] {Info.Name}" 
-                : Info.Name;
-    }
+    internal PlayerName GetPlayerName(bool showAvatar) => new(Info, AvatarText(showAvatar));
+
+    public string GetDisplayName(bool includePrefix, bool includeAvatarEmoji)
+        => AvatarText(includeAvatarEmoji) + (includePrefix ? Info.DisplayName : Info.Name);
 }

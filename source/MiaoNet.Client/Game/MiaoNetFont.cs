@@ -112,6 +112,20 @@ public static class MiaoNetFont
     public static bool CanRender(int character)
         => ENZhsFontSize.Characters.ContainsKey(character);
 
+    internal static void DrawName(
+        PlayerName name, Vector2 position, Vector2 justify, Vector2 scale, float alpha = 1f, bool outline = false)
+    {
+        if (alpha <= 0f)
+            return;
+        if (name.Gradient is not null && GradientNameRenderer.TryDraw(name, position, justify, scale, alpha, outline))
+            return;
+
+        if (outline)
+            DrawOutline(name.FullText, position, justify, scale, name.Color * alpha);
+        else
+            Draw(name.FullText, position, justify, scale, name.Color * alpha);
+    }
+
     public static void Draw(ChatText text, Vector2 position, float yJustify, Vector2 scale, float alpha)
     {
         float curX = position.X;
@@ -123,7 +137,11 @@ public static class MiaoNetFont
             Vector2 size = Measure(seg.Text);
             size *= scale;
 
-            if (!seg.Style.HasFlag(ChatTextStyle.Outline))
+            if (seg.Decoration is PlayerName name)
+            {
+                DrawName(name, new(curX, curY), new(0f, yJustify), scale, alpha, seg.Style.HasFlag(ChatTextStyle.Outline));
+            }
+            else if (!seg.Style.HasFlag(ChatTextStyle.Outline))
             {
                 Draw(
                     seg.Text,

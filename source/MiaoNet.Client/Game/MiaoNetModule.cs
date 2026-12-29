@@ -101,6 +101,7 @@ public sealed class MiaoNetModule : EverestModule
     public override void Unload()
     {
         miaoNetContext?.Disconnect();
+        GradientNameRenderer.Clear();
         ClientRC.Stop();
         Everest.Events.Level.OnCreatePauseMenuButtons -= Level_OnCreatePauseMenuButtons;
         IL.Monocle.Engine.Update -= Engine_Update;
@@ -218,6 +219,7 @@ public sealed class MiaoNetModule : EverestModule
         VariableDefinition vdSChineseLang = new VariableDefinition(il.Import(typeof(Language)));
         il.Body.Variables.Add(vdSChineseLang);
         ILCursor cur = new(il);
+        cur.EmitDelegate(static () => GradientNameRenderer.Clear());
 
         cur.GotoNext(
             MoveType.After,
@@ -327,6 +329,7 @@ public sealed class MiaoNetModule : EverestModule
     private static void Engine_RenderCore(ILContext il)
     {
         ILCursor cur = new(il);
+        cur.EmitDelegate(static () => GradientNameRenderer.Prepare());
 
         cur.GotoNext(ins => ins.MatchRet());
         cur.EmitDelegate(static () => Instance.miaoNetContext?.Render());

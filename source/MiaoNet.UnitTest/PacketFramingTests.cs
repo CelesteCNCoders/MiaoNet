@@ -12,6 +12,46 @@ public sealed class PacketFramingTests
     private readonly TestPacketSerializationContext context = new();
 
     [TestMethod]
+    public async Task InitialAndJoinedFramesKeepMixedPlayerBoundaries()
+    {
+        var horizontal = NameGradient.Parse("H|#FF0000|#00FF00").Gradient;
+        var vertical = NameGradient.Parse("V|#FF0000|#00FF00|#0000FF|#FFFFFF").Gradient;
+        PlayerInfo self = new(42, "自己", "喵", "", Color.White, horizontal);
+        PlayerInfo other = new(43, "Other", "", "avatar.webp", Color.White, vertical);
+        PlayerInfo plain = new(44, "Steve", "Minecraft", "", Color.White);
+        var players = new PacketClientInitial.Player[]
+        {
+            new(1, 43, other, PlayerLocation.Empty, default),
+            new(1, 44, plain, PlayerLocation.Empty, default)
+        };
+        byte[] initial = WriteFrame(new PacketClientInitial(1, 42, self, [], players, new("", ""), "欢迎"));
+        byte[] joined = WriteFrame(new PacketPlayerJoined(2, 45, other));
+        using var stream = new MemoryStream([.. initial, .. joined]);
+        var first = await PacketFraming.ReadPacketAsync(stream, context, CancellationToken.None) as PacketClientInitial;
+        Assert.IsNotNull(first);
+        Assert.AreEqual(GradientDirection.Horizontal, first.SelfPlayerInfo.Gradient?.Direction);
+        Assert.AreEqual(4, first.Players.First().PlayerInfo.Gradient?.Stops.Length);
+        Assert.IsNull(first.Players.Last().PlayerInfo.Gradient);
+        Assert.AreEqual("Steve", first.Players.Last().PlayerInfo.Name);
+        Assert.AreEqual("欢迎", first.JoinMessage);
+        var second = await PacketFraming.ReadPacketAsync(stream, context, CancellationToken.None) as PacketPlayerJoined;
+        Assert.IsNotNull(second);
+        Assert.AreEqual(GradientDirection.Vertical, second.PlayerInfo.Gradient?.Direction);
+        Assert.AreEqual(stream.Length, stream.Position);
+    }
+
+    [TestMethod]
+    public async Task InvalidNameGradientIsRejectedByThePacketReader()
+    {
+        byte[] frame = WriteFrame(new PacketPlayerJoined(1, 2, new(3, "A", "", "", Color.White)));
+        frame[^1] = 3;
+        using var stream = new MemoryStream(frame);
+        await Assert.ThrowsExactlyAsync<InvalidPacketDataException>(
+            () => PacketFraming.ReadPacketAsync(stream, context, CancellationToken.None).AsTask()
+        );
+    }
+
+    [TestMethod]
     public void WritePacketRejectsPayloadLargerThanProtocolLimit()
     {
         string largeName = new('a', 33_000);

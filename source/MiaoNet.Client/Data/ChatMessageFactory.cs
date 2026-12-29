@@ -81,7 +81,7 @@ public sealed class ChatMessageFactory
 
     private ChatText CreatePublicChat(OnlinePlayer sender, ImmutableArray<ChatTextSegment> content)
         => new ChatText([
-            new(sender.Info.Color, sender.GetDisplayName(true, context.ShowAvatar)),
+            sender.GetPlayerName(context.ShowAvatar).AsSegment(),
             new(ColorChatContent, ": "),
             ..content
         ]);
@@ -90,7 +90,7 @@ public sealed class ChatMessageFactory
         => new ChatText([
             new(ColorMapChat, Dialog.Clean("miaonet_chat_map_chat")),
             new(ColorChatContent, " "),
-            new(sender.Info.Color, sender.GetDisplayName(true, context.ShowAvatar)),
+            sender.GetPlayerName(context.ShowAvatar).AsSegment(),
             new(ColorChatContent, ": "),
             ..content
         ]);
@@ -99,7 +99,7 @@ public sealed class ChatMessageFactory
         => new ChatText([
             new(ColorChannelChat, Dialog.Clean("miaonet_chat_channel_chat")),
             new(ColorChatContent, " "),
-            new(sender.Info.Color, sender.GetDisplayName(true, context.ShowAvatar)),
+            sender.GetPlayerName(context.ShowAvatar).AsSegment(),
             new(ColorChatContent, ": "),
             ..content
         ]);

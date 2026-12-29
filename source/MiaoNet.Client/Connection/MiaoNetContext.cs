@@ -214,6 +214,7 @@ public sealed partial class MiaoNetContext : IPacketSerializationContext
                         (terminalPackets ??= []).Add(dc);
                 }
             }),
+            new("clear name textures", GradientNameRenderer.Clear),
             new("clear pending requests", pendingRequests.Clear),
             new("clear frame queues", frameQueues.Clear),
         ];

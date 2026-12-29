@@ -1,5 +1,4 @@
 using System.Net.Http.Json;
-using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -22,7 +21,7 @@ public sealed partial class CeleMiaoAuthenticator : IMiaoAuthenticator
 
     public const string BaseAddress = "https://bbs.celemiao.com";
     public const string EndPointCodeAuth = "oauth/token";
-    public const string EndPointAuth = "api/celeste/user?access_token=";
+    public const string EndPointAuth = "api/celeste/user";
 
     public CeleMiaoAuthenticator(IOptions<AuthenticationOptions> options, ILogger<CeleMiaoAuthenticator> logger)
         : this(options, logger, new HttpClient())
@@ -161,7 +160,10 @@ public sealed partial class CeleMiaoAuthenticator : IMiaoAuthenticator
 
     private async Task<AuthenticationResult> AuthenticateByTokenAsync(string accessToken, CancellationToken token)
     {
-        using var response = await httpClient.GetAsync($"{EndPointAuth}{Uri.EscapeDataString(accessToken)}", token);
+        // 凭据只发往本次资料请求，避免出现在 URL 或其他并发用户的默认请求头中。
+        using var request = new HttpRequestMessage(HttpMethod.Get, EndPointAuth);
+        request.Headers.Authorization = new("Bearer", accessToken);
+        using var response = await httpClient.SendAsync(request, token);
         var body = await response.Content.ReadFromJsonAsync<JsonObject>(jsonSerializerOptions, token);
         if (!response.IsSuccessStatusCode || body is null || body.ContainsKey("error"))
             return OAuthFailure("profile", response.StatusCode, body?["error"]?.GetValue<string>());
@@ -175,46 +177,12 @@ public sealed partial class CeleMiaoAuthenticator : IMiaoAuthenticator
             );
         }
 
-        if (result.Color is not { Length: 7 } || result.Color[0] != '#' || !TryParseHexColor(result.Color.AsSpan(1), out Color color))
-            color = Color.White;
+        var (color, gradient) = NameGradient.Parse(result.Color);
 
         return new AuthenticationResult(
             AuthenticationResultType.Success,
-            new PlayerInfo(result.ID, result.UserName, result.Prefix ?? string.Empty, result.AvatarUrl ?? string.Empty, color),
+            new PlayerInfo(result.ID, result.UserName, result.Prefix ?? string.Empty, result.AvatarUrl ?? string.Empty, color, gradient),
             null
         );
     }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool TryParseHexColor(ReadOnlySpan<char> hexSpan, out Color color)
-    {
-        int r1 = GetHexVal(hexSpan[0]);
-        int r2 = GetHexVal(hexSpan[1]);
-        int g1 = GetHexVal(hexSpan[2]);
-        int g2 = GetHexVal(hexSpan[3]);
-        int b1 = GetHexVal(hexSpan[4]);
-        int b2 = GetHexVal(hexSpan[5]);
-
-        if ((r1 | r2 | g1 | g2 | b1 | b2) == -1)
-        {
-            color = default;
-            return false;
-        }
-
-        byte r = (byte)((r1 << 4) | r2);
-        byte g = (byte)((g1 << 4) | g2);
-        byte b = (byte)((b1 << 4) | b2);
-
-        color = new Color(r, g, b, 255);
-        return true;
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int GetHexVal(char c) => c switch
-    {
-        >= '0' and <= '9' => c - '0',
-        >= 'A' and <= 'F' => c - 'A' + 10,
-        >= 'a' and <= 'f' => c - 'a' + 10,
-        _ => -1
-    };
 }

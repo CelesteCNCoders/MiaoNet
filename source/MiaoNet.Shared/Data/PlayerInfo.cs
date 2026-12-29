@@ -13,6 +13,8 @@ public sealed class PlayerInfo : IRefBinarySerializable<PlayerInfo>
 
     public Color Color { get; }
 
+    public NameGradient? Gradient { get; }
+
     public string DisplayName
     {
         get
@@ -24,13 +26,14 @@ public sealed class PlayerInfo : IRefBinarySerializable<PlayerInfo>
         }
     }
 
-    public PlayerInfo(int authID, string name, string prefix, string avatarUrl, Color color)
+    public PlayerInfo(int authID, string name, string prefix, string avatarUrl, Color color, NameGradient? gradient = null)
     {
         AuthID = authID;
         Name = name;
         Prefix = prefix;
         AvatarUrl = avatarUrl;
-        Color = color;
+        Gradient = gradient;
+        Color = gradient is null ? color : gradient.Stops[0];
     }
 
     public override string ToString()
@@ -43,8 +46,19 @@ public sealed class PlayerInfo : IRefBinarySerializable<PlayerInfo>
         writer.Write(Prefix);
         writer.Write(AvatarUrl);
         writer.Write(Color);
+        if (Gradient is null)
+            writer.Write((byte)0);
+        else
+            Gradient.Write(ref writer);
     }
 
     public static PlayerInfo Deserialize(ref RefBinaryReader reader)
-        => new(reader.ReadInt32(), reader.ReadString(), reader.ReadString(), reader.ReadString(), reader.ReadColor());
+    {
+        int id = reader.ReadInt32();
+        string name = reader.ReadString();
+        string prefix = reader.ReadString();
+        string avatarUrl = reader.ReadString();
+        Color color = reader.ReadColor();
+        return new(id, name, prefix, avatarUrl, color, NameGradient.Read(ref reader, color));
+    }
 }

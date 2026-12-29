@@ -6,6 +6,19 @@ namespace MiaoNet.UnitTest;
 public class ConnectionVersionTests
 {
     [TestMethod]
+    public void PlayerInfoProtocolRequiresBothPeersOnVersion06()
+    {
+        var current = Connection.Version;
+        var previous = new Version(0, 5, 3);
+        Assert.AreEqual(new Version(0, 6, 0), current);
+        Assert.IsTrue(Connection.IsVersionCompatible(current, current));
+        Assert.IsTrue(Connection.IsVersionCompatible(current, new Version(0, 6, 1)));
+        Assert.IsTrue(Connection.IsVersionCompatible(new Version(0, 6, 1), current));
+        Assert.IsFalse(Connection.IsVersionCompatible(previous, current));
+        Assert.IsFalse(Connection.IsVersionCompatible(current, previous));
+    }
+
+    [TestMethod]
     public void PatchVersionsAreCompatible()
     {
         Assert.IsTrue(Connection.IsVersionCompatible(new Version(0, 5, 0), new Version(0, 5, 1)));
