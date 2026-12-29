@@ -14,5 +14,8 @@ public sealed class BbsOAuth2RefreshedTokenResult
     public required string TokenType { get; set; }
 
     [JsonPropertyName("scope")]
-    public required string Scope { get; set; }
+    public string? Scope { get; set; }
+
+    [JsonPropertyName("refresh_token")]
+    public string? RefreshToken { get; set; }
 }

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using MiaoNet.Server;
 using MiaoNet.Shared;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -52,6 +53,82 @@ public sealed class CeleMiaoAuthenticatorTests
         Assert.AreEqual(1, handler.RefreshRequestCount);
     }
 
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task SuccessiveExpirationsUseLatestSessionAcrossRestarts(bool rotate)
+    {
+        var handler = new OAuthHandler { ExpireFirstRefresh = true, Rotate = rotate };
+        using var http = new HttpClient(handler, disposeHandler: false);
+        var authenticator = new CeleMiaoAuthenticator(CreateOptions(), NullLogger<CeleMiaoAuthenticator>.Instance, http);
+        var initial = await authenticator.AuthenticateAsync("code"u8.ToArray(), true, default);
+        Assert.IsNotNull(initial.TokenData);
+        var first = await authenticator.AuthenticateAsync(initial.TokenData, false, default);
+        Assert.IsNotNull(first.TokenData);
+
+        using var newHttp = new HttpClient(handler);
+        var restarted = new CeleMiaoAuthenticator(CreateOptions(), NullLogger<CeleMiaoAuthenticator>.Instance, newHttp);
+        var second = await restarted.AuthenticateAsync(first.TokenData, false, default);
+        Assert.AreEqual(AuthenticationResultType.Success, second.Type);
+        Assert.AreEqual(2, handler.RefreshRequestCount);
+        Assert.AreEqual(rotate ? "rotated" : "refresh-token", handler.LastRefresh);
+        Assert.IsNotNull(second.TokenData);
+        var reconnect = await restarted.AuthenticateAsync(second.TokenData, false, default);
+        Assert.AreEqual(AuthenticationResultType.Success, reconnect.Type);
+        Assert.AreEqual(2, handler.RefreshRequestCount);
+    }
+
+    [TestMethod]
+    [DataRow(400, "invalid_grant", AuthenticationResultType.InvalidTokenData)]
+    [DataRow(400, "invalid_request", AuthenticationResultType.InternalServerError)]
+    [DataRow(400, "unauthorized_client", AuthenticationResultType.InternalServerError)]
+    [DataRow(401, "invalid_client", AuthenticationResultType.InternalServerError)]
+    [DataRow(400, "invalid_scope", AuthenticationResultType.InternalServerError)]
+    [DataRow(502, "invalid_grant", AuthenticationResultType.InternalServerError)]
+    [DataRow(502, "html", AuthenticationResultType.InternalServerError)]
+    [DataRow(200, "empty", AuthenticationResultType.InternalServerError)]
+    [DataRow(200, "null", AuthenticationResultType.InternalServerError)]
+    public async Task RefreshFailureDoesNotLeakCredentialsOrTriggerRetries(int status, string code, AuthenticationResultType expected)
+    {
+        var handler = new OAuthHandler
+        {
+            Failure = new HttpResponseMessage((HttpStatusCode)status)
+            {
+                Content = new StringContent(code switch
+                {
+                    "html" => "<html>private-details</html>",
+                    "empty" or "null" => JsonSerializer.Serialize(new
+                    {
+                        access_token = "private-details", token_type = "Bearer", expires_in = 30,
+                        refresh_token = code == "empty" ? "" : null
+                    }),
+                    _ => JsonSerializer.Serialize(new { error = code, error_description = "private-details" })
+                }, Encoding.UTF8, "application/json")
+            }
+        };
+        using var http = new HttpClient(handler);
+        var log = new RecordingLogger();
+        var authenticator = new CeleMiaoAuthenticator(CreateOptions(), log, http);
+        var initial = await authenticator.AuthenticateAsync("code"u8.ToArray(), true, default);
+        Assert.IsNotNull(initial.TokenData);
+        var result = await authenticator.AuthenticateAsync(initial.TokenData, false, default);
+        Assert.AreEqual(expected, result.Type);
+        Assert.IsNull(result.TokenData);
+        Assert.AreEqual(1, handler.RefreshRequestCount);
+        Assert.DoesNotContain("private-details", log.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("client-secret", log.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("refresh-token", log.Text, StringComparison.Ordinal);
+    }
+
+    private sealed class RecordingLogger : ILogger<CeleMiaoAuthenticator>
+    {
+        public string Text { get; private set; } = "";
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel level) => true;
+        public void Log<TState>(LogLevel level, EventId id, TState state, Exception? exception, Func<TState, Exception?, string> format)
+            => Text += format(state, exception) + exception;
+    }
+
     private static IOptions<AuthenticationOptions> CreateOptions()
         => Options.Create(new AuthenticationOptions
         {
@@ -62,6 +139,11 @@ public sealed class CeleMiaoAuthenticatorTests
 
     private sealed class OAuthHandler : HttpMessageHandler
     {
+        public bool Rotate { get; init; }
+        public bool ExpireFirstRefresh { get; init; }
+        public string? LastRefresh { get; private set; }
+        public HttpResponseMessage? Failure { get; init; }
+
         public int RefreshRequestCount { get; private set; }
 
         public string? LastAuthenticatedAccessToken { get; private set; }
@@ -91,9 +173,23 @@ public sealed class CeleMiaoAuthenticatorTests
                 }
 
                 Assert.AreEqual("refresh_token", grantType);
-                Assert.AreEqual("refresh-token", requestDocument.RootElement.GetProperty("refresh_token").GetString());
+                LastRefresh = requestDocument.RootElement.GetProperty("refresh_token").GetString();
+                Assert.AreEqual(Rotate && RefreshRequestCount > 0 ? "rotated" : "refresh-token", LastRefresh);
                 RefreshRequestCount++;
-                Assert.AreEqual(1, RefreshRequestCount, "A valid refreshed token must not be refreshed again on reconnect.");
+                if (Failure is not null)
+                    return Failure;
+                if (ExpireFirstRefresh && RefreshRequestCount == 1)
+                {
+                    var expired = new Dictionary<string, object>
+                    {
+                        ["access_token"] = "short-lived",
+                        ["token_type"] = "Bearer",
+                        ["expires_in"] = -1
+                    };
+                    if (Rotate)
+                        expired["refresh_token"] = "rotated";
+                    return JsonResponse(JsonSerializer.Serialize(expired));
+                }
                 return JsonResponse("""
                     {
                       "access_token": "refreshed-access-token",

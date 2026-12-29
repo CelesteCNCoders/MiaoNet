@@ -29,7 +29,6 @@ partial class MiaoNetContext
 #if USE_CELEMIAO_AUTH
         internal string? AuthenticationCode { get; }
         internal byte[]? TokenData { get; }
-        internal byte[]? RefreshedAuthenticationData { get; set; }
 #endif
 
         PooledStringManager IPacketSerializationContext.PooledStringManager => PooledStringManager;
@@ -225,8 +224,22 @@ partial class MiaoNetContext
                 }
 
 #if USE_CELEMIAO_AUTH
-                if (handshakeAck.AuthenticationData is not null)
-                    operation.RefreshedAuthenticationData = handshakeAck.AuthenticationData;
+                // 轮换成功后旧令牌已经失效。先排队持久化，不能等初始包到达。
+                if (handshakeAck.AuthenticationData is { Length: > 0 } nextToken)
+                {
+                    QueueForOperation(operation.Generation, () =>
+                    {
+                        MiaoNetModule.Settings.TokenData = nextToken;
+                        try
+                        {
+                            MiaoNetModule.Instance.SaveSettings();
+                        }
+                        catch (Exception e)
+                        {
+                            Logger.Warn(LT.MiaoNetConnection, $"登录凭据写入设置失败 ({e.GetType().Name})。");
+                        }
+                    });
+                }
 #endif
 
                 packetsAsyncEnumerator = connection.ReceivePacketsLoopAsync(operation, sessionToken).GetAsyncEnumerator(sessionToken);

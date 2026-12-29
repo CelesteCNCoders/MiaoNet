@@ -292,11 +292,6 @@ public sealed partial class MiaoNetContext : IPacketSerializationContext
 
 #if USE_CELEMIAO_AUTH
         MiaoNetModule.Settings.LastName = packetClientInitial.SelfPlayerInfo.Name;
-        if (operation.RefreshedAuthenticationData is not null)
-        {
-            MiaoNetModule.Settings.TokenData = operation.RefreshedAuthenticationData;
-            Logger.Info(LT.MiaoNetConnection, "Server sent new auth data, accepted.");
-        }
 #endif
         clientState = new(packetClientInitial);
         PlayerPresenceMessage = packetClientInitial.PlayerPresenceMessage;
@@ -373,13 +368,7 @@ public sealed partial class MiaoNetContext : IPacketSerializationContext
     }
 
     private void QueueForOperation(long generation, Action action)
-    {
-        mainThreadQueue.Enqueue(() =>
-        {
-            if (connectionLifecycle.IsCurrent(generation))
-                action();
-        });
-    }
+        => mainThreadQueue.Enqueue(connectionLifecycle.Guard(generation, action));
 
     private void HandleQueuedPacket(IContextualPacket packet)
     {

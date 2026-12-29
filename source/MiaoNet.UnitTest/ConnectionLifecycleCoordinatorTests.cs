@@ -49,6 +49,23 @@ public sealed class ConnectionLifecycleCoordinatorTests
     }
 
     [TestMethod]
+    public void HandshakeUpdateSurvivesMissingInitialPacketAndCannotOverwriteNewSession()
+    {
+        ConnectionLifecycleCoordinator lifecycle = new();
+        long first = lifecycle.Begin();
+        string saved = "old";
+        var onAck = lifecycle.Guard(first, () => saved = "rotated");
+        var onDisconnect = lifecycle.Guard(first, () => lifecycle.TryEnd(first));
+        onAck();
+        onDisconnect();
+        Assert.AreEqual("rotated", saved);
+        long second = lifecycle.Begin();
+        lifecycle.Guard(second, () => saved = "current")();
+        onAck();
+        Assert.AreEqual("current", saved);
+    }
+
+    [TestMethod]
     public void Begin_RejectsOverlappingOperations()
     {
         ConnectionLifecycleCoordinator lifecycle = new();

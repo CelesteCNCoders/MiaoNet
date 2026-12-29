@@ -47,6 +47,13 @@ internal sealed class ConnectionLifecycleCoordinator
             return state is not ConnectionLifecycleState.Idle && activeGeneration == generation;
     }
 
+    // 在主线程实际执行回调时检查连接代次，防止旧握手覆盖新会话。
+    internal Action Guard(long generation, Action action) => () =>
+    {
+        if (IsCurrent(generation))
+            action();
+    };
+
     internal bool TryMarkConnected(long generation)
     {
         lock (sync)

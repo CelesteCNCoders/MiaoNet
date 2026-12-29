@@ -4,7 +4,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using MiaoNet.Shared;
 using Microsoft.Extensions.Logging;
@@ -12,7 +11,6 @@ using Microsoft.Extensions.Options;
 
 namespace MiaoNet.Server;
 
-// TODO simplify this
 public sealed partial class CeleMiaoAuthenticator : IMiaoAuthenticator
 {
     private readonly ILogger<CeleMiaoAuthenticator> logger;
@@ -69,196 +67,122 @@ public sealed partial class CeleMiaoAuthenticator : IMiaoAuthenticator
 
     public async Task<AuthenticationResult> AuthenticateAsync(byte[] data, bool isAuthorize, CancellationToken token)
     {
+        string grant = isAuthorize ? "authorization_code" : "refresh_token";
         try
         {
+            var fields = new Dictionary<string, string>
+            {
+                ["client_id"] = clientID,
+                ["client_secret"] = clientSecret,
+                ["grant_type"] = grant
+            };
             if (isAuthorize)
             {
-                // data is a utf8 string of code here
-                string authCode = Encoding.UTF8.GetString(data);
-                var content = new
-                {
-                    client_id = clientID,
-                    client_secret = clientSecret,
-                    grant_type = "authorization_code",
-                    code = authCode,
-                    redirect_uri = "http://localhost:21472/auth"
-                };
-                var res = await httpClient.PostAsJsonAsync(EndPointCodeAuth, content, token);
-                res.EnsureSuccessStatusCode();
-                DateTime resTime = (res.Headers.Date ?? DateTimeOffset.UtcNow).DateTime;
-                var json = await res.Content.ReadAsStringAsync(token);
-                (BbsOAuth2TokenResult? tokenResult, BbsAuthErrorResult? errorResult) =
-                    DeserializeOrError<BbsOAuth2TokenResult>(json, jsonSerializerOptions);
-
-                if (tokenResult is not null)
-                {
-                    AuthenticationResult result = await AuthenticateByTokenAsync(tokenResult.AccessToken, token);
-
-                    if (result.Type is AuthenticationResultType.Success)
-                    {
-                        TokenObject tokenObject = new(
-                            tokenResult.AccessToken,
-                            tokenResult.RefreshToken,
-                            resTime + TimeSpan.FromSeconds(tokenResult.ExpiresIn)
-                        );
-                        var authData = RefBinarySerialization.Serialize(tokenObject, 80);
-                        var encryptedData = alg.EncryptCbc(authData, alg.IV);
-                        return new(result.Type, result.PlayerInfo, encryptedData);
-                    }
-                    else
-                    {
-                        return result;
-                    }
-                }
-                else if (errorResult is not null)
-                {
-                    logger.LogWarning(AppEvents.Auth, "Auth failed bbs-side with error {err}. {msg}.", errorResult.Error, errorResult.ErrorDescription);
-                    return new(AuthenticationResultType.InvalidTokenData, null, null);
-                }
-                else
-                {
-                    logger.LogWarning(AppEvents.Auth, "Bbs-side sent null.");
-                    return new(AuthenticationResultType.InternalServerError, null, null);
-                }
+                fields["code"] = Encoding.UTF8.GetString(data);
+                fields["redirect_uri"] = "http://localhost:21472/auth";
             }
             else
             {
-                byte[] decryptedData;
+                byte[] decrypted;
                 try
                 {
-                    decryptedData = alg.DecryptCbc(data, alg.IV);
+                    decrypted = alg.DecryptCbc(data, alg.IV);
                 }
-                catch (CryptographicException e)
+                catch (CryptographicException)
                 {
-                    logger.LogWarning(e, "Failed to decrypt data.");
-                    return new AuthenticationResult(AuthenticationResultType.InvalidTokenData);
+                    return new(AuthenticationResultType.InvalidTokenData);
                 }
-                TokenObject tokenObject = RefBinarySerialization.Deserialize<TokenObject>(decryptedData);
-                // the access token is expired, refresh it
-                if (DateTime.UtcNow > tokenObject.ExpiredDateTime)
-                {
-                    var content = new
-                    {
-                        client_id = clientID,
-                        client_secret = clientSecret,
-                        grant_type = "refresh_token",
-                        refresh_token = tokenObject.RefreshToken,
-                        redirect_uri = "http://localhost:21472/auth"
-                    };
-                    var res = await httpClient.PostAsJsonAsync(EndPointCodeAuth, content, token);
-                    res.EnsureSuccessStatusCode();
-                    DateTime resTime = (res.Headers.Date ?? DateTimeOffset.UtcNow).DateTime;
-                    var json = await res.Content.ReadAsStringAsync(token);
-                    (BbsOAuth2RefreshedTokenResult? tokenResult, BbsAuthErrorResult? errorResult) =
-                        DeserializeOrError<BbsOAuth2RefreshedTokenResult>(json, jsonSerializerOptions);
-
-                    if (tokenResult is not null)
-                    {
-                        AuthenticationResult result = await AuthenticateByTokenAsync(tokenResult.AccessToken, token);
-
-                        if (result.Type is AuthenticationResultType.Success)
-                        {
-                            TokenObject newTokenObject = new(
-                                tokenResult.AccessToken,
-                                tokenObject.RefreshToken,
-                                resTime + TimeSpan.FromSeconds(tokenResult.ExpiresIn)
-                            );
-                            var authData = RefBinarySerialization.Serialize(newTokenObject, 80);
-                            var encryptedData = alg.EncryptCbc(authData, alg.IV);
-                            return new(result.Type, result.PlayerInfo, encryptedData);
-                        }
-                        else
-                        {
-                            return result;
-                        }
-                    }
-                    else if (errorResult is not null)
-                    {
-                        logger.LogWarning(AppEvents.Auth, "Auth failed bbs-side with error {err}. {msg}.", errorResult.Error, errorResult.ErrorDescription);
-                        return new(AuthenticationResultType.InvalidTokenData, null, null);
-                    }
-                    else
-                    {
-                        logger.LogWarning(AppEvents.Auth, "Bbs-side sent null.");
-                        return new(AuthenticationResultType.InternalServerError, null, null);
-                    }
-                }
-                return await AuthenticateByTokenAsync(tokenObject.AccessToken, token);
+                var previous = RefBinarySerialization.Deserialize<TokenObject>(decrypted);
+                if (DateTime.UtcNow < previous.ExpiredDateTime)
+                    return await AuthenticateByTokenAsync(previous.AccessToken, token);
+                if (string.IsNullOrWhiteSpace(previous.RefreshToken))
+                    return new(AuthenticationResultType.InvalidTokenData);
+                fields["refresh_token"] = previous.RefreshToken;
             }
+
+            using var response = await httpClient.PostAsJsonAsync(EndPointCodeAuth, fields, token);
+            var body = await response.Content.ReadFromJsonAsync<JsonObject>(jsonSerializerOptions, token);
+            if (!response.IsSuccessStatusCode || body is null || body.ContainsKey("error"))
+                return OAuthFailure(grant, response.StatusCode, body?["error"]?.GetValue<string>());
+
+            var issued = (response.Headers.Date ?? DateTimeOffset.UtcNow).UtcDateTime;
+            TokenObject next;
+            if (isAuthorize)
+            {
+                var initial = body.Deserialize<BbsOAuth2TokenResult>(jsonSerializerOptions)!;
+                next = new(initial.AccessToken, initial.RefreshToken, issued.AddSeconds(initial.ExpiresIn));
+            }
+            else
+            {
+                var refreshed = body.Deserialize<BbsOAuth2RefreshedTokenResult>(jsonSerializerOptions)!;
+                // 只有明确未提供轮换字段的旧服务，才沿用原刷新令牌。
+                string? refresh = body.ContainsKey("refresh_token") ? refreshed.RefreshToken : fields["refresh_token"];
+                if (string.IsNullOrWhiteSpace(refresh))
+                    return new(AuthenticationResultType.InternalServerError);
+                next = new(refreshed.AccessToken, refresh, issued.AddSeconds(refreshed.ExpiresIn));
+            }
+
+            if (string.IsNullOrWhiteSpace(next.AccessToken) || string.IsNullOrWhiteSpace(next.RefreshToken))
+                return new(AuthenticationResultType.InternalServerError);
+
+            AuthenticationResult result = await AuthenticateByTokenAsync(next.AccessToken, token);
+            if (result.Type != AuthenticationResultType.Success)
+                return result;
+
+            var payload = RefBinarySerialization.Serialize(next, 80);
+            return new(result.Type, result.PlayerInfo, alg.EncryptCbc(payload, alg.IV));
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
-            logger.LogError(AppEvents.Auth, e, "Exception occurred when authing.");
-            return new AuthenticationResult(AuthenticationResultType.InternalServerError);
-        }
-    }
-
-    // TODO using logger scopes
-    private async Task<AuthenticationResult> AuthenticateByTokenAsync(string accessToken, CancellationToken token)
-    {
-        var res = await httpClient.GetAsync($"{EndPointAuth}{Uri.EscapeDataString(accessToken)}", token);
-        res.EnsureSuccessStatusCode();
-        var json = await res.Content.ReadAsStringAsync(token);
-        (BbsAuthResult? result, BbsAuthErrorResult? errorResult)
-            = DeserializeOrError<BbsAuthResult>(json, jsonSerializerOptions);
-
-        if (result is not null)
-        {
-            // if they are banned
-            if (result.SuspendedUntil is not null && result.SuspendedUntil.Value > DateTime.UtcNow)
-            {
-                logger.LogInformation(
-                    AppEvents.Auth,
-                    "{pn}:{id} is suspended due to {reason}, message: {msg}. Until {until}",
-                    result.UserName, result.ID,
-                    result.SuspendReason, result.SuspendMessage,
-                    result.SuspendedUntil
-                );
-                return new AuthenticationResult(
-                    AuthenticationResultType.Suspended,
-                    new SuspensionInfo(result.UserName, result.SuspendReason, result.SuspendMessage, result.SuspendedUntil.Value)
-                );
-            }
-
-            if (result.Color is not { Length: 7 } || !TryParseHexColor(result.Color.AsSpan(1), out Color color))
-            {
-                color = Color.White;
-                logger.LogWarning(AppEvents.Auth, "Failed to parse color for player {name}, raw hex string: {hex}.", result.UserName, result.Color);
-            }
-            return new AuthenticationResult(
-                AuthenticationResultType.Success,
-                new PlayerInfo(result.ID, result.UserName, result.Prefix ?? string.Empty, result.AvatarUrl ?? string.Empty, color),
-                null
-            );
-        }
-        else if (errorResult is not null)
-        {
-            logger.LogWarning(AppEvents.Auth, "Auth failed bbs-side with error {err}. {msg}.", errorResult.Error, errorResult.ErrorDescription);
-            return new(AuthenticationResultType.InvalidTokenData);
-        }
-        else
-        {
-            logger.LogWarning(AppEvents.Auth, "Bbs-side sent null.");
+            // 异常消息可能包含令牌请求地址或论坛响应原文。
+            logger.LogError(AppEvents.Auth, "论坛认证失败，阶段 {Grant}，异常类型 {ErrorType}", grant, e.GetType().Name);
             return new(AuthenticationResultType.InternalServerError);
         }
     }
 
-    private static (T?, BbsAuthErrorResult?) DeserializeOrError<T>(string json, JsonSerializerOptions options)
-        where T : class
+    private AuthenticationResult OAuthFailure(string stage, System.Net.HttpStatusCode status, string? error)
     {
-        var jsonObject = JsonSerializer.Deserialize<JsonObject>(json, options);
-        if (jsonObject is null)
-            return (null, null);
-        if (!jsonObject.ContainsKey("error"))
+        string safeError = error switch
         {
-            T result = JsonSerializer.Deserialize<T>(jsonObject, options)!;
-            return (result, null);
-        }
-        else
+            "invalid_grant" or "invalid_token" or "invalid_client" or "invalid_request" or
+            "invalid_scope" or "unauthorized_client" or "unsupported_grant_type" => error,
+            _ => "unknown"
+        };
+        logger.LogWarning(AppEvents.Auth, "论坛认证失败，阶段 {Stage}，HTTP {Status}，错误 {Error}",
+            stage, (int)status, safeError);
+        return new((int)status < 500 && safeError is "invalid_grant" or "invalid_token"
+            ? AuthenticationResultType.InvalidTokenData
+            : AuthenticationResultType.InternalServerError);
+    }
+
+    private async Task<AuthenticationResult> AuthenticateByTokenAsync(string accessToken, CancellationToken token)
+    {
+        using var response = await httpClient.GetAsync($"{EndPointAuth}{Uri.EscapeDataString(accessToken)}", token);
+        var body = await response.Content.ReadFromJsonAsync<JsonObject>(jsonSerializerOptions, token);
+        if (!response.IsSuccessStatusCode || body is null || body.ContainsKey("error"))
+            return OAuthFailure("profile", response.StatusCode, body?["error"]?.GetValue<string>());
+
+        var result = body.Deserialize<BbsAuthResult>(jsonSerializerOptions)!;
+        if (result.SuspendedUntil is not null && result.SuspendedUntil.Value > DateTime.UtcNow)
         {
-            BbsAuthErrorResult errorResult = JsonSerializer.Deserialize<BbsAuthErrorResult>(jsonObject, options)!;
-            return (null, errorResult);
+            return new AuthenticationResult(
+                AuthenticationResultType.Suspended,
+                new SuspensionInfo(result.UserName, result.SuspendReason, result.SuspendMessage, result.SuspendedUntil.Value)
+            );
         }
+
+        if (result.Color is not { Length: 7 } || result.Color[0] != '#' || !TryParseHexColor(result.Color.AsSpan(1), out Color color))
+            color = Color.White;
+
+        return new AuthenticationResult(
+            AuthenticationResultType.Success,
+            new PlayerInfo(result.ID, result.UserName, result.Prefix ?? string.Empty, result.AvatarUrl ?? string.Empty, color),
+            null
+        );
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
