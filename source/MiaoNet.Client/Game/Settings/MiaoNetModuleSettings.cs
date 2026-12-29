@@ -275,6 +275,8 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
 
     public ButtonBinding PlayerListScrollDown { get; set; }
 
+    public ButtonBinding GroupPhotoCameraToggle { get; set; }
+
     public ButtonBinding EmoteWheelSendEmote { get; set; }
 
     #endregion
@@ -302,6 +304,7 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
         nameof(CreateFireworksButton),
         nameof(PlayerListScrollUp),
         nameof(PlayerListScrollDown),
+        nameof(GroupPhotoCameraToggle),
         nameof(EmoteWheelSendEmote)
     )]
     public void ResetKeyBindings()
@@ -317,6 +320,7 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
         CreateFireworksButton = new(0, 0);
         PlayerListScrollUp = new(0, Keys.Up);
         PlayerListScrollDown = new(0, Keys.Down);
+        GroupPhotoCameraToggle = new(0, Keys.LeftShift);
         EmoteWheelSendEmote = new(Buttons.RightStick, 0);
     }
 
@@ -342,6 +346,7 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
             .. EmoteButtons,
             CreateFireworksButton,
             PlayerListScrollUp, PlayerListScrollDown,
+            GroupPhotoCameraToggle,
             EmoteWheelSendEmote
         ];
     }

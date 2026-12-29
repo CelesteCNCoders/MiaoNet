@@ -526,6 +526,7 @@ public static class MenuMiaoNetOptions
             AddMapForceLabel(Dialog.Get("miaonet_options_button_create_fireworks"), settings.CreateFireworksButton.Binding);
             AddMapForceLabel(Dialog.Get("miaonet_options_button_player_list_scroll_up"), settings.PlayerListScrollUp.Binding);
             AddMapForceLabel(Dialog.Get("miaonet_options_button_player_list_scroll_down"), settings.PlayerListScrollDown.Binding);
+            AddMapForceLabel(Dialog.Get("miaonet_options_button_group_photo_camera_toggle"), settings.GroupPhotoCameraToggle.Binding);
 
             while (settings.EmoteButtons.Count < settings.Emotes.Count)
                 settings.EmoteButtons.Add(new());
@@ -603,6 +604,7 @@ public static class MenuMiaoNetOptions
             AddMapForceLabel(Dialog.Get("miaonet_options_button_create_fireworks"), settings.CreateFireworksButton.Binding);
             AddMapForceLabel(Dialog.Get("miaonet_options_button_player_list_scroll_up"), settings.PlayerListScrollUp.Binding);
             AddMapForceLabel(Dialog.Get("miaonet_options_button_player_list_scroll_down"), settings.PlayerListScrollDown.Binding);
+            AddMapForceLabel(Dialog.Get("miaonet_options_button_group_photo_camera_toggle"), settings.GroupPhotoCameraToggle.Binding);
             AddMapForceLabel(Dialog.Get("miaonet_options_button_emote_wheel_send_emote"), settings.EmoteWheelSendEmote.Binding);
 
             Add(new SubHeader(string.Empty));

@@ -113,6 +113,7 @@ miaonet_options_button_player_list= 打开玩家列表
 miaonet_options_button_create_fireworks= 生成烟花
 miaonet_options_button_player_list_scroll_up= 向上滚动玩家列表
 miaonet_options_button_player_list_scroll_down= 向下滚动玩家列表
+miaonet_options_button_group_photo_camera_toggle= 合影模式镜头移动切换键
 miaonet_options_button_emote_wheel_send_emote= 表情轮盘发送表情
 miaonet_options_button_emotes= 表情
 miaonet_options_button_emote_i= 发送表情 (0)
