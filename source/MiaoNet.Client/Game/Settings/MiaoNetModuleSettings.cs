@@ -210,11 +210,18 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
 
     public bool UseMouseInEmoteEditor { get; set; }
 
+    // An explicitly empty list must also take precedence over legacy emotes.
+    internal bool HasExplicitEmoteEntries { get; private set; }
+
     public List<EmoteSettings> EmoteEntries
     {
-        get => field ??= [];
-        set;
-    }
+        get;
+        set
+        {
+            field = value ?? [];
+            HasExplicitEmoteEntries = true;
+        }
+    } = CreateDefaultEmotes();
 
     internal MiaoNetModuleSettings WithEmoteEntries(List<EmoteSettings> entries)
     {
@@ -303,7 +310,6 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
 
     public MiaoNetModuleSettings()
     {
-        ResetEmotes();
         ResetKeyBindings();
     }
 
@@ -329,8 +335,9 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
         EmoteWheelSendEmote = new(Buttons.RightStick, 0);
     }
 
-    [MemberNotNull(nameof(EmoteEntries))]
-    public void ResetEmotes()
+    public void ResetEmotes() => EmoteEntries = CreateDefaultEmotes();
+
+    private static List<EmoteSettings> CreateDefaultEmotes()
     {
         string[] defaults = [
             "i:collectables/heartgem/0/spin",
@@ -342,7 +349,7 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
             "p:theo/yolo0 3 2 1 2 !",
             "p:granny/laugh"
         ];
-        EmoteEntries = defaults.Select((content, i) => new EmoteSettings { Content = content, Key = Keys.D1 + i }).ToList();
+        return defaults.Select((content, i) => new EmoteSettings { Content = content, Key = Keys.D1 + i }).ToList();
     }
 
     public IEnumerable<ButtonBinding> GetButtonBindings()

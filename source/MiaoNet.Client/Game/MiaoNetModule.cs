@@ -178,9 +178,12 @@ public sealed class MiaoNetModule : EverestModule
 
     private void MigrateEmotesToSettings()
     {
+        var settings = (MiaoNetModuleSettings)_Settings;
+        if (settings.HasExplicitEmoteEntries)
+            return;
+
         string legacyPath = GetEmotesFilePath();
         string[]? contents = File.Exists(legacyPath) ? File.ReadAllLines(legacyPath) : null;
-        var settings = (MiaoNetModuleSettings)_Settings;
         if (!settings.MigrateEmotes(contents) || !TryWriteSettings(settings))
             return;
         if (contents is not null)
