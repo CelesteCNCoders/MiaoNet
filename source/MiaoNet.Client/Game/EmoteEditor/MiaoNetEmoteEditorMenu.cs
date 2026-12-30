@@ -26,7 +26,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
     private bool inputUIWasVisible;
     private bool isReadyForInput;
     private bool isEditPanelActive;
-    private EditorBindingOverlay? bindingOverlay;
+    private EditorHotkeyCaptureOverlay? hotkeyCaptureOverlay;
 
     public MiaoNetEmoteEditorMenu(Action onBack)
     {
@@ -126,9 +126,9 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
             case EmoteListAction.Edit:
                 EnterDraft();
                 break;
-            case EmoteListAction.Rebind:
-                bindingOverlay = new(model.CurrentEntry!.Binding);
-                bindingOverlay.BindingChanged += model.MarkDirty;
+            case EmoteListAction.ChangeHotkey:
+                hotkeyCaptureOverlay = new(model.CurrentEntry!.Hotkey);
+                hotkeyCaptureOverlay.HotkeyChanged += model.MarkDirty;
                 break;
             case EmoteListAction.Delete:
                 ShowConfirmation("delete", OnDeleteConfirmed);
@@ -194,10 +194,10 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         base.Update();
         if (!isReadyForInput || !Engine.Instance.IsActive)
             return;
-        if (bindingOverlay is not null)
+        if (hotkeyCaptureOverlay is not null)
         {
-            if (bindingOverlay.Update())
-                bindingOverlay = null;
+            if (hotkeyCaptureOverlay.Update())
+                hotkeyCaptureOverlay = null;
             return;
         }
         EditorCommand command = input.Read(textField.Editing);
@@ -217,7 +217,7 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
                 UpdateEditor(command);
             input.Dispatch(ActiveRoot, NavigationTarget, command);
         }
-        var target = isReadyForInput && bindingOverlay is null
+        var target = isReadyForInput && hotkeyCaptureOverlay is null
             ? input.ResolveTarget(ActiveRoot, NavigationTarget)
             : null;
         focus.SetFocus(target);
@@ -384,8 +384,8 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
             activePicker!.Root.Render(renderer);
         }
         confirmationDialog?.Render(renderer);
-        bindingOverlay?.Render(renderer);
-        if (!input.UseMenuNavigation || !isReadyForInput || bindingOverlay is not null)
+        hotkeyCaptureOverlay?.Render(renderer);
+        if (!input.UseMenuNavigation || !isReadyForInput || hotkeyCaptureOverlay is not null)
             return;
         if (confirmationDialog is not null || model.CurrentDraft is null)
             hints.RenderBasic();

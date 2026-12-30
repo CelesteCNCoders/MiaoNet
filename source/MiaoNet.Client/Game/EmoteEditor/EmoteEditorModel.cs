@@ -1,6 +1,6 @@
 namespace Celeste.Mod.MiaoNet;
 
-internal sealed record EmoteEditorEntry(EmoteDraft Draft, EmoteSettings Binding);
+internal sealed record EmoteEditorEntry(EmoteDraft Draft, EmoteSettings Hotkey);
 
 internal readonly record struct EmoteSaveResult(List<EmoteSettings> Entries, int EmptyCount, int? InvalidIndex = null);
 
@@ -18,8 +18,8 @@ internal sealed class EmoteEditorModel
     {
         foreach (var entry in settings)
         {
-            var binding = new EmoteSettings { Key = entry.Key, Mouse = entry.Mouse };
-            entries.Add(new(EmoteDraft.Load(entry.Content), binding));
+            var hotkey = new EmoteSettings { Key = entry.Key, Mouse = entry.Mouse };
+            entries.Add(new(EmoteDraft.Load(entry.Content), hotkey));
         }
         SelectedIndex = entries.Count == 0 ? -1 : 0;
     }
@@ -58,7 +58,7 @@ internal sealed class EmoteEditorModel
         int emptyCount = 0;
         for (int i = 0; i < entries.Count; i++)
         {
-            var (draft, binding) = entries[i];
+            var (draft, hotkey) = entries[i];
             if (draft.IsEmpty)
             {
                 emptyCount++;
@@ -66,7 +66,7 @@ internal sealed class EmoteEditorModel
             }
             if (!draft.TryEncode(out string content))
                 return new([], emptyCount, i);
-            saved.Add(new EmoteSettings { Content = content, Key = binding.Key, Mouse = binding.Mouse });
+            saved.Add(new EmoteSettings { Content = content, Key = hotkey.Key, Mouse = hotkey.Mouse });
         }
         return new(saved, emptyCount);
     }

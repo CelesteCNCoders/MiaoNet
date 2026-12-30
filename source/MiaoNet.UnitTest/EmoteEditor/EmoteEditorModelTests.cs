@@ -45,7 +45,7 @@ public sealed class EmoteEditorModelTests
         Assert.IsTrue(model.IsDirty);
         Assert.AreEqual(1, model.SelectedIndex);
         Assert.AreEqual("last", model.CurrentDraft!.Text);
-        Assert.AreEqual(3, model.CurrentEntry!.Binding.Key);
+        Assert.AreEqual(3, model.CurrentEntry!.Hotkey.Key);
 
         model.DeleteCurrent();
         Assert.AreEqual("first", model.CurrentDraft!.Text);
@@ -56,7 +56,7 @@ public sealed class EmoteEditorModelTests
     }
 
     [TestMethod]
-    public void SaveSkipsEmptyDraftsAndKeepsBindingsWithTheirContent()
+    public void SaveSkipsEmptyDraftsAndKeepsHotkeysWithTheirContent()
     {
         var model = new EmoteEditorModel([
             new() { Content = "Hi!", Key = 1 }, new() { Content = " " }, new() { Content = "g:run", Mouse = 2 }
@@ -78,11 +78,11 @@ public sealed class EmoteEditorModelTests
         var original = new EmoteSettings { Content = "before", Key = 1 };
         var model = new EmoteEditorModel([original]);
         model.CurrentDraft!.Text = "edited";
-        model.CurrentEntry!.Binding.Key = 2;
+        model.CurrentEntry!.Hotkey.Key = 2;
         model.MarkDirty();
         var saved = model.PrepareSave().Entries.Single();
         model.CurrentDraft.Text = "changed again";
-        model.CurrentEntry.Binding.Key = 3;
+        model.CurrentEntry.Hotkey.Key = 3;
         Assert.AreEqual("before", original.Content);
         Assert.AreEqual(1, original.Key);
         Assert.AreEqual("edited", saved.Content);

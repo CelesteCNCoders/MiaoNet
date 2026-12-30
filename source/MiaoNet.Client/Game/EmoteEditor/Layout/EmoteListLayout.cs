@@ -20,5 +20,5 @@ internal static class EmoteListLayout
     public static Rectangle Name(Rectangle row) => new(row.Left + 10, row.Top, row.Width - 135, row.Height);
     public static Rectangle Delete(Rectangle row) => new(row.Right + 5, row.Top, 65, row.Height);
 
-    public static Rectangle Binding(Rectangle row) => new(row.Right - 110, row.Top + 10, 100, row.Height - 20);
+    public static Rectangle Hotkey(Rectangle row) => new(row.Right - 110, row.Top + 10, 100, row.Height - 20);
 }

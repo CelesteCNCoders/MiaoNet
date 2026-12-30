@@ -5,7 +5,7 @@ namespace Celeste.Mod.MiaoNet;
 
 internal enum EmoteListAction
 {
-    Edit, Rebind, Delete
+    Edit, ChangeHotkey, Delete
 }
 
 internal sealed class EmoteListView : EditorControl
@@ -95,7 +95,7 @@ internal sealed class EmoteListView : EditorControl
     {
         private readonly EmoteListView listView;
         private readonly EditorControl item;
-        private readonly EditorControl binding;
+        private readonly EditorControl hotkeyControl;
         private readonly EditorButton delete;
 
         public EmoteListRow(EmoteListView listView, int slot) : base(EmoteListLayout.Row(slot))
@@ -107,23 +107,23 @@ internal sealed class EmoteListView : EditorControl
                 Activate = () => listView.ActivateItem(Index, EmoteListAction.Edit),
                 Paint = DrawItem
             };
-            binding = new(EmoteListLayout.Binding(Bounds))
+            hotkeyControl = new(EmoteListLayout.Hotkey(Bounds))
             {
                 FocusGroup = this,
-                Activate = () => listView.ActivateItem(Index, EmoteListAction.Rebind),
-                Paint = DrawBinding
+                Activate = () => listView.ActivateItem(Index, EmoteListAction.ChangeHotkey),
+                Paint = DrawHotkey
             };
             delete = new(EmoteListLayout.Delete(Bounds), "x", () => listView.ActivateItem(Index, EmoteListAction.Delete))
             {
                 FocusGroup = this
             };
-            Children.AddRange([item, binding, delete]);
+            Children.AddRange([item, hotkeyControl, delete]);
         }
 
         public void Bind(int index)
         {
             Visible = index < listView.model.Entries.Count;
-            Index = item.Index = binding.Index = delete.Index = index;
+            Index = item.Index = hotkeyControl.Index = delete.Index = index;
         }
 
         protected override void DrawContent(EditorRenderer renderer, Rectangle area)
@@ -137,18 +137,18 @@ internal sealed class EmoteListView : EditorControl
                 float opacity = (selected ? 0.4f : 0f) + (!renderer.UseMenuNavigation && item.Focused ? 0.22f : 0f);
                 renderer.Shade(shade, Color.Black * opacity);
                 renderer.Shade(EditorLayout.Indicator(area),
-                    renderer.ItemColor(selected, item.Focused || renderer.UseMenuNavigation && (binding.Focused || delete.Focused)));
+                    renderer.ItemColor(selected, item.Focused || renderer.UseMenuNavigation && (hotkeyControl.Focused || delete.Focused)));
             }
         }
 
-        private void DrawBinding(EditorRenderer renderer, Rectangle area)
+        private void DrawHotkey(EditorRenderer renderer, Rectangle area)
         {
-            var entry = listView.model.Entries[Index].Binding;
-            Color color = binding.Focused ? renderer.HoverColor : Color.White;
-            if (entry.Key != Keys.None)
-                renderer.Texture(area, Input.GuiKey(entry.Key), color);
-            else if (entry.Mouse.HasValue)
-                renderer.Texture(area, Input.GuiMouseButton(entry.Mouse.Value), color);
+            var hotkey = listView.model.Entries[Index].Hotkey;
+            Color color = hotkeyControl.Focused ? renderer.HoverColor : Color.White;
+            if (hotkey.Key != Keys.None)
+                renderer.Texture(area, Input.GuiKey(hotkey.Key), color);
+            else if (hotkey.Mouse.HasValue)
+                renderer.Texture(area, Input.GuiMouseButton(hotkey.Mouse.Value), color);
             else
                 renderer.Label(area, "-", color: color);
         }

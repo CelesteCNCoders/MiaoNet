@@ -3,18 +3,18 @@ using MouseButton = Monocle.MInput.MouseData.MouseButtons;
 
 namespace Celeste.Mod.MiaoNet;
 
-internal sealed class EditorBindingOverlay : EditorControl
+internal sealed class EditorHotkeyCaptureOverlay : EditorControl
 {
     private static readonly MouseButton[] Buttons = Enum.GetValues<MouseButton>();
-    private readonly EmoteSettings entry;
+    private readonly EmoteSettings hotkey;
     private const float Timeout = 5f;
     private float remaining = Timeout;
 
-    public event Action? BindingChanged;
+    public event Action? HotkeyChanged;
 
-    public EditorBindingOverlay(EmoteSettings entry)
+    public EditorHotkeyCaptureOverlay(EmoteSettings hotkey)
     {
-        this.entry = entry;
+        this.hotkey = hotkey;
     }
 
     public bool Update()
@@ -36,16 +36,16 @@ internal sealed class EditorBindingOverlay : EditorControl
         {
             if (!MInput.Keyboard.Pressed(key))
                 continue;
-            entry.Key = entry.Key == key ? Keys.None : key;
-            BindingChanged?.Invoke();
+            hotkey.Key = hotkey.Key == key ? Keys.None : key;
+            HotkeyChanged?.Invoke();
             return true;
         }
         foreach (var button in Buttons)
         {
             if (!MInput.Mouse.Pressed(button))
                 continue;
-            entry.Mouse = entry.Mouse == button ? null : button;
-            BindingChanged?.Invoke();
+            hotkey.Mouse = hotkey.Mouse == button ? null : button;
+            HotkeyChanged?.Invoke();
             return true;
         }
         return false;
