@@ -47,8 +47,6 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         emoteListView.SelectionRequested += OnSelectionRequested;
         emoteListView.ItemActivated += OnItemActivated;
         emoteListView.AddRequested += OnAddRequested;
-        textField.TextChanged += OnDraftChanged;
-        animationPanel.AnimationChanged += OnDraftChanged;
         animationPanel.ResourcePickerRequested += OnResourcePickerRequested;
         animationPanel.CategoryChangeRequested += OnCategoryChangeRequested;
 
@@ -101,12 +99,6 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         textField.Bind(draft);
         animationPanel.Bind(draft);
         previewPanel.Bind(draft);
-    }
-
-    private void OnDraftChanged()
-    {
-        model.MarkDirty();
-        previewPanel.Play();
     }
 
     private void OnSelectionRequested(int index)

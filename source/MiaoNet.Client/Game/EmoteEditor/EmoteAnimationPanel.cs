@@ -23,7 +23,6 @@ internal sealed class EmoteAnimationPanel : EditorControl
     private int actionIndex;
     private int categoryIndex;
 
-    public event Action? AnimationChanged;
     public event Action? ResourcePickerRequested;
     public event Action<EmoteAtlasCategory>? CategoryChangeRequested;
 
@@ -33,16 +32,8 @@ internal sealed class EmoteAnimationPanel : EditorControl
     {
         menu.Add(fpsSlider);
         menu.Add(loopToggle);
-        fpsSlider.Change(value =>
-        {
-            Draft.Fps = value;
-            AnimationChanged?.Invoke();
-        });
-        loopToggle.Change(value =>
-        {
-            Draft.Loop = value;
-            AnimationChanged?.Invoke();
-        });
+        fpsSlider.Change(value => Draft.Fps = value);
+        loopToggle.Change(value => Draft.Loop = value);
         for (int i = 0; i < Categories.Length; i++)
         {
             int slot = i;
@@ -93,7 +84,6 @@ internal sealed class EmoteAnimationPanel : EditorControl
     {
         Draft.ChangeCategory(category);
         Bind(Draft);
-        AnimationChanged?.Invoke();
     }
 
     public void AppendFrame(string key)
@@ -102,7 +92,6 @@ internal sealed class EmoteAnimationPanel : EditorControl
         rowIndex = AddRow;
         actionIndex = 0;
         Refresh(Draft.Frames.Count - FrameLayout.VisibleRows);
-        AnimationChanged?.Invoke();
     }
 
     private void Refresh(int first)
@@ -153,27 +142,26 @@ internal sealed class EmoteAnimationPanel : EditorControl
     private void SplitFrame(int index)
     {
         Draft.Split(index, GetSplitGroup(index));
-        OnFramesChanged(index);
+        RefreshAfterFrameEdit(index);
     }
 
     private void MoveFrame(int index, int delta)
     {
         int next = index + delta;
         Draft.SwapFrames(index, next);
-        OnFramesChanged(next);
+        RefreshAfterFrameEdit(next);
     }
 
     private void DeleteFrame(int index)
     {
         Draft.RemoveFrame(index);
-        OnFramesChanged(index);
+        RefreshAfterFrameEdit(index);
     }
 
-    private void OnFramesChanged(int index)
+    private void RefreshAfterFrameEdit(int index)
     {
         rowIndex = FirstFrame + index;
         Refresh(EditorNavigation.Reveal(frameList.First, index, FrameLayout.VisibleRows));
-        AnimationChanged?.Invoke();
     }
 
     private IReadOnlyList<string> GetSplitGroup(int index)

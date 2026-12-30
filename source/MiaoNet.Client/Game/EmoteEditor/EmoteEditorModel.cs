@@ -19,12 +19,18 @@ internal sealed class EmoteEditorModel
         foreach (var entry in settings)
         {
             var hotkey = new EmoteSettings { Key = entry.Key, Mouse = entry.Mouse };
-            entries.Add(new(EmoteDraft.Load(entry.Content), hotkey));
+            AddEntry(new(EmoteDraft.Load(entry.Content), hotkey));
         }
         SelectedIndex = entries.Count == 0 ? -1 : 0;
     }
 
     public void MarkDirty() => IsDirty = true;
+
+    private void AddEntry(EmoteEditorEntry entry)
+    {
+        entry.Draft.Changed += MarkDirty;
+        entries.Add(entry);
+    }
 
     public bool Select(int index)
     {
@@ -38,15 +44,16 @@ internal sealed class EmoteEditorModel
 
     public void Add(bool sprite)
     {
-        entries.Add(new(new EmoteDraft(sprite), new EmoteSettings()));
+        AddEntry(new(new EmoteDraft(sprite), new EmoteSettings()));
         SelectedIndex = entries.Count - 1;
         MarkDirty();
     }
 
     public void DeleteCurrent()
     {
-        if (CurrentEntry is null)
+        if (CurrentEntry is not { } entry)
             return;
+        entry.Draft.Changed -= MarkDirty;
         entries.RemoveAt(SelectedIndex);
         SelectedIndex = Math.Min(SelectedIndex, entries.Count - 1);
         MarkDirty();

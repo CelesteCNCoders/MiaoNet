@@ -104,6 +104,51 @@ public sealed class EmoteEditorTest
     }
 
     [TestMethod]
+    public void Draft_NotifiesOnlyWhenTextOrPlaybackSettingsChange()
+    {
+        var text = EmoteDraft.Load("Hi");
+        var animation = EmoteDraft.Load("g12:run !");
+        List<string> texts = [];
+        List<(int Fps, bool Loop)> settings = [];
+        text.Changed += () => texts.Add(text.Text);
+        animation.Changed += () => settings.Add((animation.Fps, animation.Loop));
+
+        text.Text = "Hi";
+        text.Text = "Hello";
+        animation.Fps = 12;
+        animation.Fps = 24;
+        animation.Loop = false;
+        animation.Loop = true;
+
+        CollectionAssert.AreEqual(new[] { "Hello" }, texts);
+        CollectionAssert.AreEqual(new[] { (24, false), (24, true) }, settings);
+    }
+
+    [TestMethod]
+    public void Draft_NotifiesOnceAfterEachFrameEditIsComplete()
+    {
+        var draft = EmoteDraft.Load("g:run");
+        List<(EmoteAtlasCategory, string)> changes = [];
+        draft.Changed += () => changes.Add((draft.Category, string.Join(" ", draft.Frames)));
+
+        draft.AppendFrame("idle");
+        draft.SwapFrames(0, 1);
+        draft.Split(1, ["run0", "run1"]);
+        draft.RemoveFrame(0);
+        draft.ChangeCategory(EmoteAtlasCategory.Gameplay);
+        draft.ChangeCategory(EmoteAtlasCategory.Portrait);
+
+        CollectionAssert.AreEqual(new[]
+        {
+            (EmoteAtlasCategory.Gameplay, "run idle"),
+            (EmoteAtlasCategory.Gameplay, "idle run"),
+            (EmoteAtlasCategory.Gameplay, "idle run0 run1"),
+            (EmoteAtlasCategory.Gameplay, "run0 run1"),
+            (EmoteAtlasCategory.Portrait, "")
+        }, changes);
+    }
+
+    [TestMethod]
     public void Draft_ExpandsPrefixWithoutLosingRepeatedFramesOrPlaybackOptions()
     {
         var draft = EmoteDraft.Load("p0:theo/yolo0 3 2 3 !");

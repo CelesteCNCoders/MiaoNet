@@ -5,8 +5,6 @@ internal sealed class EditorTextField : EditorControl
     private readonly TextInputControl inputControl = new() { MaxTextLength = 20 };
     private EmoteDraft? draft;
 
-    public event Action? TextChanged;
-
     public bool Editing { get; private set; }
 
     public EditorTextField() : base(EditorLayout.TextField)
@@ -43,11 +41,7 @@ internal sealed class EditorTextField : EditorControl
         Editing = false;
     }
 
-    private void OnTextChanged()
-    {
-        draft!.Text = inputControl.Text;
-        TextChanged?.Invoke();
-    }
+    private void OnTextChanged() => draft!.Text = inputControl.Text;
 
     public void Update() => inputControl.Update(allowCaretMovement: true);
 

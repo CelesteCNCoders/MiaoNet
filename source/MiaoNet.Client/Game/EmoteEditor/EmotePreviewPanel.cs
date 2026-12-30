@@ -19,7 +19,12 @@ internal sealed class EmotePreviewPanel : EditorControl
 
     public void Bind(EmoteDraft? value)
     {
+        if (draft is not null)
+            draft.Changed -= Play;
         draft = value;
+        if (draft is not null)
+            draft.Changed += Play;
+
         Visible = draft is not null;
         playButton.Enabled = CanPlay;
         Stop();

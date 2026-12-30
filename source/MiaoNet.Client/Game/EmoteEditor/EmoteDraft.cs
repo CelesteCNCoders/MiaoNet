@@ -8,15 +8,49 @@ internal sealed class EmoteDraft
 {
     private readonly List<string> frames = [];
 
+    public event Action? Changed;
+
     public bool IsSprite { get; }
-    public string Text { get; set; } = string.Empty;
     public EmoteAtlasCategory Category { get; private set; } = EmoteAtlasCategory.Portrait;
-    public int Fps { get; set; } = EmoteData.DefaultFps;
-    public bool Loop { get; set; } = true;
     public IReadOnlyList<string> Frames => frames;
     public bool IsAtFrameLimit => frames.Count >= byte.MaxValue;
-
     public bool IsEmpty => IsSprite ? Frames.Count == 0 : string.IsNullOrWhiteSpace(Text);
+
+    public string Text
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = value;
+            Changed?.Invoke();
+        }
+    } = string.Empty;
+
+    public int Fps
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = value;
+            Changed?.Invoke();
+        }
+    } = EmoteData.DefaultFps;
+
+    public bool Loop
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = value;
+            Changed?.Invoke();
+        }
+    } = true;
 
     public EmoteDraft(bool sprite)
     {
@@ -29,14 +63,28 @@ internal sealed class EmoteDraft
             return;
         Category = category;
         frames.Clear();
+        Changed?.Invoke();
     }
 
-    public void AppendFrame(string key) => frames.Add(key);
+    public void AppendFrame(string key)
+    {
+        frames.Add(key);
+        Changed?.Invoke();
+    }
 
-    public void RemoveFrame(int index) => frames.RemoveAt(index);
+    public void RemoveFrame(int index)
+    {
+        frames.RemoveAt(index);
+        Changed?.Invoke();
+    }
 
     public void SwapFrames(int first, int second)
-        => (frames[first], frames[second]) = (frames[second], frames[first]);
+    {
+        if (frames[first] == frames[second])
+            return;
+        (frames[first], frames[second]) = (frames[second], frames[first]);
+        Changed?.Invoke();
+    }
 
     public EmoteData ToEmoteData()
     {
@@ -136,6 +184,7 @@ internal sealed class EmoteDraft
     {
         frames.RemoveAt(index);
         frames.InsertRange(index, group);
+        Changed?.Invoke();
     }
 
     // Only the suffix is limited to 255 characters, not the full atlas key.

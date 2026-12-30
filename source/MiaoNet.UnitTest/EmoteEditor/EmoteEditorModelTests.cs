@@ -19,6 +19,21 @@ public sealed class EmoteEditorModelTests
     }
 
     [TestMethod]
+    public void EditingAnUnselectedDraftMarksTheModelDirty()
+    {
+        var model = new EmoteEditorModel([new() { Content = "g12:hero/ run run idle !" }, new() { Content = "Hi" }]);
+        var animation = model.CurrentDraft!;
+        model.Select(1);
+        animation.SwapFrames(0, 1);
+        Assert.IsFalse(model.IsDirty);
+
+        animation.SwapFrames(1, 2);
+
+        Assert.IsTrue(model.IsDirty);
+        Assert.AreEqual("Hi", model.CurrentDraft!.Text);
+    }
+
+    [TestMethod]
     public void AddingToAnEmptyListSelectsTheNewDraft()
     {
         var model = new EmoteEditorModel([]);
@@ -78,8 +93,8 @@ public sealed class EmoteEditorModelTests
         var original = new EmoteSettings { Content = "before", Key = 1 };
         var model = new EmoteEditorModel([original]);
         model.CurrentDraft!.Text = "edited";
+        Assert.IsTrue(model.IsDirty);
         model.CurrentEntry!.Hotkey.Key = 2;
-        model.MarkDirty();
         var saved = model.PrepareSave().Entries.Single();
         model.CurrentDraft.Text = "changed again";
         model.CurrentEntry.Hotkey.Key = 3;
@@ -87,7 +102,6 @@ public sealed class EmoteEditorModelTests
         Assert.AreEqual(1, original.Key);
         Assert.AreEqual("edited", saved.Content);
         Assert.AreEqual(2, saved.Key);
-        Assert.IsTrue(model.IsDirty);
     }
 
     [TestMethod]
