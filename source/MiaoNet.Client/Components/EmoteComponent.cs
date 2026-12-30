@@ -36,13 +36,13 @@ public sealed class EmoteComponent : MiaoNetComponent
             if (entry.Button.Pressed)
             {
                 entry.Button.ConsumePress();
-                string content = entry.Content;
-                if (string.IsNullOrEmpty(content))
+                if (string.IsNullOrEmpty(entry.Content))
                     continue;
-                if (EmoteData.TryParse(content, out EmoteData emoteData))
-                    SendEmote(player, emoteData);
+                var (animation, text) = EmoteCodec.Decode(entry.Content);
+                if (animation is { } data)
+                    SendEmote(player, data);
                 else
-                    SendEmote(player, content);
+                    SendEmote(player, text!);
             }
         }
 
@@ -53,12 +53,12 @@ public sealed class EmoteComponent : MiaoNetComponent
                 if (wheel is null)
                 {
                     wheel = new(player);
-                    wheel.OnEmote += (te) =>
+                    wheel.OnEmote += emote =>
                     {
-                        if (te.Item1 is not null)
-                            SendEmote((EmoteData)te.Item1);
+                        if (emote.Animation is { } data)
+                            SendEmote(data);
                         else
-                            SendEmote(te.Item2!);
+                            SendEmote(emote.Text!);
                     };
                 }
                 wheel.Tracking = player;

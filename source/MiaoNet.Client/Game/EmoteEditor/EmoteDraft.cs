@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using MiaoNet.Shared;
 
 namespace Celeste.Mod.MiaoNet;
@@ -96,68 +94,10 @@ internal sealed class EmoteDraft
 
     public bool TryEncode(out string content)
     {
-        content = string.Empty;
-        if (!IsSprite)
-        {
-            content = Text;
-            return true;
-        }
+        if (IsSprite)
+            return EmoteCodec.TryEncodeAnimation(Category, Fps, Loop, Frames, out content);
 
-        if (Frames.Count is 0 or > byte.MaxValue || Fps is < 0 or > ushort.MaxValue)
-            return false;
-
-        char category = Category switch
-        {
-            EmoteAtlasCategory.Portrait => 'p',
-            EmoteAtlasCategory.Gui => 'i',
-            EmoteAtlasCategory.Gameplay => 'g',
-            _ => '\0'
-        };
-        if (category == '\0')
-            return false;
-
-        foreach (string frame in Frames)
-        {
-            if (frame.Any(char.IsWhiteSpace))
-                return false;
-        }
-
-        string fps = Fps == EmoteData.DefaultFps ? string.Empty : Fps.ToString(CultureInfo.InvariantCulture);
-        var encoded = new StringBuilder().Append(category).Append(fps).Append(':');
-        if (Frames.Count == 1)
-        {
-            encoded.Append(Frames[0]);
-        }
-        else
-        {
-            int prefixLength = Frames[0].Length;
-            for (int i = 1; i < Frames.Count; i++)
-                prefixLength = Frames[0].AsSpan(0, prefixLength).CommonPrefixLength(Frames[i]);
-
-            int shortestFrameLength = Frames.Min(frame => frame.Length);
-            prefixLength = Math.Min(prefixLength, shortestFrameLength - 1);
-            if (prefixLength < 0)
-                return false;
-
-            int longestSuffixLength = Frames.Max(frame => frame.Length - prefixLength);
-            if (longestSuffixLength > byte.MaxValue)
-                return false;
-
-            if (Loop && Frames[^1].Length - prefixLength == 1 && Frames[^1][prefixLength] == '!')
-            {
-                if (prefixLength == 0 || longestSuffixLength == byte.MaxValue)
-                    return false;
-                prefixLength--;
-            }
-
-            encoded.Append(Frames[0], 0, prefixLength);
-            foreach (string frame in Frames)
-                encoded.Append(' ').Append(frame, prefixLength, frame.Length - prefixLength);
-        }
-
-        if (!Loop)
-            encoded.Append(" !");
-        content = encoded.ToString();
+        content = Text;
         return true;
     }
 
@@ -201,8 +141,9 @@ internal sealed class EmoteDraft
 
     public static EmoteDraft Load(string content)
     {
-        if (!EmoteData.TryParse(content, out var data))
-            return new(false) { Text = content };
+        var (animation, text) = EmoteCodec.Decode(content);
+        if (animation is not { } data)
+            return new(false) { Text = text! };
 
         var draft = new EmoteDraft(true)
         {

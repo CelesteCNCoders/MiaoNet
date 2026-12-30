@@ -30,7 +30,7 @@ public sealed class EmoteWheel : MiaoNetEntity
 
     public Entity Tracking { get; set; }
 
-    public event Action<(EmoteData?, string?)>? OnEmote;
+    public event Action<(EmoteData? Animation, string? Text)>? OnEmote;
 
     public EmoteWheel(Entity tracking)
     {
@@ -139,13 +139,9 @@ public sealed class EmoteWheel : MiaoNetEntity
             if (button.Pressed)
             {
                 button.ConsumePress();
-                string e = emotes![selected + EmotesCountPerPage * page].Content;
-                if (string.IsNullOrEmpty(e))
-                    return;
-                if (EmoteData.TryParse(e, out EmoteData d))
-                    OnEmote?.Invoke((d, null));
-                else
-                    OnEmote?.Invoke((null, e));
+                string content = emotes![selected + EmotesCountPerPage * page].Content;
+                if (!string.IsNullOrEmpty(content))
+                    OnEmote?.Invoke(EmoteCodec.Decode(content));
             }
         }
     }
@@ -156,16 +152,8 @@ public sealed class EmoteWheel : MiaoNetEntity
         previews.Clear();
         foreach (var entry in emotes.Skip(EmotesCountPerPage * page).Take(EmotesCountPerPage))
         {
-            string e = entry.Content;
-            if (string.IsNullOrEmpty(e))
-            {
-                previews.Add((null, ""));
-                continue;
-            }
-            if (EmoteData.TryParse(e, out EmoteData emoteData))
-                previews.Add((new BakedEmoteData(emoteData), null));
-            else
-                previews.Add((null, e));
+            var (animation, text) = EmoteCodec.Decode(entry.Content);
+            previews.Add((animation is { } data ? new BakedEmoteData(data) : null, text));
         }
     }
 
