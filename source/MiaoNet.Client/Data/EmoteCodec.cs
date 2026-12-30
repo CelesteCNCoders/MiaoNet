@@ -6,8 +6,28 @@ namespace Celeste.Mod.MiaoNet;
 
 internal static class EmoteCodec
 {
+    // In settings, double literal backslashes and prefix text that looks like an animation with one backslash.
+    public static string EncodeText(string text)
+    {
+        string escaped = EscapeBackslashes(text);
+        return EmoteData.TryParse(escaped, out _) ? @"\" + escaped : escaped;
+    }
+
+    public static string FromLegacy(string content)
+        => EmoteData.TryParse(content, out _) ? content : EscapeBackslashes(content);
+
+    private static string EscapeBackslashes(string text)
+        => text.Replace(@"\", @"\\", StringComparison.Ordinal);
+
     public static (EmoteData? Animation, string? Text) Decode(string content)
-        => EmoteData.TryParse(content, out var animation) ? (animation, null) : (null, content);
+    {
+        if (EmoteData.TryParse(content, out var animation))
+            return (animation, null);
+
+        if (content.StartsWith('\\') && EmoteData.TryParse(content[1..], out _))
+            content = content[1..];
+        return (null, content.Replace(@"\\", @"\", StringComparison.Ordinal));
+    }
 
     public static bool TryEncodeAnimation(EmoteAtlasCategory category, int fps, bool loop,
         IReadOnlyList<string> frames, out string content)

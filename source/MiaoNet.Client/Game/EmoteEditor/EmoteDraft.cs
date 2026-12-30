@@ -97,7 +97,7 @@ internal sealed class EmoteDraft
         if (IsSprite)
             return EmoteCodec.TryEncodeAnimation(Category, Fps, Loop, Frames, out content);
 
-        content = Text;
+        content = EmoteCodec.EncodeText(Text);
         return true;
     }
 

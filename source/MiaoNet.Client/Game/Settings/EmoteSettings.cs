@@ -45,7 +45,7 @@ public sealed class EmoteSettings
 
     internal static EmoteSettings FromLegacy(string content, ButtonBinding? binding)
     {
-        var result = new EmoteSettings { Content = content };
+        var result = new EmoteSettings { Content = EmoteCodec.FromLegacy(content) };
         if (binding is not null)
         {
             result.Key = binding.Keys.FirstOrDefault(key => key != Keys.None);

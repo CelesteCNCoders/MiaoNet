@@ -185,32 +185,49 @@ public sealed class EmoteEditorTest
     }
 
     [TestMethod]
-    public void Draft_PreservesSingleGroupAndDoesNotReinterpretTypedText()
+    public void Editor_PreservesTextAndAnimationWithTheSameContentAcrossSaves()
     {
-        var sprite = EmoteDraft.Load("i:heart/spin");
-        CollectionAssert.AreEqual(new[] { "heart/spin" }, sprite.Frames.ToArray());
-        var text = EmoteDraft.Load("Hi!");
-        text.Text = "i:heart/spin";
-        Assert.IsFalse(text.IsSprite);
+        var model = new EmoteEditorModel([new() { Content = "i:heart/spin" }]);
+        model.Add(sprite: false);
+        model.CurrentDraft!.Text = "i:heart/spin";
+
+        var saved = model.PrepareSave().Entries;
+        Assert.AreEqual("i:heart/spin", saved[0].Content);
+        Assert.AreEqual(@"\i:heart/spin", saved[1].Content);
+
+        var reopened = new EmoteEditorModel(saved);
+        CollectionAssert.AreEqual(new[] { "heart/spin" }, reopened.Entries[0].Draft.Frames.ToArray());
+        Assert.IsFalse(reopened.Entries[1].Draft.IsSprite);
+        Assert.AreEqual("i:heart/spin", reopened.Entries[1].Draft.Text);
+        Assert.AreEqual(saved[1].Content, reopened.PrepareSave().Entries[1].Content);
     }
 
     [TestMethod]
-    public void Draft_ReportsEmptyAndReturnsTextWithoutParsingIt()
+    public void Draft_ReportsEmptyTextAndAnimations()
     {
         var emptyText = new EmoteDraft(false) { Text = " \t" };
         Assert.IsTrue(emptyText.IsEmpty);
         Assert.IsTrue(emptyText.TryEncode(out string emptyContent));
         Assert.AreEqual(" \t", emptyContent);
 
-        var text = new EmoteDraft(false) { Text = "i:heart/spin ! " };
-        Assert.IsFalse(text.IsEmpty);
-        Assert.IsTrue(text.TryEncode(out string textContent));
-        Assert.AreEqual("i:heart/spin ! ", textContent);
-
         var animation = new EmoteDraft(true);
         Assert.IsTrue(animation.IsEmpty);
         animation.AppendFrame("frame");
         Assert.IsFalse(animation.IsEmpty);
+    }
+
+    [TestMethod]
+    [DataRow(@"\\i:heart/spin", @"\i:heart/spin")]
+    [DataRow(@"a\\b\\", @"a\b\")]
+    [DataRow(@"\I: hello", "I: hello")]
+    [DataRow(@"\i:heart/spin ! ", "i:heart/spin ! ")]
+    public void Draft_RoundTripsLiteralText(string encoded, string text)
+    {
+        var draft = EmoteDraft.Load(encoded);
+        Assert.IsFalse(draft.IsSprite);
+        Assert.AreEqual(text, draft.Text);
+        Assert.IsTrue(draft.TryEncode(out string saved));
+        Assert.AreEqual(encoded, saved);
     }
 
     [TestMethod]
