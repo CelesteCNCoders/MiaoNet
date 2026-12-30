@@ -55,8 +55,8 @@ internal sealed class EditorInput(bool useMouse)
             if (wheel != 0)
                 root.HitTest(MousePoint(), wheel: true)?.Scroll?.Invoke(wheel);
         }
-        if (command == EditorCommand.Confirm)
-            ResolveTarget(root, navigationTarget)?.Activate?.Invoke();
+        if (command == EditorCommand.Confirm && ResolveTarget(root, navigationTarget) is { Visible: true, Enabled: true } target)
+            target.Activate?.Invoke();
     }
 
     private static Point MousePoint()

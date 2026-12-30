@@ -20,7 +20,7 @@ internal sealed class EmoteAnimationPanel : EditorControl
     private EmoteDraft? boundDraft;
     private EmoteDraft Draft => boundDraft ?? throw new InvalidOperationException("No animation is bound.");
     private int rowIndex;
-    private int actionIndex;
+    private int actionColumn;
     private int categoryIndex;
 
     public event Action? ResourcePickerRequested;
@@ -70,7 +70,7 @@ internal sealed class EmoteAnimationPanel : EditorControl
         else
             fpsSlider.Index = draft.Fps;
         loopToggle.Index = draft.Loop ? 1 : 0;
-        rowIndex = actionIndex = 0;
+        rowIndex = actionColumn = 0;
         Refresh(0);
     }
 
@@ -90,7 +90,7 @@ internal sealed class EmoteAnimationPanel : EditorControl
     {
         Draft.AppendFrame(key);
         rowIndex = AddRow;
-        actionIndex = 0;
+        actionColumn = 0;
         Refresh(Draft.Frames.Count - FrameLayout.VisibleRows);
     }
 
@@ -101,6 +101,8 @@ internal sealed class EmoteAnimationPanel : EditorControl
         rowIndex = Math.Min(rowIndex, FirstFrame + frameList.Count - 1);
         if (rowIndex == AddRow && !addFrameButton.Enabled)
             rowIndex = FirstFrame + frameList.Count - 1;
+        if (rowIndex >= FirstFrame)
+            actionColumn = CurrentRow.ClampColumn(actionColumn);
     }
 
     private void BindRows()
@@ -118,7 +120,7 @@ internal sealed class EmoteAnimationPanel : EditorControl
         1 => fpsOption,
         2 => loopOption,
         AddRow => addFrameButton,
-        _ => CurrentRow.Actions[Math.Min(actionIndex, CurrentRow.Actions.Count - 1)]
+        _ => CurrentRow.Children[actionColumn]
     };
 
     public void Navigate(EditorCommand command)
@@ -131,7 +133,7 @@ internal sealed class EmoteAnimationPanel : EditorControl
         if (rowIndex >= FirstFrame)
         {
             frameList.First = EditorNavigation.Reveal(frameList.First, rowIndex - FirstFrame, FrameLayout.VisibleRows);
-            actionIndex = Math.Clamp(actionIndex + direction, 0, CurrentRow.Actions.Count - 1);
+            actionColumn = CurrentRow.ClampColumn(actionColumn + direction);
         }
         else if (rowIndex == 0 && direction != 0)
             RequestCategoryChange(Math.Clamp(categoryIndex + direction, 0, Categories.Length - 1));
@@ -186,7 +188,6 @@ internal sealed class EmoteAnimationPanel : EditorControl
         private readonly EditorButton split;
         private readonly EditorButton up;
         private readonly EditorButton down;
-        public List<EditorControl> Actions { get; } = [];
 
         public FrameRow(EmoteAnimationPanel panel, int slot)
         {
@@ -203,6 +204,8 @@ internal sealed class EmoteAnimationPanel : EditorControl
             Children.AddRange([split, up, down, delete]);
         }
 
+        public int ClampColumn(int column) => Math.Clamp(column, split.Visible ? 0 : 1, Children.Count - 1);
+
         public void Bind(int index)
         {
             var draft = panel.Draft;
@@ -215,13 +218,8 @@ internal sealed class EmoteAnimationPanel : EditorControl
             split.Enabled = draft.CanSplit(index, group);
             up.Enabled = index > 0;
             down.Enabled = index + 1 < draft.Frames.Count;
-            Actions.Clear();
             foreach (var child in Children)
-            {
                 child.Index = index;
-                if (child.Visible && child.Enabled)
-                    Actions.Add(child);
-            }
         }
 
         protected override void DrawContent(EditorRenderer renderer, Rectangle area)

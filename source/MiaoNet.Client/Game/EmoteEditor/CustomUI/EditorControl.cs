@@ -65,6 +65,8 @@ internal sealed class EditorButton : EditorControl
     {
         if (Framed)
             renderer.Panel(area);
-        renderer.Label(area, Text, scale, Enabled ? renderer.ItemColor(Selected, Focused) : Color.DarkSlateGray, Left);
+        if (!Enabled && Focused)
+            renderer.Shade(area, renderer.HoverColor * 0.2f);
+        renderer.Label(area, Text, scale, Enabled ? renderer.ItemColor(Selected, Focused) : Color.Gray * 0.5f, Left);
     }
 }
