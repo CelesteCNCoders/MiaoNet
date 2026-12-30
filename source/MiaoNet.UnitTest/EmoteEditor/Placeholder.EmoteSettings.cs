@@ -1,9 +1,23 @@
-namespace Celeste.Mod.MiaoNet;
+using Microsoft.Xna.Framework.Input;
+using MouseButton = Monocle.MInput.MouseData.MouseButtons;
 
-// The editor model only copies hotkeys. The client uses Everest and FNA for the actual buttons.
-internal sealed class EmoteSettings
+// The unit test project runs without FNA or Everest.
+namespace Microsoft.Xna.Framework.Input
 {
-    public string Content { get; set; } = string.Empty;
-    public int Key { get; set; }
-    public int? Mouse { get; set; }
+    internal enum Keys { None, D1, D2, D3 }
+}
+
+namespace Monocle.MInput.MouseData
+{
+    internal enum MouseButtons { Left, Right }
+}
+
+namespace Celeste.Mod.MiaoNet
+{
+    internal sealed class EmoteSettings
+    {
+        public string Content { get; set; } = string.Empty;
+        public Keys Key { get; set; }
+        public MouseButton? Mouse { get; set; }
+    }
 }

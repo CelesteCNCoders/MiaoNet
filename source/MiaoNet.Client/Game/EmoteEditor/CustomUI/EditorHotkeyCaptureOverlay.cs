@@ -6,13 +6,11 @@ namespace Celeste.Mod.MiaoNet;
 internal sealed class EditorHotkeyCaptureOverlay : EditorControl
 {
     private static readonly MouseButton[] Buttons = Enum.GetValues<MouseButton>();
-    private readonly EmoteSettings hotkey;
+    private readonly EmoteHotkey hotkey;
     private const float Timeout = 5f;
     private float remaining = Timeout;
 
-    public event Action? HotkeyChanged;
-
-    public EditorHotkeyCaptureOverlay(EmoteSettings hotkey)
+    public EditorHotkeyCaptureOverlay(EmoteHotkey hotkey)
     {
         this.hotkey = hotkey;
     }
@@ -36,16 +34,14 @@ internal sealed class EditorHotkeyCaptureOverlay : EditorControl
         {
             if (!MInput.Keyboard.Pressed(key))
                 continue;
-            hotkey.Key = hotkey.Key == key ? Keys.None : key;
-            HotkeyChanged?.Invoke();
+            hotkey.Toggle(key);
             return true;
         }
         foreach (var button in Buttons)
         {
             if (!MInput.Mouse.Pressed(button))
                 continue;
-            hotkey.Mouse = hotkey.Mouse == button ? null : button;
-            HotkeyChanged?.Invoke();
+            hotkey.Toggle(button);
             return true;
         }
         return false;

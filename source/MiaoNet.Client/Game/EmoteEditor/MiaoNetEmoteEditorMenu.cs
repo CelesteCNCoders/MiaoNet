@@ -120,7 +120,6 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
                 break;
             case EmoteListAction.ChangeHotkey:
                 hotkeyCaptureOverlay = new(model.CurrentEntry!.Hotkey);
-                hotkeyCaptureOverlay.HotkeyChanged += model.MarkDirty;
                 break;
             case EmoteListAction.Delete:
                 ShowConfirmation("delete", OnDeleteConfirmed);

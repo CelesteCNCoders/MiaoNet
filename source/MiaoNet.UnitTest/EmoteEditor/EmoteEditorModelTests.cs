@@ -1,4 +1,6 @@
 using Celeste.Mod.MiaoNet;
+using Microsoft.Xna.Framework.Input;
+using MouseButton = Monocle.MInput.MouseData.MouseButtons;
 
 namespace MiaoNet.UnitTest;
 
@@ -34,6 +36,51 @@ public sealed class EmoteEditorModelTests
     }
 
     [TestMethod]
+    public void ChangingOnlyTheHotkeyMarksTheModelDirtyWithoutChangingTheDraft()
+    {
+        var original = new EmoteSettings { Content = "Hi", Key = Keys.D1 };
+        var model = new EmoteEditorModel([original]);
+        var entry = model.CurrentEntry!;
+        int draftChanges = 0;
+        entry.Draft.Changed += () => draftChanges++;
+        Assert.IsFalse(model.IsDirty);
+
+        entry.Hotkey.Toggle(MouseButton.Left);
+
+        Assert.IsTrue(model.IsDirty);
+        Assert.AreEqual(0, draftChanges);
+        Assert.AreEqual(Keys.D1, original.Key);
+        Assert.IsNull(original.Mouse);
+        var saved = model.PrepareSave().Entries.Single();
+        Assert.AreEqual(Keys.None, saved.Key);
+        Assert.AreEqual(MouseButton.Left, saved.Mouse);
+    }
+
+    [TestMethod]
+    public void HotkeyNotifiesOnceAfterReplacingOrClearingABinding()
+    {
+        var hotkey = new EmoteHotkey(mouse: MouseButton.Right);
+        List<(Keys, MouseButton?)> changes = [];
+        hotkey.Changed += () => changes.Add((hotkey.Key, hotkey.Mouse));
+
+        hotkey.Toggle(Keys.None);
+        hotkey.Toggle(Keys.D1);
+        hotkey.Toggle(Keys.D1);
+        hotkey.Toggle(Keys.D2);
+        hotkey.Toggle(MouseButton.Left);
+        hotkey.Toggle(MouseButton.Left);
+
+        CollectionAssert.AreEqual(new (Keys, MouseButton?)[]
+        {
+            (Keys.D1, null),
+            (Keys.None, null),
+            (Keys.D2, null),
+            (Keys.None, MouseButton.Left),
+            (Keys.None, null)
+        }, changes);
+    }
+
+    [TestMethod]
     public void AddingToAnEmptyListSelectsTheNewDraft()
     {
         var model = new EmoteEditorModel([]);
@@ -53,14 +100,14 @@ public sealed class EmoteEditorModelTests
     public void DeleteSelectsTheNextDraftOrThePreviousOneAtTheEnd()
     {
         var model = new EmoteEditorModel([
-            new() { Content = "first" }, new() { Content = "middle" }, new() { Content = "last", Key = 3 }
+            new() { Content = "first" }, new() { Content = "middle" }, new() { Content = "last", Key = Keys.D3 }
         ]);
         model.Select(1);
         model.DeleteCurrent();
         Assert.IsTrue(model.IsDirty);
         Assert.AreEqual(1, model.SelectedIndex);
         Assert.AreEqual("last", model.CurrentDraft!.Text);
-        Assert.AreEqual(3, model.CurrentEntry!.Hotkey.Key);
+        Assert.AreEqual(Keys.D3, model.CurrentEntry!.Hotkey.Key);
 
         model.DeleteCurrent();
         Assert.AreEqual("first", model.CurrentDraft!.Text);
@@ -74,7 +121,7 @@ public sealed class EmoteEditorModelTests
     public void SaveSkipsEmptyDraftsAndKeepsHotkeysWithTheirContent()
     {
         var model = new EmoteEditorModel([
-            new() { Content = "Hi!", Key = 1 }, new() { Content = " " }, new() { Content = "g:run", Mouse = 2 }
+            new() { Content = "Hi!", Key = Keys.D1 }, new() { Content = " " }, new() { Content = "g:run", Mouse = MouseButton.Right }
         ]);
         model.Add(sprite: true);
         var result = model.PrepareSave();
@@ -82,26 +129,26 @@ public sealed class EmoteEditorModelTests
         Assert.AreEqual(2, result.EmptyCount);
         Assert.HasCount(2, result.Entries);
         Assert.AreEqual("Hi!", result.Entries[0].Content);
-        Assert.AreEqual(1, result.Entries[0].Key);
+        Assert.AreEqual(Keys.D1, result.Entries[0].Key);
         Assert.AreEqual("g:run", result.Entries[1].Content);
-        Assert.AreEqual(2, result.Entries[1].Mouse);
+        Assert.AreEqual(MouseButton.Right, result.Entries[1].Mouse);
     }
 
     [TestMethod]
     public void EditingAndPreparingSaveLeaveTheOriginalSettingsAndPreviousSnapshotsUntouched()
     {
-        var original = new EmoteSettings { Content = "before", Key = 1 };
+        var original = new EmoteSettings { Content = "before", Key = Keys.D1 };
         var model = new EmoteEditorModel([original]);
         model.CurrentDraft!.Text = "edited";
         Assert.IsTrue(model.IsDirty);
-        model.CurrentEntry!.Hotkey.Key = 2;
+        model.CurrentEntry!.Hotkey.Toggle(Keys.D2);
         var saved = model.PrepareSave().Entries.Single();
         model.CurrentDraft.Text = "changed again";
-        model.CurrentEntry.Hotkey.Key = 3;
+        model.CurrentEntry.Hotkey.Toggle(Keys.D3);
         Assert.AreEqual("before", original.Content);
-        Assert.AreEqual(1, original.Key);
+        Assert.AreEqual(Keys.D1, original.Key);
         Assert.AreEqual("edited", saved.Content);
-        Assert.AreEqual(2, saved.Key);
+        Assert.AreEqual(Keys.D2, saved.Key);
     }
 
     [TestMethod]

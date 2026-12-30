@@ -1,6 +1,6 @@
 namespace Celeste.Mod.MiaoNet;
 
-internal sealed record EmoteEditorEntry(EmoteDraft Draft, EmoteSettings Hotkey);
+internal sealed record EmoteEditorEntry(EmoteDraft Draft, EmoteHotkey Hotkey);
 
 internal readonly record struct EmoteSaveResult(List<EmoteSettings> Entries, int EmptyCount, int? InvalidIndex = null);
 
@@ -17,19 +17,17 @@ internal sealed class EmoteEditorModel
     public EmoteEditorModel(IEnumerable<EmoteSettings> settings)
     {
         foreach (var entry in settings)
-        {
-            var hotkey = new EmoteSettings { Key = entry.Key, Mouse = entry.Mouse };
-            AddEntry(new(EmoteDraft.Load(entry.Content), hotkey));
-        }
+            AddEntry(EmoteDraft.Load(entry.Content), new EmoteHotkey(entry.Key, entry.Mouse));
         SelectedIndex = entries.Count == 0 ? -1 : 0;
     }
 
-    public void MarkDirty() => IsDirty = true;
+    private void MarkDirty() => IsDirty = true;
 
-    private void AddEntry(EmoteEditorEntry entry)
+    private void AddEntry(EmoteDraft draft, EmoteHotkey hotkey)
     {
-        entry.Draft.Changed += MarkDirty;
-        entries.Add(entry);
+        draft.Changed += MarkDirty;
+        hotkey.Changed += MarkDirty;
+        entries.Add(new(draft, hotkey));
     }
 
     public bool Select(int index)
@@ -44,7 +42,7 @@ internal sealed class EmoteEditorModel
 
     public void Add(bool sprite)
     {
-        AddEntry(new(new EmoteDraft(sprite), new EmoteSettings()));
+        AddEntry(new EmoteDraft(sprite), new EmoteHotkey());
         SelectedIndex = entries.Count - 1;
         MarkDirty();
     }
@@ -54,6 +52,7 @@ internal sealed class EmoteEditorModel
         if (CurrentEntry is not { } entry)
             return;
         entry.Draft.Changed -= MarkDirty;
+        entry.Hotkey.Changed -= MarkDirty;
         entries.RemoveAt(SelectedIndex);
         SelectedIndex = Math.Min(SelectedIndex, entries.Count - 1);
         MarkDirty();
