@@ -106,8 +106,8 @@ internal sealed class EmoteDraft
         if (group.Count < 2 || Frames.Count - 1 + group.Count > byte.MaxValue)
             return false;
 
-        return EmoteCodec.TryEncodeAnimation(Category, Fps, Loop,
-            [.. frames.Take(index), .. group, .. frames.Skip(index + 1)], out _);
+        return EmoteCodec.CanEncodeAnimation(Category, Fps, Loop,
+            [.. frames.Take(index), .. group, .. frames.Skip(index + 1)]);
     }
 
     public void Split(int index, IReadOnlyList<string> group)
@@ -118,7 +118,7 @@ internal sealed class EmoteDraft
     }
 
     public bool CanAppend(string key)
-        => EmoteCodec.TryEncodeAnimation(Category, Fps, Loop, [.. frames, key], out _);
+        => !IsAtFrameLimit && EmoteCodec.CanEncodeAnimation(Category, Fps, Loop, [.. frames, key]);
 
     public static EmoteDraft Load(string content)
     {
