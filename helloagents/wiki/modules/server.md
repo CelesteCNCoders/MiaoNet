@@ -10,7 +10,7 @@
 
 ### 身份认证
 
-`CeleMiaoAuthenticator` 区分授权码和既有凭据。访问令牌过期时执行刷新，读取论坛用户信息后构造 `PlayerInfo`。通过单次请求的 Bearer 头读取资料。`NameGradient.Parse` 接受三位或六位十六进制纯色以及横向、纵向渐变，非法或缺失时回退白色。缺少头衔的渐变回退白色。`CustomAuthenticator` 不能验证徽章，丢弃自定义资料中的渐变。
+`CeleMiaoAuthenticator` 区分授权码和既有凭据。访问令牌过期时执行刷新，读取论坛用户信息后构造 `PlayerInfo`。通过单次请求的 Bearer 头读取资料。`NameGradient.Parse` 接受三位或六位十六进制纯色以及横向、纵向渐变，非法或缺失时回退白色。论坛插件分别验证头衔与配色。空头衔保留论坛返回的授权颜色，昵称按同样的方式渲染。`CustomAuthenticator` 不能验证徽章，丢弃自定义资料中的渐变。
 
 ### 运维与桥接
 

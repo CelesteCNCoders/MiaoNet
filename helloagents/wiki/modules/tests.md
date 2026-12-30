@@ -6,7 +6,7 @@
 
 ### 认证
 
-`CeleMiaoAuthenticatorTests` 验证连续刷新、重启和重连、兼容未轮换的旧服务、错误分流、日志脱敏和 Bearer 传输。论坛插件中的 `tests/refresh-token.php` 通过隔离存储和实际 OAuth 控制器验证轮换。
+`CeleMiaoAuthenticatorTests` 验证有无头衔时的 OAuth 配色、自定义认证限制、连续刷新、重启和重连、兼容未轮换的旧服务、错误分流、日志脱敏和 Bearer 传输。论坛插件中的 `tests/refresh-token.php` 通过隔离存储和实际 OAuth 控制器验证轮换。
 
 ### 协议与界面
 
@@ -16,7 +16,7 @@
 
 `NameGradientTests` 与 `PacketFramingTests` 覆盖六种组合、首色、截断、非法方向和多人包。独立的 `NameTextureCacheTests` 检查去重、像素预算、清空以及发送者段与正文隔离。
 
-FoF 的 SQLite 测试引导可加载论坛插件的 `tests/integration/TitleSettingsTest.php`，覆盖管理员编辑、登录会话、徽章改色和撤销、同名优先级、拒绝自定义颜色及权限校验和游戏读取。前端独立测试使用 Node，并以实际 webpack 产物进行浏览器复验。
+FoF 的 SQLite 测试引导可加载论坛插件的 `tests/integration/TitleSettingsTest.php`，覆盖登录会话、跨徽章选色、无头衔、管理员改色和撤销、同名同色、拒绝未获配色及游戏读取。前端独立测试使用 Node，并以实际 webpack 产物进行浏览器复验。
 
 回归时先绑定一个离屏渲染目标，再请求渐变名称并运行准备阶段。验证队列排空、原目标和视口恢复、文字两端有色差且头像保留原色。另用蔚蓝连接启用论坛 OAuth 的本机服务，检查玩家列表在首帧后能显示完整渐变。
 
