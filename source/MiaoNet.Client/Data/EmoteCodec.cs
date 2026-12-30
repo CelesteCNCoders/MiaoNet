@@ -10,21 +10,53 @@ internal static class EmoteCodec
     public static string EncodeText(string text)
     {
         string escaped = EscapeBackslashes(text);
-        return EmoteData.TryParse(escaped, out _) ? @"\" + escaped : escaped;
+        return TryParseAnimation(escaped, out _) ? @"\" + escaped : escaped;
     }
 
-    public static string FromLegacy(string content)
-        => EmoteData.TryParse(content, out _) ? content : EscapeBackslashes(content);
+    public static string FromLegacy(string content) => EscapeBackslashes(content);
 
     private static string EscapeBackslashes(string text)
         => text.Replace(@"\", @"\\", StringComparison.Ordinal);
 
+    private static string EscapePath(string path)
+        => EscapeBackslashes(path).Replace(" ", @"\ ", StringComparison.Ordinal);
+
+    private static bool TryParseAnimation(string content, out EmoteData animation)
+    {
+        if (!content.Contains(@"\ ", StringComparison.Ordinal))
+            return EmoteData.TryParse(content, out animation);
+
+        Span<Range> tokens = stackalloc Range[EmoteData.MaxTokenCount + 1];
+        int count = 0;
+        int start = 0;
+        for (int i = 0; i <= content.Length && count < tokens.Length; i++)
+        {
+            if (i == content.Length || char.IsWhiteSpace(content[i]))
+            {
+                if (start < i)
+                    tokens[count++] = start..i;
+                start = i + 1;
+            }
+            else if (content[i] == '\\' && i + 1 < content.Length && content[i + 1] is '\\' or ' ')
+                i++;
+        }
+        return EmoteData.TryParseTokens(content, tokens[..count], out animation);
+    }
+
+    private static string UnescapePath(string path)
+        => path.Replace(@"\ ", " ", StringComparison.Ordinal).Replace(@"\\", @"\", StringComparison.Ordinal);
+
     public static (EmoteData? Animation, string? Text) Decode(string content)
     {
-        if (EmoteData.TryParse(content, out var animation))
+        if (TryParseAnimation(content, out var animation))
+        {
+            if (content.Contains('\\', StringComparison.Ordinal))
+                animation = new(animation.Fps, animation.Loop, animation.Category,
+                    UnescapePath(animation.Prefix), animation.Frames.Select(UnescapePath).ToArray());
             return (animation, null);
+        }
 
-        if (content.StartsWith('\\') && EmoteData.TryParse(content[1..], out _))
+        if (content.StartsWith('\\') && TryParseAnimation(content[1..], out _))
             content = content[1..];
         return (null, content.Replace(@"\\", @"\", StringComparison.Ordinal));
     }
@@ -48,7 +80,7 @@ internal static class EmoteCodec
 
         foreach (string frame in frames)
         {
-            if (frame.Any(char.IsWhiteSpace))
+            if (frame.Any(c => c != ' ' && char.IsWhiteSpace(c)))
                 return false;
         }
 
@@ -56,7 +88,7 @@ internal static class EmoteCodec
         var encoded = new StringBuilder().Append(code).Append(fpsText).Append(':');
         if (frames.Count == 1)
         {
-            encoded.Append(frames[0]);
+            encoded.Append(EscapePath(frames[0]));
         }
         else
         {
@@ -69,20 +101,22 @@ internal static class EmoteCodec
             if (prefixLength < 0)
                 return false;
 
-            int longestSuffixLength = frames.Max(frame => frame.Length - prefixLength);
-            if (longestSuffixLength > byte.MaxValue)
-                return false;
-
             if (loop && frames[^1].Length - prefixLength == 1 && frames[^1][prefixLength] == '!')
             {
-                if (prefixLength == 0 || longestSuffixLength == byte.MaxValue)
+                if (prefixLength == 0)
                     return false;
                 prefixLength--;
             }
 
-            encoded.Append(frames[0], 0, prefixLength);
+            // Split before escaping so a common prefix cannot end halfway through an escape.
+            encoded.Append(EscapePath(frames[0][..prefixLength]));
             foreach (string frame in frames)
-                encoded.Append(' ').Append(frame, prefixLength, frame.Length - prefixLength);
+            {
+                string suffix = EscapePath(frame[prefixLength..]);
+                if (suffix.Length > byte.MaxValue)
+                    return false;
+                encoded.Append(' ').Append(suffix);
+            }
         }
 
         if (!loop)

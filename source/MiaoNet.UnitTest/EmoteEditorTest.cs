@@ -275,10 +275,38 @@ public sealed class EmoteEditorTest
     }
 
     [TestMethod]
+    public void Animation_RoundTripsSpacesAndLiteralBackslashesInAtlasKeys()
+    {
+        var draft = new EmoteDraft(true);
+        draft.ChangeCategory(EmoteAtlasCategory.Gameplay);
+        const string key = "decals/10-farewell/floating house";
+        Assert.IsTrue(draft.CanAppend(key));
+        draft.AppendFrame(key);
+        Assert.IsTrue(draft.TryEncode(out string content));
+        Assert.AreEqual(@"g:decals/10-farewell/floating\ house", content);
+        Assert.AreEqual(key, EmoteDraft.Load(content).Frames.Single());
+
+        draft.AppendFrame(@"decals/10-farewell/floating house\1");
+        draft.AppendFrame("decals/10-farewell/floating house 2");
+        Assert.IsTrue(draft.TryEncode(out content));
+        CollectionAssert.AreEqual(draft.Frames.ToArray(), EmoteDraft.Load(content).Frames.ToArray());
+    }
+
+    [TestMethod]
+    public void Animation_DistinguishesEscapedSpacesFromFrameSeparators()
+    {
+        var draft = EmoteDraft.Load(@"g:base\\ one\ two three\\\ four !");
+        CollectionAssert.AreEqual(new[] { @"base\one two", @"base\three\ four" }, draft.Frames.ToArray());
+        Assert.IsFalse(draft.Loop);
+        Assert.IsTrue(draft.TryEncode(out string content));
+        Assert.AreEqual(@"g:base\\ one\ two three\\\ four !", content);
+    }
+
+    [TestMethod]
     public void Draft_RejectsUnrepresentableAnimationPathsAndSuffixes()
     {
         var whitespacePath = new EmoteDraft(true);
-        whitespacePath.AppendFrame("two words");
+        whitespacePath.AppendFrame("two\twords");
         Assert.IsFalse(whitespacePath.TryEncode(out _));
 
         var ambiguousBang = new EmoteDraft(true);
@@ -288,7 +316,9 @@ public sealed class EmoteEditorTest
 
         var longSuffix = new EmoteDraft(true);
         longSuffix.AppendFrame("a");
-        longSuffix.AppendFrame(new string('b', byte.MaxValue + 1));
+        string key = new string('b', byte.MaxValue - 1) + " ";
+        Assert.IsFalse(longSuffix.CanAppend(key));
+        longSuffix.AppendFrame(key);
         Assert.IsFalse(longSuffix.TryEncode(out _));
 
         var tooManyFrames = new EmoteDraft(true);

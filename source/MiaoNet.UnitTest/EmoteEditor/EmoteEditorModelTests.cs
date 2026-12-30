@@ -156,7 +156,7 @@ public sealed class EmoteEditorModelTests
     {
         var model = new EmoteEditorModel([new() { Content = "valid" }, new() { Content = "" }]);
         model.Add(sprite: true);
-        model.CurrentDraft!.AppendFrame("two words");
+        model.CurrentDraft!.AppendFrame("two\twords");
         var result = model.PrepareSave();
         Assert.AreEqual(2, result.InvalidIndex);
         Assert.IsEmpty(result.Entries);

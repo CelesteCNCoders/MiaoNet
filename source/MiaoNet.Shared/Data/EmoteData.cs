@@ -37,14 +37,21 @@ public readonly struct EmoteData : IRefBinarySerializable<EmoteData>
 
     #region Parsing
 
+    internal const int MaxTokenCount = byte.MaxValue + 2; // Header, frame suffixes and optional loop marker.
+
     // <category><fps?>:<prefix> <frame1> <frame2> ... <frameN> !
     public static bool TryParse(string text, out EmoteData emoteData)
     {
-        // Leave room for the header, a trailing loop marker and one overflow token.
-        Span<Range> tokens = stackalloc Range[byte.MaxValue + 3];
+        Span<Range> tokens = stackalloc Range[MaxTokenCount + 1];
         ReadOnlySpan<char> input = text.AsSpan();
         int count = input.SplitAny(tokens, ReadOnlySpan<char>.Empty, StringSplitOptions.RemoveEmptyEntries);
-        if (count == 0 || count == tokens.Length)
+        return TryParseTokens(input, tokens[..count], out emoteData);
+    }
+
+    internal static bool TryParseTokens(ReadOnlySpan<char> input, ReadOnlySpan<Range> tokens, out EmoteData emoteData)
+    {
+        int count = tokens.Length;
+        if (count is 0 or > MaxTokenCount)
             goto Failed;
 
         ReadOnlySpan<char> part1 = input[tokens[0]];
