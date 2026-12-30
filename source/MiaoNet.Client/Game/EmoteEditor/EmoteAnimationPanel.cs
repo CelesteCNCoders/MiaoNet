@@ -174,8 +174,7 @@ internal sealed class EmoteAnimationPanel : EditorControl
         {
             Atlas atlas = BakedEmoteData.GetAtlas(draft.Category);
             group = EmoteAtlasFolder.ResolveFrames(key, atlas.Textures.ContainsKey);
-            // A key that itself expands cannot represent a standalone frame.
-            if (group.Count > 1 && group.Exists(frame => atlas.HasAtlasSubtexturesAt(frame, 1)))
+            if (group.Count > 1 && group.Exists(frame => BakedEmoteData.ExpandsToMultipleFrames(atlas, frame)))
                 group.Clear();
             splitGroups.Add((draft.Category, key), group);
         }

@@ -12,6 +12,7 @@ internal sealed class EmoteResourcePicker
     private readonly bool useMenuNavigation;
     private readonly EditorScrollView resourceGrid = new(PickerLayout.Grid, Rows);
     private readonly EditorScrollView frameChoices = new(Choices, VisibleChoices);
+    private readonly List<string> choiceKeys = [];
     private readonly Dictionary<string, (int Cursor, int First)> scrollPositionsByPath = new();
     private readonly EditorButton parentFolderButton;
     private readonly EditorControl preview = new(Preview);
@@ -19,8 +20,6 @@ internal sealed class EmoteResourcePicker
     private string path = "";
     private EmoteAtlasFolder folder;
     private EmoteDraft draft = null!;
-    private string? selectedResourceKey;
-    private string? selectedChoiceKey;
     private float previewTime;
     private int gridIndex;
     private int choiceIndex;
@@ -50,13 +49,13 @@ internal sealed class EmoteResourcePicker
         Root.Paint = (renderer, _) => renderer.Heading(Choices.Left, Choices.Width, EditorStrings.Local("preview"));
         preview.Paint = (renderer, area) =>
         {
-            renderer.Texture(area, Sample(selectedChoiceKey!, draft.Fps));
+            renderer.Texture(area, Sample(SelectedChoiceKey!, draft.Fps));
             if (attribution is null)
                 return;
             renderer.Label(Attribution, attribution, SourceScale, Color.LightSteelBlue);
             renderer.Label(Compatibility, EditorStrings.Local("missing_mod"), SourceScale, Color.LightGoldenrodYellow);
         };
-        addButton = new(Add, EditorStrings.Local("add"), () => FrameChosen?.Invoke(selectedChoiceKey!), 1f);
+        addButton = new(Add, EditorStrings.Local("add"), () => FrameChosen?.Invoke(SelectedChoiceKey!), 1f);
         Root.Children.AddRange([parentFolderButton, breadcrumbs, preview, resourceGrid, frameChoices, addButton]);
 
         for (int slot = 0; slot < Rows * Columns; slot++)
@@ -74,6 +73,8 @@ internal sealed class EmoteResourcePicker
     }
 
     private int GridRows => (folder.Folders.Count + folder.Entries.Count + Columns - 1) / Columns;
+    private string? SelectedResourceKey => choiceKeys.Count == 0 ? null : choiceKeys[0];
+    private string? SelectedChoiceKey => choiceKeys.Count == 0 ? null : choiceKeys[choiceIndex];
 
     public void Open(EmoteDraft draft)
     {
@@ -92,27 +93,19 @@ internal sealed class EmoteResourcePicker
         {
             gridIndex = EditorNavigation.Move(gridIndex, count, Rows, command, Columns);
             resourceGrid.First = EditorNavigation.Reveal(resourceGrid.First, gridIndex / Columns, Rows);
-            if (gridIndex >= folder.Folders.Count)
-                Select(folder.Entries[gridIndex - folder.Folders.Count]);
-            else if (selectedResourceKey is not null)
-            {
-                selectedResourceKey = selectedChoiceKey = null;
-                RefreshChoices();
-            }
+            Select(gridIndex < folder.Folders.Count ? null : folder.Entries[gridIndex - folder.Folders.Count]);
         }
 
-        if (selectedResourceKey is not null && command is EditorCommand.Next or EditorCommand.Previous)
+        if (SelectedResourceKey is not null && command is EditorCommand.Next or EditorCommand.Previous)
             isDetailsPanelActive = EditorNavigation.SwitchRegion(isDetailsPanelActive ? 1 : 0, 2, command) == 1;
 
         if (!isDetailsPanelActive)
             return;
 
-        var frames = folder.Groups.GetValueOrDefault(selectedResourceKey!);
-        int next = EditorNavigation.Move(choiceIndex, 1 + (frames?.Count ?? 0), VisibleChoices, command);
+        int next = EditorNavigation.Move(choiceIndex, choiceKeys.Count, VisibleChoices, command);
         if (next != choiceIndex)
         {
             choiceIndex = next;
-            selectedChoiceKey = GetChoice(next);
             previewTime = 0;
             RefreshChoices(EditorNavigation.Reveal(frameChoices.First, choiceIndex, VisibleChoices));
         }
@@ -131,12 +124,11 @@ internal sealed class EmoteResourcePicker
         scrollPositionsByPath[path] = (gridIndex, resourceGrid.First);
         path = target;
         folder = new(atlas.Textures.Keys, path);
-        selectedResourceKey = selectedChoiceKey = null;
+        Select(null);
         isDetailsPanelActive = false;
         (gridIndex, int first) = scrollPositionsByPath.GetValueOrDefault(path);
         resourceGrid.Reset(GridRows, first);
         RefreshBreadcrumbs();
-        RefreshChoices();
     }
 
     private bool UpOneLevel()
@@ -147,11 +139,18 @@ internal sealed class EmoteResourcePicker
         return true;
     }
 
-    private void Select(string key)
+    private void Select(string? key)
     {
-        if (selectedResourceKey == key)
+        if (SelectedResourceKey == key)
             return;
-        selectedResourceKey = selectedChoiceKey = key;
+        choiceKeys.Clear();
+        if (key is not null)
+        {
+            // The whole resource is always selectable. Only offer frames that play on their own.
+            choiceKeys.Add(key);
+            if (folder.Groups.TryGetValue(key, out var frames))
+                choiceKeys.AddRange(frames.Where(frame => !BakedEmoteData.ExpandsToMultipleFrames(atlas, frame)));
+        }
         choiceIndex = 0;
         previewTime = 0;
         RefreshChoices(0);
@@ -171,24 +170,16 @@ internal sealed class EmoteResourcePicker
 
     private void ActivateChoice(int slot)
     {
-        int index = frameChoices.Children[slot].Index;
-        choiceIndex = index;
-        selectedChoiceKey = GetChoice(index);
-        if (useMenuNavigation && draft.CanAppend(selectedChoiceKey))
+        choiceIndex = frameChoices.Children[slot].Index;
+        string key = choiceKeys[choiceIndex];
+        if (useMenuNavigation && draft.CanAppend(key))
         {
             isDetailsPanelActive = false;
-            FrameChosen?.Invoke(selectedChoiceKey);
+            FrameChosen?.Invoke(key);
             return;
         }
         previewTime = 0;
         RefreshChoices();
-    }
-
-    private string GetChoice(int index)
-    {
-        string selectedKey = selectedResourceKey!;
-        var frames = folder.Groups.GetValueOrDefault(selectedKey);
-        return index == 0 ? selectedKey : frames![index - 1];
     }
 
     private string? SourceId(string key)
@@ -251,7 +242,7 @@ internal sealed class EmoteResourcePicker
 
         protected override void DrawContent(EditorRenderer renderer, Rectangle area)
         {
-            bool selected = key == picker.selectedResourceKey;
+            bool selected = key == picker.SelectedResourceKey;
             renderer.Shade(Bounds, Color.Black * (Focused || selected ? 0.65f : 0.28f));
             if (directory)
             {
@@ -267,20 +258,18 @@ internal sealed class EmoteResourcePicker
 
     private void RefreshChoices(int? first = null)
     {
-        attribution = selectedChoiceKey is null ? null : GetAttribution(selectedChoiceKey);
+        attribution = SelectedChoiceKey is null ? null : GetAttribution(SelectedChoiceKey);
         preview.Bounds = attribution is null ? Preview : PreviewWithSource;
-        int count = selectedResourceKey is null
-            ? 0
-            : 1 + (folder.Groups.GetValueOrDefault(selectedResourceKey)?.Count ?? 0);
-        frameChoices.Reset(count, first ?? frameChoices.First);
+        frameChoices.Reset(choiceKeys.Count, first ?? frameChoices.First);
     }
 
     private void BindChoices()
     {
-        preview.Visible = selectedResourceKey is not null;
-        frameChoices.Visible = selectedResourceKey is not null;
-        addButton.Visible = !useMenuNavigation && selectedResourceKey is not null;
-        addButton.Enabled = selectedChoiceKey is not null && draft.CanAppend(selectedChoiceKey);
+        bool hasSelection = choiceKeys.Count > 0;
+        preview.Visible = hasSelection;
+        frameChoices.Visible = hasSelection;
+        addButton.Visible = !useMenuNavigation && hasSelection;
+        addButton.Enabled = SelectedChoiceKey is { } key && draft.CanAppend(key);
         for (int slot = 0; slot < frameChoices.Children.Count; slot++)
         {
             var button = (EditorButton)frameChoices.Children[slot];
@@ -288,13 +277,13 @@ internal sealed class EmoteResourcePicker
             button.Visible = index < frameChoices.Count;
             if (!button.Visible)
                 continue;
-            string item = GetChoice(index);
+            string item = choiceKeys[index];
             string label = item[path.Length..];
             if (index == 0 && folder.Groups.TryGetValue(item, out var frames))
                 label += $"  ({frames.Count})";
             button.Text = label;
             button.Index = index;
-            button.Selected = selectedChoiceKey == item;
+            button.Selected = choiceIndex == index;
         }
     }
 

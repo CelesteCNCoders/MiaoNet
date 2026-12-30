@@ -33,6 +33,9 @@ public sealed class BakedEmoteData
             _ => throw new ArgumentException(SR.AtlasCategoryNotFound, nameof(category))
         };
 
+    internal static bool ExpandsToMultipleFrames(Atlas atlas, string key)
+        => atlas.HasAtlasSubtexturesAt(key, 1);
+
     private static ImmutableArray<MTexture> BakeTextures(EmoteData emote)
     {
         var builder = ImmutableArray.CreateBuilder<MTexture>(emote.Frames.Count);

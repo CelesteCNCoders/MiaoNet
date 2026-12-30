@@ -42,6 +42,17 @@ internal sealed class EmoteAtlasFolder
             entries.ExceptWith(frames);
             entries.Add(stem);
         }
+
+        // A remaining numbered texture can itself start a sequence, e.g. o1, o11, o12.
+        foreach (string key in entries)
+        {
+            if (key.Length == path.Length || !char.IsAsciiDigit(key[^1]))
+                continue;
+            var frames = ResolveFrames(key, files.Contains);
+            if (frames.Count > 1)
+                Groups.Add(key, frames);
+        }
+
         Folders = folders.Order(StringComparer.OrdinalIgnoreCase).ToList();
         Entries = entries.Order(StringComparer.OrdinalIgnoreCase).ToList();
     }
