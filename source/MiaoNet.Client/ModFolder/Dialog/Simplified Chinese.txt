@@ -107,6 +107,7 @@ miaonet_options_emote_editor_remove_empty= 删除空表情并保存
 miaonet_options_emote_editor_continue= 继续编辑
 miaonet_options_emote_editor_discard= 放弃更改
 miaonet_options_emote_editor_invalid= 第 (0) 个表情无法保存
+miaonet_options_emote_editor_save_failed= 表情保存失败，请重试。
 miaonet_options_emote_editor_back= 返回
 miaonet_options_key_bindings= 按键设置
 

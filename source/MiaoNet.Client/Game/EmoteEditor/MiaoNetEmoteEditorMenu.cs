@@ -308,8 +308,10 @@ internal sealed class MiaoNetEmoteEditorMenu : TextMenu
         confirmationDialog = new(title, CloseConfirmation, Local("continue"),
             (Local(result.EmptyCount == 0 ? "save" : "remove_empty"), () =>
             {
-                MiaoNetModule.Instance.SaveEmotes(result.Entries);
-                ExitEditor();
+                if (MiaoNetModule.Instance.TrySaveEmotes(result.Entries))
+                    ExitEditor();
+                else
+                    confirmationDialog = new(Local("save_failed"), CloseConfirmation, Local("continue"));
             }),
             (Local("discard"), ExitEditor));
     }

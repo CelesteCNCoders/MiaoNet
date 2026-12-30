@@ -110,6 +110,7 @@ miaonet_options_emote_editor_remove_empty= Remove Empty Emotes and Save
 miaonet_options_emote_editor_continue= Continue Editing
 miaonet_options_emote_editor_discard= Discard Changes
 miaonet_options_emote_editor_invalid= Cannot save emote #(0)
+miaonet_options_emote_editor_save_failed= Could not save emotes. Please try again.
 miaonet_options_emote_editor_back= Back
 miaonet_options_key_bindings= Key Bindings
 

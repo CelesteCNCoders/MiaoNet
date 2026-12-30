@@ -143,14 +143,17 @@ public sealed class MiaoNetModule : EverestModule
         binding.Button = new VirtualButton(binding.Binding, Input.Gamepad, 0.08f, 0.2f) { AutoConsumeBuffer = true };
     }
 
-    internal void SaveEmotes(List<EmoteSettings> entries)
+    internal bool TrySaveEmotes(List<EmoteSettings> entries)
     {
+        if (!TryWriteSettings(Settings.WithEmoteEntries(entries)))
+            return false;
+
         foreach (var entry in Settings.EmoteEntries)
             entry.Button.Button?.Deregister();
         Settings.EmoteEntries = entries;
         foreach (var entry in entries)
             InitializeButton(entry.Button);
-        SaveSettings();
+        return true;
     }
 
     public override void OnInputDeregister()
@@ -177,11 +180,46 @@ public sealed class MiaoNetModule : EverestModule
     {
         string legacyPath = GetEmotesFilePath();
         string[]? contents = File.Exists(legacyPath) ? File.ReadAllLines(legacyPath) : null;
-        if (!((MiaoNetModuleSettings)_Settings).MigrateEmotes(contents))
+        var settings = (MiaoNetModuleSettings)_Settings;
+        if (!settings.MigrateEmotes(contents) || !TryWriteSettings(settings))
             return;
-        base.SaveSettings();
         if (contents is not null)
             File.Delete(legacyPath);
+    }
+
+    // EverestModule.SaveSettings deletes the old file first and doesn't report write failures.
+    private bool TryWriteSettings(MiaoNetModuleSettings settings)
+    {
+        try
+        {
+            string path = UserIO.GetSaveFilePath("modsettings-" + Metadata.Name);
+            string directory = Path.GetDirectoryName(path)!;
+            Directory.CreateDirectory(directory);
+            string tempPath = Path.Combine(directory, Path.GetRandomFileName());
+            var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            try
+            {
+                using (stream)
+                {
+                    using (var writer = new StreamWriter(stream, leaveOpen: true))
+                        YamlHelper.Serializer.Serialize(writer, settings, SettingsType);
+                    stream.Flush(flushToDisk: true);
+                }
+                File.Move(tempPath, path, overwrite: true);
+            }
+            catch
+            {
+                File.Delete(tempPath);
+                throw;
+            }
+            return true;
+        }
+        catch (Exception e)
+        {
+            Logger.Error(LT.MiaoNet, "Failed to save module settings.");
+            Logger.LogDetailed(e);
+            return false;
+        }
     }
 
     private static string GetEmotesFilePath()

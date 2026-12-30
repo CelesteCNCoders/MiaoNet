@@ -216,6 +216,13 @@ public sealed class MiaoNetModuleSettings : EverestModuleSettings,
         set;
     }
 
+    internal MiaoNetModuleSettings WithEmoteEntries(List<EmoteSettings> entries)
+    {
+        var copy = (MiaoNetModuleSettings)MemberwiseClone();
+        copy.EmoteEntries = entries;
+        return copy;
+    }
+
     // Write-only properties let YamlDotNet read legacy lists without emitting them.
     private List<string>? legacyEmotes;
     private List<ButtonBinding>? legacyButtons;
