@@ -177,9 +177,8 @@ public sealed partial class CeleMiaoAuthenticator : IMiaoAuthenticator
             );
         }
 
+        // 论坛按本人已获来源分别校验头衔与配色，无头衔也可以使用授权渐变。
         var (color, gradient) = NameGradient.Parse(result.Color);
-        if (gradient is not null && string.IsNullOrWhiteSpace(result.Prefix))
-            (color, gradient) = (Color.White, null);
 
         return new AuthenticationResult(
             AuthenticationResultType.Success,

@@ -13,10 +13,12 @@ namespace MiaoNet.UnitTest;
 public sealed class CeleMiaoAuthenticatorTests
 {
     [TestMethod]
-    public async Task CustomAuthenticationCannotProvideBadgeGradients()
+    [DataRow("Star")]
+    [DataRow("")]
+    public async Task CustomAuthenticationCannotProvideBadgeGradients(string prefix)
     {
         var (first, gradient) = NameGradient.Parse("H|#FF0000|#0000FF");
-        var forged = new PlayerInfo(-1, "local", "Star", "", first, gradient);
+        var forged = new PlayerInfo(-1, "local", prefix, "", first, gradient);
         var result = await new CustomAuthenticator().AuthenticateAsync(
             RefBinarySerialization.Serialize(forged), false, default);
         Assert.IsNotNull(result.PlayerInfo);
@@ -26,14 +28,19 @@ public sealed class CeleMiaoAuthenticatorTests
     }
 
     [TestMethod]
-    public async Task ForumGradientRequiresATitle()
+    [DataRow(null)]
+    [DataRow("")]
+    public async Task ForumGradientCanBeUsedWithoutATitle(string? prefix)
     {
-        using var http = new HttpClient(new OAuthHandler { NoTitle = true });
+        using var http = new HttpClient(new OAuthHandler { Prefix = prefix });
         var authenticator = new CeleMiaoAuthenticator(CreateOptions(), NullLogger<CeleMiaoAuthenticator>.Instance, http);
         var result = await authenticator.AuthenticateAsync("code"u8.ToArray(), true, default);
         Assert.IsNotNull(result.PlayerInfo);
-        Assert.IsNull(result.PlayerInfo.Gradient);
-        Assert.AreEqual(Color.White, result.PlayerInfo.Color);
+        Assert.AreEqual("OAuth tester", result.PlayerInfo.DisplayName);
+        Assert.AreEqual(string.Empty, result.PlayerInfo.Prefix);
+        Assert.AreEqual(new Color(0x12, 0x34, 0x56), result.PlayerInfo.Color);
+        Assert.AreEqual(GradientDirection.Vertical, result.PlayerInfo.Gradient?.Direction);
+        Assert.AreEqual(3, result.PlayerInfo.Gradient?.Stops.Length);
     }
 
     [TestMethod]
@@ -167,7 +174,7 @@ public sealed class CeleMiaoAuthenticatorTests
 
     private sealed class OAuthHandler : HttpMessageHandler
     {
-        public bool NoTitle { get; init; }
+        public string? Prefix { get; init; } = "Star";
         public bool Rotate { get; init; }
         public bool ExpireFirstRefresh { get; init; }
         public string? LastRefresh { get; private set; }
@@ -240,7 +247,7 @@ public sealed class CeleMiaoAuthenticatorTests
                     id = 42,
                     username = "OAuth tester",
                     is_email_confirmed = 1,
-                    prefix = NoTitle ? null : "Star",
+                    prefix = Prefix,
                     color = "V|#123456|#BBAADD|#C0FFEE"
                 }));
             }
